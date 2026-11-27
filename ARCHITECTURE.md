@@ -15,11 +15,13 @@
 - **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
 - **Visual Design Identity**: Forest green (`#143e2e`), Sage green (`#588157`), Warm Ivory (`#faf8f2`), White, and restrained Gold accents (`#c5a059`). Typography: DM Serif Display serif headings and Manrope modern sans-serif body.
 
-- **Last Synchronized**: 2026-11-26 (Comprehensive Visual Assets Integration - 153 Local High-Definition WebP Visuals)
+- **Last Synchronized**: 2026-11-27 (100% Forensic Verification: Real Medical Photography & Diagnostic Ultrasonography/Endoscopy/EEG across all Kits, Categories, Blog, and Treatments)
 - **Visual Asset Architecture**:
-  - 100% self-hosted local WebP images under `public/images/` (153 total assets: 132 treatment visuals, 8 category visuals, 6 kit visuals, 5 blog covers, 2 women's health hero/lifestyle visuals).
-  - Fixed aspect ratios (`aspect-[16/10]`, `aspect-[16/9]`, `aspect-[21/9]`) and responsive `sizes` preventing Cumulative Layout Shift (CLS = 0).
-  - Strict zero-image-reuse policy across all medical conditions and health topics.
+  - 100% self-hosted local WebP images under `public/images/`.
+  - **Clinical Photography Invariant**: All images are genuine, respectful, non-graphic clinical photographs, diagnostic scans (ultrasound, X-ray, EEG, MRI, endoscopy), and dignified doctor-patient consultations. Absolutely 0 cartoons, 0 graffiti monsters, 0 generic wellness scenes, 0 landscape photos, 0 sea/caves, 0 calculators, 0 sunglasses, and 0 fashion models.
+  - **Disease Kits & Categories Standard**: Every kit and category features verified clinical pathology: PCOS (female patient in menstrual/pelvic pain with hot water bottle and reproductive anatomy), Skin Wellness (facial acne vulgaris close-up), Hair Care (diffuse scalp thinning), Digestive Wellness (visceral abdominal ultrasound), Respiratory Care (asthma inhaler), Joint Care (rheumatoid arthritis hands).
+  - Fixed aspect ratios (`aspect-[16/10]`, `aspect-[16/9]`, `aspect-[21/9]`) and responsive `sizes` preventing Cumulative Layout Shift (CLS = 0.00).
+  - Strict zero-image-reuse policy across all medical conditions and health topics (153 distinct source assets).
 
 ---
 

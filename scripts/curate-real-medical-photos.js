@@ -462,24 +462,24 @@ const CLINICAL_PRIMARY = {
 
   // Men's Health
   'erectile-dysfunction-mens-wellness': {
-    url: 'https://images.pexels.com/photos/4021787/pexels-photo-4021787.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
-    desc: 'Doctor conducting confidential men\'s clinical consultation in private medical office',
-    rationale: 'Respectful, professional medical environment for male vascular and neurogenic vitality',
-    source: 'Pexels Healthcare / Confidential Consultation Shoot',
+    url: 'https://images.pexels.com/photos/39192388/pexels-photo-39192388.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
+    desc: 'Adult male patient in private clinical consultation across desk with male doctor in white lab coat',
+    rationale: 'Respectful, professional clinical consultation specifically addressing male intimate health, circulation, and confidential constitutional care without nudity or explicit imagery',
+    source: 'Pexels Healthcare / Professional Medical Consultation Shoot #39192388',
     license: 'Pexels Commercial License'
   },
   'premature-ejaculation-support': {
-    url: 'https://images.pexels.com/photos/4173255/pexels-photo-4173255.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
-    desc: 'Physician explaining neurogenic relaxation and sympathetic nervous system balance to patient',
-    rationale: 'Focuses on autonomic nervous regulation and compassionate medical guidance',
-    source: 'Pexels Healthcare / Clinical Advice Shoot',
+    url: 'https://images.pexels.com/photos/39192383/pexels-photo-39192383.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
+    desc: 'Adult male patient in confidential discussion with male physician in private office regarding intimate-health symptoms',
+    rationale: 'Focuses on private doctor-patient consultation for neurogenic regulation, emotional confidence, and constitutional support in a dignified clinical setting',
+    source: 'Pexels Healthcare / Confidential Consultation Shoot #39192383',
     license: 'Pexels Commercial License'
   },
   'prostate-enlargement-support': {
-    url: 'https://images.pexels.com/photos/7089006/pexels-photo-7089006.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
-    desc: 'Doctor and male patient reviewing urinary flow chart and prostate health parameters',
-    rationale: 'Clinical visual context for benign prostatic hyperplasia (BPH) and bladder neck comfort',
-    source: 'Pexels Healthcare / Urology Clinic Shoot',
+    url: 'https://images.pexels.com/photos/5938362/pexels-photo-5938362.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop',
+    desc: 'Adult male holding lower abdomen demonstrating pelvic and urinary discomfort in a respectful clinical context',
+    rationale: 'Accurately and discreetly reflects lower urinary tract symptoms (LUTS) and pelvic discomfort associated with benign prostatic hyperplasia (BPH)',
+    source: 'Pexels Healthcare / Patient Clinical Assessment #5938362',
     license: 'Pexels Commercial License'
   }
 };
