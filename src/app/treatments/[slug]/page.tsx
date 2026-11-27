@@ -7,19 +7,20 @@ import {
   Clock,
   Phone,
   ShieldCheck,
-  AlertTriangle,
-  CheckCircle2,
   HelpCircle,
-  ArrowRight,
   ChevronRight,
   HeartHandshake,
-  Activity,
   Award,
   MapPin,
   Sparkles,
 } from "lucide-react";
 import { TREATMENTS, getTreatmentBySlug } from "@/data/treatments";
+import { getConditionOverview } from "@/data/condition-overviews";
 import { CLINIC_INFO } from "@/data/clinic-info";
+import {
+  ConditionOverviewSections,
+  MedicalReferencesSection,
+} from "@/components/public/condition-overview";
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { FloatingWhatsApp } from "@/components/public/floating-whatsapp";
@@ -75,6 +76,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const overview = getConditionOverview(treatment.slug);
   const relatedTreatments = TREATMENTS.filter(
     (t) => t.category === treatment.category && t.slug !== treatment.slug
   ).slice(0, 4);
@@ -217,43 +219,26 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 </div>
               </div>
 
-              {/* 1. Common Concerns & Symptoms */}
-              <div className="wellness-card p-6 sm:p-8 bg-white space-y-4 shadow-xs">
-                <div className="flex items-center gap-2 text-forest-900">
-                  <Activity className="w-5 h-5 text-gold-500" />
-                  <h2 className="font-heading text-xl sm:text-2xl font-normal">
-                    Common Concerns & Symptoms Evaluated
-                  </h2>
-                </div>
-                <p className="text-sm text-sage-700 leading-relaxed">
-                  During clinical evaluation, Dr. Noor ul Qamar assesses the full range of
-                  physiological and qualitative presentations associated with {treatment.title}:
-                </p>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  {treatment.commonConcerns.map((concern, idx) => (
-                    <li
-                      key={idx}
-                      className="p-3.5 rounded-xl bg-sage-50/70 border border-sage-200/60 text-xs sm:text-sm text-forest-950 flex items-start gap-2.5"
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>{concern}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {/* Evidence-Based Condition Overview (Sections 1-8) */}
+              {overview && (
+                <ConditionOverviewSections
+                  conditionTitle={treatment.title}
+                  overview={overview}
+                />
+              )}
 
-              {/* 2. How Consultation Works */}
+              {/* How Consultation Works */}
               <div className="wellness-card p-6 sm:p-8 bg-white space-y-5 shadow-xs">
                 <div className="flex items-center gap-2 text-forest-900">
                   <HeartHandshake className="w-5 h-5 text-gold-500" />
                   <h2 className="font-heading text-xl sm:text-2xl font-normal">
-                    How the Consultation Process Works
+                    How the Homeopathic Consultation Process Works
                   </h2>
                 </div>
                 <p className="text-sm text-sage-700 leading-relaxed">
-                  Homeopathy is deeply individualised. We do not prescribe standard off-the-shelf
-                  medicines by disease name alone. Instead, our clinical protocol follows a
-                  structured 4-step constitutional workflow:
+                  Homeopathy takes an individualised approach alongside standard healthcare.
+                  Our structured 4-step constitutional intake evaluates your symptom patterns
+                  and broader wellbeing:
                 </p>
 
                 <div className="space-y-4 pt-2">
@@ -287,12 +272,14 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-sage-700 leading-relaxed">
-                  Complementary homeopathic management for {treatment.title} harmonizes individualized remedy dilutions with targeted lifestyle modifications, dietary pacing, and gentle recovery support.
+                  Supportive homeopathic care for {treatment.title} pairs individualised
+                  consultations with lifestyle guidance and careful coordination with your
+                  medical care team.
                 </p>
                 <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-sage-50 border border-sage-200/60 shadow-xs">
                   <Image
                     src={`/images/treatments/${treatment.slug}-secondary.webp`}
-                    alt={`Clinical consultation and constitutional homeopathic care for ${treatment.title} - Dr. Noor ul Qamar`}
+                    alt={`Clinical consultation and supportive care for ${treatment.title} - Dr. Noor ul Qamar`}
                     width={1200}
                     height={800}
                     loading="lazy"
@@ -301,38 +288,12 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   />
                 </div>
                 <p className="text-[11px] sm:text-xs text-sage-600 italic">
-                  Clinical consultation: Every patient presents a unique physiological constitution requiring dedicated diagnostic dialogue.
+                  Clinical consultation: Every patient presents an individual health history
+                  requiring thoughtful dialogue and appropriate medical oversight.
                 </p>
               </div>
 
-              {/* 3. Red Flags & Urgent Medical Care Notice */}
-              <div className="rounded-2xl p-6 sm:p-8 bg-amber-50/80 border border-amber-200 text-amber-950 space-y-4">
-                <div className="flex items-center gap-2.5 text-amber-900">
-                  <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-                  <h2 className="font-heading text-lg sm:text-xl font-normal">
-                    When to Seek Urgent Conventional Medical Care
-                  </h2>
-                </div>
-                <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
-                  Homeopathy serves as complementary and outpatient supportive care. Immediate
-                  emergency hospital evaluation or specialist intervention is mandatory if you
-                  experience any of the following clinical red flags:
-                </p>
-                <ul className="space-y-2 text-xs sm:text-sm text-amber-900/90 pt-1">
-                  {treatment.whenToSeekUrgentCare.map((warning, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="text-amber-700 font-bold shrink-0 mt-0.5">⚠</span>
-                      <span>{warning}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-[11px] text-amber-800 italic pt-1 border-t border-amber-200/80">
-                  Safety Notice: Never stop or alter any prescribed conventional medications without
-                  the explicit direction of your prescribing physician.
-                </p>
-              </div>
-
-              {/* 4. FAQs Section */}
+              {/* FAQs Section */}
               <div className="wellness-card p-6 sm:p-8 bg-white space-y-5 shadow-xs">
                 <div className="flex items-center gap-2 text-forest-900">
                   <HelpCircle className="w-5 h-5 text-gold-500" />
@@ -361,12 +322,20 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 </div>
               </div>
 
-              {/* 5. Appointment Booking Form Embed */}
-              <div className="pt-4">
+              {/* Final Appointment Booking Form CTA */}
+              <div className="pt-2">
                 <AppointmentForm
                   defaultConcern={`Consultation enquiry regarding: ${treatment.title}`}
                 />
               </div>
+
+              {/* Medical References & Last Reviewed Date */}
+              {overview && (
+                <MedicalReferencesSection
+                  conditionTitle={treatment.title}
+                  overview={overview}
+                />
+              )}
             </div>
 
             {/* Sidebar Column */}

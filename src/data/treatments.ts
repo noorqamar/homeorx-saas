@@ -922,7 +922,7 @@ export const TREATMENTS: Treatment[] = [
       "Nocturnal diarrhoea that wakes you up from sound sleep",
     ],
     faqs: [
-      { question: "Can homeopathy cure IBS?", answer: "Homeopathy has an exceptional track record in IBS because it treats the gut and the nervous system simultaneously, significantly reducing flare-up frequency." },
+      { question: "Can homeopathy help manage IBS symptoms?", answer: "Homeopathy offers a supportive, individualised approach that considers both digestive patterns and stress sensitivity alongside dietary guidance and medical review." },
       { question: "How does stress affect my IBS?", answer: "The gut has its own nervous system (enteric plexus) directly wired to your emotions. Homeopathic constitutional remedies soothe this hyper-responsiveness." },
     ],
     metaDescription: "Expert IBS homeopathic treatment in Lahore with Dr. Noor ul Qamar. Holistic care for spastic colon, gas, and irregular bowel habits.",
@@ -1223,7 +1223,7 @@ export const TREATMENTS: Treatment[] = [
       "Stridor or breathing difficulty from massive kissing tonsils",
     ],
     faqs: [
-      { question: "Can homeopathy save children from tonsil removal surgery?", answer: "In many cases of recurrent non-obstructive tonsillitis, constitutional homeopathy successfully reduces the frequency and severity of infections, making surgery unnecessary." },
+      { question: "Can homeopathy help children with recurrent tonsillitis?", answer: "For recurring non-obstructive episodes, supportive constitutional care alongside GP or ENT monitoring may help support general throat comfort, though surgical advice from an ENT specialist remains essential when indicated." },
     ],
     metaDescription: "Recurrent tonsillitis care in Lahore with Dr. Noor ul Qamar. Gentle remedies for swollen tonsils and painful throat.",
   },
@@ -1446,7 +1446,7 @@ export const TREATMENTS: Treatment[] = [
       "Joint swelling accompanied by high spiking fever and chills (must rule out septic joint infection)",
     ],
     faqs: [
-      { question: "Can homeopathy lower high uric acid levels permanently?", answer: "Homeopathy addresses the metabolic tendency of the liver and kidneys to overproduce or underexcrete uric acid, helping maintain balanced levels long-term." },
+      { question: "Can homeopathy support long-term uric acid management?", answer: "Homeopathy can be used as part of a broader wellbeing plan alongside hydration, dietary moderation, and any doctor-prescribed urate-lowering medication." },
     ],
     metaDescription: "Gout and high uric acid homeopathic treatment in Lahore by Dr. Noor ul Qamar. Fast relief from big toe pain and crystal deposits.",
   },

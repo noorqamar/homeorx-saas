@@ -86,9 +86,9 @@ flowchart TD
 
 2. **Responsible Medical Language & Ethics Invariant**:
    - All medical copy for Dr. Noor ul Qamar Homeopathy Care must strictly adhere to responsible medical ethics:
-     - No &ldquo;permanent cure&rdquo; claims or 100% guarantees.
-     - Never advise patients to discontinue or alter prescribed conventional medications.
-     - Always include explicit conventional medical caution and emergency red-flag symptoms.
+     - Every treatment guide (`/treatments/[slug]`) includes a structured, evidence-based `ConditionOverviewSections` block (What Is, Common Causes and Risk Factors, Common Signs and Symptoms, When to Seek Urgent Medical Care, How It Is Usually Assessed, Treatment and Care Options, ethical Homeopathic Consultation notice, Book a Consultation CTA, plus Medical References with clickable WHO/NHS/CDC/MedlinePlus/NIH links and Last Medically Reviewed date).
+     - No "cure" claims, no "permanent relief" claims, no "guaranteed results", and never claim homeopathy treats the root cause of every disease.
+     - Never advise patients to delay emergency care, self-diagnose, or stop prescribed conventional medications without their prescribing clinician's advice.
 
 3. **Floating WhatsApp & Direct Appointment Integration**:
    - The floating WhatsApp button must remain persistent across all public pages, configured to open `https://wa.me/923004627881`.
