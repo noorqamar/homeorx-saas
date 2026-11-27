@@ -88,9 +88,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Manrope", "system-ui", "-apple-system", "sans-serif"],
+        sans: ["var(--font-sans)", "Source Sans 3", "system-ui", "-apple-system", "sans-serif"],
         serif: ["var(--font-serif)", "DM Serif Display", "Georgia", "serif"],
-        heading: ["var(--font-serif)", "DM Serif Display", "Georgia", "serif"],
+        heading: ["var(--font-heading)", "Figtree", "system-ui", "-apple-system", "sans-serif"],
         mono: ["var(--font-mono)", "monospace"],
       },
       screens: {

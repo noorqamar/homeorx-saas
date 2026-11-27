@@ -74,13 +74,13 @@ export default function HomePage() {
                 </div>
 
                 {/* Main Heading */}
-                <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-[54px] font-normal text-forest-950 tracking-tight leading-[1.18]">
+                <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-[54px] font-bold text-forest-950 tracking-tight leading-[1.18]">
                   Thoughtful Homeopathic Care for Your Health and Wellbeing
                 </h1>
 
                 {/* Subtext */}
                 <p className="text-base sm:text-lg text-sage-800 leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
-                  Consult <strong className="font-heading text-forest-950 font-normal text-lg sm:text-xl">Dr. Noor ul Qamar</strong>,{" "}
+                  Consult <strong className="font-heading text-forest-950 font-semibold text-lg sm:text-xl">Dr. Noor ul Qamar</strong>,{" "}
                   <span className="font-sans text-forest-900 font-semibold">D.H.M.S, R.H.M.P</span>, for
                   individualised homeopathic care with{" "}
                   <span className="font-sans text-forest-900 font-semibold">10 years of experience</span>.
@@ -112,21 +112,21 @@ export default function HomePage() {
                 {/* Three Trust / Statistic Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-6 border-t border-sage-200/80">
                   <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-normal text-forest-900">
+                    <span className="block font-heading text-2xl font-semibold text-forest-900">
                       10+ Years
                     </span>
                     <span className="text-xs text-sage-700 font-medium font-sans">Clinical Experience</span>
                   </div>
 
                   <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-normal text-forest-900">
+                    <span className="block font-heading text-2xl font-semibold text-forest-900">
                       Detailed
                     </span>
                     <span className="text-xs text-sage-700 font-medium font-sans">Personalised Consultation</span>
                   </div>
 
                   <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-normal text-forest-900">
+                    <span className="block font-heading text-2xl font-semibold text-forest-900">
                       Worldwide
                     </span>
                     <span className="text-xs text-sage-700 font-medium font-sans">Online Consultations</span>
@@ -168,7 +168,7 @@ export default function HomePage() {
             <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
               Clinical Specialisations
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
               Featured Treatment Categories
             </h2>
             <p className="text-sm sm:text-base text-sage-700 leading-relaxed">
@@ -242,7 +242,7 @@ export default function HomePage() {
                 <Heart className="w-3.5 h-3.5 fill-current" />
                 <span>Dedicated Women&apos;s Health & Fertility Wing</span>
               </div>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal tracking-tight">
+              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
                 Empowering Women’s Hormonal & Reproductive Wellbeing
               </h2>
               <p className="text-sage-200 text-sm sm:text-base leading-relaxed max-w-2xl">
@@ -301,7 +301,7 @@ export default function HomePage() {
             <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
               Supportive Wellness Kits
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
               Homeopathic Disease & Wellness Kits
             </h2>
             <p className="text-sm sm:text-base text-sage-700">
@@ -398,7 +398,7 @@ export default function HomePage() {
                 <span>About Your Doctor</span>
               </div>
 
-              <h2 className="font-heading text-3xl sm:text-4xl font-normal text-forest-950 tracking-tight">
+              <h2 className="font-heading text-3xl sm:text-4xl font-bold text-forest-950 tracking-tight">
                 Meet Dr. Noor ul Qamar
               </h2>
               <p className="font-sans text-sm font-semibold text-gold-700 tracking-wide">
@@ -472,7 +472,7 @@ export default function HomePage() {
               <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-white px-3 py-1 rounded-full border border-sage-200 inline-block">
                 Patient Experiences
               </span>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
                 Reflections on Patient-Centred Care
               </h2>
               <p className="text-sm sm:text-base text-sage-700">
@@ -533,7 +533,7 @@ export default function HomePage() {
             <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
               Clinical Insights
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
               Health & Wellness Articles
             </h2>
             <p className="text-sm sm:text-base text-sage-700">
@@ -598,7 +598,7 @@ export default function HomePage() {
               <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-white px-3 py-1 rounded-full border border-sage-200 inline-block">
                 Patient Questions
               </span>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
                 Frequently Asked Questions
               </h2>
               <p className="text-sm sm:text-base text-sage-700">

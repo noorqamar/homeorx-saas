@@ -13,7 +13,7 @@
   1. **Public Patient Medical Portal**: High-speed, SEO-optimized, responsive public clinic website (SSG/SSR, Schema markup, WhatsApp engine, 66 clinical condition guides).
   2. **Protected Doctor SaaS Suite**: Multi-tenant clinical management suite, patient records, master homeopathic repertory, and luxury Single-Page A4 PDF prescription generator.
 - **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
-- **Visual Design Identity**: Forest green (`#143e2e`), Sage green (`#588157`), Warm Ivory (`#faf8f2`), White, and restrained Gold accents (`#c5a059`). Typography: DM Serif Display serif headings and Manrope modern sans-serif body.
+- **Visual Design Identity**: Forest green (`#143e2e`), Sage green (`#588157`), Warm Ivory (`#faf8f2`), White, and restrained Gold accents (`#c5a059`). Typography: `Figtree` clean clinical geometric headings (`--font-heading`), `Source Sans 3` highly legible body typography (`--font-sans`), `DM Serif Display` preserved for clinical prescription print letterheads (`--font-serif`), and `Noto Nastaliq Urdu` (`--font-urdu`).
 
 - **Last Synchronized**: 2026-11-27 (148/148 Unique Verified Clinical Visuals, 0 Duplicate Hashes, Strict Gender & Condition Alignment)
 - **Visual Asset Architecture**:

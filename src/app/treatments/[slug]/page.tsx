@@ -134,7 +134,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 {treatment.category} • Homeopathic Clinical Care
               </span>
 
-              <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight">
+              <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
                 {treatment.title}
               </h1>
 
@@ -169,7 +169,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               <span className="inline-flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-gold-400" />
                 <span>
-                  <strong className="font-heading text-white font-normal text-sm">Dr. Noor ul Qamar</strong>{" "}
+                  <strong className="font-heading text-white font-semibold text-sm">Dr. Noor ul Qamar</strong>{" "}
                   <span className="font-sans font-semibold text-sage-300">(10 Yrs Exp)</span>
                 </span>
               </span>
@@ -231,7 +231,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               <div className="wellness-card p-6 sm:p-8 bg-white space-y-5 shadow-xs">
                 <div className="flex items-center gap-2 text-forest-900">
                   <HeartHandshake className="w-5 h-5 text-gold-500" />
-                  <h2 className="font-heading text-xl sm:text-2xl font-normal">
+                  <h2 className="font-heading text-xl sm:text-2xl font-bold">
                     How the Homeopathic Consultation Process Works
                   </h2>
                 </div>
@@ -267,7 +267,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               <div className="wellness-card p-6 sm:p-8 bg-white space-y-4 shadow-xs border border-sage-200/80">
                 <div className="flex items-center gap-2 text-forest-900">
                   <Sparkles className="w-5 h-5 text-gold-500" />
-                  <h3 className="font-heading text-lg sm:text-xl font-normal">
+                  <h3 className="font-heading text-lg sm:text-xl font-bold">
                     Clinical Consultation &amp; Constitutional Care Protocol
                   </h3>
                 </div>
@@ -297,7 +297,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               <div className="wellness-card p-6 sm:p-8 bg-white space-y-5 shadow-xs">
                 <div className="flex items-center gap-2 text-forest-900">
                   <HelpCircle className="w-5 h-5 text-gold-500" />
-                  <h2 className="font-heading text-xl sm:text-2xl font-normal">
+                  <h2 className="font-heading text-xl sm:text-2xl font-bold">
                     Frequently Asked Questions About {treatment.title}
                   </h2>
                 </div>

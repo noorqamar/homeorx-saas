@@ -35,7 +35,7 @@ export function DoctorPortrait({
             <Award className="w-5 h-5 text-gold-400" />
           </div>
           <div className="space-y-0.5 leading-tight">
-            <span className="block font-heading text-sm text-forest-950 font-normal">
+            <span className="block font-heading text-sm text-forest-950 font-semibold">
               Dr. Noor ul Qamar
             </span>
             <span className="block font-sans text-xs text-forest-800 font-semibold tracking-wide">
@@ -68,7 +68,7 @@ export function DoctorPortrait({
           <div className="mt-2.5 p-3.5 sm:p-4 rounded-2xl bg-forest-950 text-white border border-forest-800 shadow-md">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h3 className="font-heading text-lg sm:text-xl font-normal text-white tracking-wide">
+                <h3 className="font-heading text-lg sm:text-xl font-bold text-white tracking-wide">
                   Dr. Noor ul Qamar
                 </h3>
                 <p className="font-sans text-xs sm:text-sm text-gold-300 font-semibold tracking-wide">

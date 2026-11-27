@@ -87,7 +87,7 @@ export default function WomensHealthPage() {
               <span>Dedicated Women’s Health & Fertility Wing</span>
             </div>
 
-            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-normal tracking-tight leading-[1.18]">
+            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.18]">
               Thoughtful, Gentle Care for Women’s Health & Fertility
             </h1>
 
@@ -158,7 +158,7 @@ export default function WomensHealthPage() {
                 </div>
               </div>
               <div className="p-4 sm:p-5 bg-gradient-to-r from-forest-50/70 to-sage-50/40 border-t border-sage-200/60">
-                <h3 className="font-heading text-base font-normal text-forest-950">
+                <h3 className="font-heading text-base font-bold text-forest-950">
                   Empathetic Constitutional Diagnostic Dialogue
                 </h3>
                 <p className="text-xs text-sage-700 mt-1 leading-relaxed">
@@ -184,7 +184,7 @@ export default function WomensHealthPage() {
                 </div>
               </div>
               <div className="p-4 sm:p-5 bg-gradient-to-r from-forest-50/70 to-sage-50/40 border-t border-sage-200/60">
-                <h3 className="font-heading text-base font-normal text-forest-950">
+                <h3 className="font-heading text-base font-bold text-forest-950">
                   Nutritional Harmony &amp; Cycle Synchronization
                 </h3>
                 <p className="text-xs text-sage-700 mt-1 leading-relaxed">
@@ -201,7 +201,7 @@ export default function WomensHealthPage() {
             <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
               Areas of Supportive Care
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-forest-950 tracking-tight">
+            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
               Comprehensive Support Across Every Stage of Life
             </h2>
             <p className="text-sm sm:text-base text-sage-700">
@@ -290,7 +290,7 @@ export default function WomensHealthPage() {
           <div className="max-w-4xl mx-auto space-y-5">
             <div className="flex items-center gap-3 text-amber-900">
               <AlertTriangle className="w-6 h-6 text-amber-700 shrink-0" />
-              <h2 className="font-heading text-xl sm:text-2xl font-normal">
+              <h2 className="font-heading text-xl sm:text-2xl font-bold">
                 When to See a Gynaecologist or Fertility Specialist Immediately
               </h2>
             </div>
@@ -331,7 +331,7 @@ export default function WomensHealthPage() {
         {/* ================= FAQS ACCORDION ================= */}
         <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
           <div className="text-center space-y-2">
-            <h2 className="font-heading text-2xl sm:text-3xl font-normal text-forest-950">
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-forest-950">
               Women’s Health & Fertility FAQs
             </h2>
             <p className="text-xs sm:text-sm text-sage-700">

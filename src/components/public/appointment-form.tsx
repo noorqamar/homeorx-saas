@@ -66,7 +66,7 @@ export function AppointmentForm({
           <Calendar className="w-3.5 h-3.5 text-gold-500" />
           <span>Priority Consultation Booking</span>
         </div>
-        <h3 className="font-heading text-2xl sm:text-3xl font-normal text-forest-950 tracking-tight">
+        <h3 className="font-heading text-2xl sm:text-3xl font-bold text-forest-950 tracking-tight">
           Book Your Consultation
         </h3>
         <p className="text-sm text-sage-700 leading-relaxed">

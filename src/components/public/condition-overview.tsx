@@ -46,7 +46,7 @@ export function ConditionOverviewSections({
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-forest-950">
             <Info className="w-5 h-5 text-gold-600 shrink-0" />
-            <h2 className="font-heading text-xl sm:text-2xl font-normal">
+            <h2 className="font-heading text-xl sm:text-2xl font-bold">
               What Is {conditionTitle}?
             </h2>
           </div>
@@ -59,7 +59,7 @@ export function ConditionOverviewSections({
         <section className="space-y-3 pt-4 border-t border-sage-200/60">
           <div className="flex items-center gap-2 text-forest-950">
             <Activity className="w-5 h-5 text-gold-600 shrink-0" />
-            <h2 className="font-heading text-xl sm:text-2xl font-normal">
+            <h2 className="font-heading text-xl sm:text-2xl font-bold">
               Common Causes and Risk Factors
             </h2>
           </div>
@@ -84,7 +84,7 @@ export function ConditionOverviewSections({
       <section className="wellness-card p-6 sm:p-8 bg-white border border-sage-200/80 shadow-xs space-y-4">
         <div className="flex items-center gap-2 text-forest-950">
           <ClipboardList className="w-5 h-5 text-gold-600 shrink-0" />
-          <h2 className="font-heading text-xl sm:text-2xl font-normal">
+          <h2 className="font-heading text-xl sm:text-2xl font-bold">
             Common Signs and Symptoms
           </h2>
         </div>
@@ -110,7 +110,7 @@ export function ConditionOverviewSections({
       <section className="rounded-2xl p-6 sm:p-8 bg-amber-50/85 border border-amber-200 text-amber-950 space-y-4 shadow-xs">
         <div className="flex items-center gap-2.5 text-amber-900">
           <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-          <h2 className="font-heading text-xl sm:text-2xl font-normal">
+          <h2 className="font-heading text-xl sm:text-2xl font-bold">
             When to Seek Urgent Medical Care
           </h2>
         </div>
@@ -133,7 +133,7 @@ export function ConditionOverviewSections({
         <section className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs space-y-3">
           <div className="flex items-center gap-2 text-forest-950">
             <Stethoscope className="w-5 h-5 text-gold-600 shrink-0" />
-            <h2 className="font-heading text-lg sm:text-xl font-normal">
+            <h2 className="font-heading text-lg sm:text-xl font-bold">
               How It Is Usually Assessed
             </h2>
           </div>
@@ -145,7 +145,7 @@ export function ConditionOverviewSections({
         <section className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs space-y-3">
           <div className="flex items-center gap-2 text-forest-950">
             <ShieldCheck className="w-5 h-5 text-gold-600 shrink-0" />
-            <h2 className="font-heading text-lg sm:text-xl font-normal">
+            <h2 className="font-heading text-lg sm:text-xl font-bold">
               Treatment and Care Options
             </h2>
           </div>
@@ -160,7 +160,7 @@ export function ConditionOverviewSections({
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-forest-950">
             <HeartHandshake className="w-5 h-5 text-gold-600 shrink-0" />
-            <h2 className="font-heading text-xl sm:text-2xl font-normal">
+            <h2 className="font-heading text-xl sm:text-2xl font-bold">
               Homeopathic Consultation
             </h2>
           </div>
@@ -170,7 +170,7 @@ export function ConditionOverviewSections({
         </section>
 
         <section className="pt-4 border-t border-sage-200/70 space-y-4">
-          <h2 className="font-heading text-xl sm:text-2xl font-normal text-forest-950">
+          <h2 className="font-heading text-xl sm:text-2xl font-bold text-forest-950">
             Book a Consultation
           </h2>
           <p className="text-xs sm:text-sm text-forest-900 font-medium leading-relaxed">
@@ -210,7 +210,7 @@ export function MedicalReferencesSection({
       aria-label={`Medical References for ${conditionTitle}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sage-200/70">
-        <h2 className="font-heading text-lg sm:text-xl font-normal text-forest-950">
+        <h2 className="font-heading text-lg sm:text-xl font-bold text-forest-950">
           Medical References
         </h2>
         <span className="text-xs font-semibold text-forest-900">

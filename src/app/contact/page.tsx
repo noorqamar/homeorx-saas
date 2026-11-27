@@ -54,7 +54,7 @@ export default function ContactPage() {
             <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
               Clinic Location & Appointments
             </span>
-            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight">
+            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
               Contact & Visit Dr. Noor ul Qamar
             </h1>
             <p className="text-sm sm:text-base text-sage-200 leading-relaxed max-w-2xl mx-auto">
@@ -158,7 +158,7 @@ export default function ContactPage() {
                 <span className="text-xs font-bold text-forest-800 uppercase tracking-wider block">
                   Find Us in Lahore
                 </span>
-                <h2 className="font-heading text-2xl font-normal text-forest-950">
+                <h2 className="font-heading text-2xl font-bold text-forest-950">
                   Clinic Map & Directions
                 </h2>
                 <p className="text-xs sm:text-sm text-sage-700 mt-0.5">
@@ -227,7 +227,7 @@ export default function ContactPage() {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Direct Clinician Consultation</span>
               </div>
-              <h2 className="font-heading text-xl sm:text-2xl font-normal text-forest-950">
+              <h2 className="font-heading text-xl sm:text-2xl font-bold text-forest-950">
                 Consult Dr. Noor ul Qamar Directly
               </h2>
               <p className="font-sans text-xs sm:text-sm text-forest-800 font-semibold">
