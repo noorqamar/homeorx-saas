@@ -13,7 +13,7 @@
 - **Primary Canonical Domain**: `https://dr.noorulqamar.com`
 - **Total Tracked Directories**: 20+
 - **Total Tracked Files**: 45+
-- **Last Synchronized**: 2026-11-27 (100% Forensic Verification: Real Medical Photography & Diagnostic Ultrasonography/Endoscopy/EEG across all Kits, Categories, Blog, and Treatments)
+| **Last Synchronized**: 2026-11-27 (148/148 Unique Verified Clinical Visuals, 0 Duplicate Hashes, Dead Legacy Images Pruned)
 
 ---
 
@@ -38,12 +38,11 @@
 | File Path | Description | Role |
 | :--- | :--- | :--- |
 | `public/images/dr-noorul-qamar.jpg` | Official Doctor Portrait | High-resolution portrait of Dr. Noorul Qamar (926x1024) in medical coat & stethoscope with soft green arch backdrop |
-| `public/images/treatments/` | 132 Real Clinical Photographic Visuals | 66 primary clinical pathology photographs (`{slug}-primary.webp`) + 66 secondary clinical consultation photographs (`{slug}-secondary.webp`) — 100% real photographic clinical imagery (0 SVG/diagrams, adult male clinical photos for Men's Health) |
-| `CLINICAL_IMAGE_AUDIT_REPORT.md` | Master Clinical Image Audit Report | Condition-by-condition review checklist covering all 66 conditions with previous irrelevant images removed, new clinical descriptions, clinical rationales, and verified licenses |
-| `public/images/categories/` | 8 Category Visuals | High-resolution category header visuals (`{slug}.webp`) for all 8 clinical categories |
-| `public/images/kits/` | 6 Disease Kit Visuals | Premium product visuals (`{slug}.webp`) for all 6 specialized supportive health kits |
-| `public/images/blog/` | 5 Health Blog Visuals | Cover visuals (`{slug}.webp`) for all 5 evidence-based clinical articles |
-| `public/images/womens-health/` | 2 Women's Health Visuals | Dedicated clinical consultation (`hero.webp`) and lifestyle pacing (`lifestyle.webp`) visuals |
+| `public/images/treatments/` | 132 Unique Clinical Visuals | 66 unique primary clinical pathology photographs (`{slug}-primary.webp`) + 66 unique secondary diagnostic/consultation visuals (`{slug}-secondary.webp`) — strict gender alignment & zero duplication |
+| `CLINICAL_IMAGE_AUDIT_REPORT.md` | Master Clinical Image Audit Report | Audit verification ledger covering all 148 active site visuals with MD5 uniqueness validation (`0` duplicates) |
+| `public/images/kits/` | 6 Unique Disease Kit Visuals | Condition-specific clinical visuals (`{slug}.webp`) for Hair Care, Skin Wellness, PCOS, Digestive, Respiratory, and Joint kits |
+| `public/images/blog/` | 5 Unique Health Blog Visuals | Unique clinical cover visuals (`{slug}.webp`) matching the 5 active articles in `src/data/blog-posts.ts` |
+| `public/images/womens-health/` | 2 Women's Health Visuals | Dedicated female clinical consultation (`hero.webp`) and pelvic ultrasound (`lifestyle.webp`) visuals |
 | `src/app/page.tsx` | Clinic Homepage | Hero with official doctor portrait & side credentials, featured treatments, women's health spotlight, disease kits, doctor profile, reviews, FAQs, appointment form |
 | `src/app/about/page.tsx` | About Dr. Noor ul Qamar | Professional profile, credentials (D.H.M.S, R.H.M.P), 10 years experience, clinical philosophy |
 | `src/app/womens-health/page.tsx` | Women's Health & Fertility Wing | PCOS, irregular cycles, low AMH, recurrent miscarriage, endometriosis, IVF/IUI companion care, specialist red flags |

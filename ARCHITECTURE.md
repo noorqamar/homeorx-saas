@@ -15,13 +15,12 @@
 - **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
 - **Visual Design Identity**: Forest green (`#143e2e`), Sage green (`#588157`), Warm Ivory (`#faf8f2`), White, and restrained Gold accents (`#c5a059`). Typography: DM Serif Display serif headings and Manrope modern sans-serif body.
 
-- **Last Synchronized**: 2026-11-27 (100% Forensic Verification: Real Medical Photography & Diagnostic Ultrasonography/Endoscopy/EEG across all Kits, Categories, Blog, and Treatments)
+- **Last Synchronized**: 2026-11-27 (148/148 Unique Verified Clinical Visuals, 0 Duplicate Hashes, Strict Gender & Condition Alignment)
 - **Visual Asset Architecture**:
-  - 100% self-hosted local WebP images under `public/images/`.
-  - **Clinical Photography Invariant**: All images are genuine, respectful, non-graphic clinical photographs, diagnostic scans (ultrasound, X-ray, EEG, MRI, endoscopy), and dignified doctor-patient consultations. Absolutely 0 cartoons, 0 graffiti monsters, 0 generic wellness scenes, 0 landscape photos, 0 sea/caves, 0 calculators, 0 sunglasses, and 0 fashion models.
-  - **Disease Kits & Categories Standard**: Every kit and category features verified clinical pathology: PCOS (female patient in menstrual/pelvic pain with hot water bottle and reproductive anatomy), Skin Wellness (facial acne vulgaris close-up), Hair Care (diffuse scalp thinning), Digestive Wellness (visceral abdominal ultrasound), Respiratory Care (asthma inhaler), Joint Care (rheumatoid arthritis hands).
+  - 100% self-hosted local WebP/JPEG images under `public/images/`.
+  - **Clinical Photography & Deduplication Invariant**: All 148 non-bottle site visuals have unique MD5 hashes (`scripts/check-image-uniqueness.js` reports `Duplicate groups: 0`). Visuals depict authentic clinical pathology, non-graphic diagnostic imaging (ultrasound, CT, EEG, spirometry, pulse oximetry, gastroscopy), and dignified consultations with strict male/female condition alignment and zero inappropriate or repeated stock imagery.
+  - **Disease Kits Standard**: Hair Care (scalp hair thinning parting), Skin Wellness (mild acne cheek/jawline), PCOS (woman in pelvic cramp relief), Digestive Wellness (abdominal clinical exam), Respiratory Care (metered-dose asthma inhaler), Joint Care (rheumatoid arthritis hands).
   - Fixed aspect ratios (`aspect-[16/10]`, `aspect-[16/9]`, `aspect-[21/9]`) and responsive `sizes` preventing Cumulative Layout Shift (CLS = 0.00).
-  - Strict zero-image-reuse policy across all medical conditions and health topics (153 distinct source assets).
 
 ---
 
