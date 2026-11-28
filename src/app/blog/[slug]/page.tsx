@@ -69,7 +69,7 @@ export default async function BlogPostPage({ params }: PageProps) {
     .filter(Boolean);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="blog"
         blogData={{
@@ -88,7 +88,7 @@ export default async function BlogPostPage({ params }: PageProps) {
 
       <main className="flex-1">
         {/* ================= ARTICLE HEADER ================= */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-4xl mx-auto space-y-5">
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-xs text-sage-300">
@@ -100,11 +100,11 @@ export default async function BlogPostPage({ params }: PageProps) {
                 Blog
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
-              <span className="text-gold-300 font-medium truncate">{post.title}</span>
+              <span className="text-[#bce4fb] font-medium truncate">{post.title}</span>
             </nav>
 
             <div className="space-y-3">
-              <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+              <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
                 {post.category} • Clinical Guidance
               </span>
 
@@ -114,17 +114,17 @@ export default async function BlogPostPage({ params }: PageProps) {
 
               <div className="flex flex-wrap items-center gap-4 text-xs text-sage-300 pt-2">
                 <span className="inline-flex items-center gap-1.5 font-medium text-white">
-                  <User className="w-3.5 h-3.5 text-gold-400" />
+                  <User className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>By Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)</span>
                 </span>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-gold-400" />
+                  <Calendar className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>{post.date}</span>
                 </span>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-gold-400" />
+                  <Clock className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>{post.readingTime}</span>
                 </span>
               </div>
@@ -189,7 +189,7 @@ export default async function BlogPostPage({ params }: PageProps) {
 
                 {/* Author Signature */}
                 <div className="pt-6 border-t border-sage-200/80 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-forest-900 text-gold-400 flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
+                  <div className="w-12 h-12 rounded-full bg-[#4d5fcb] text-[#77c2ef] flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
                     Dr. N
                   </div>
                   <div>
@@ -210,8 +210,8 @@ export default async function BlogPostPage({ params }: PageProps) {
             {/* Sidebar */}
             <aside className="lg:col-span-4 space-y-6">
               {/* Appointment CTA Box */}
-              <div className="rounded-2xl p-6 bg-forest-950 text-white space-y-4 border border-forest-800 shadow-md">
-                <span className="text-[11px] font-bold text-gold-400 uppercase tracking-wider block">
+              <div className="rounded-[3px] p-6 bg-[#4f6070] text-white space-y-4 border border-[#5f7182] shadow-md">
+                <span className="text-[11px] font-bold text-[#77c2ef] uppercase tracking-wider block">
                   Clinical Consultation
                 </span>
                 <h3 className="font-heading text-xl font-bold">
@@ -224,7 +224,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                 <div className="space-y-2 pt-2">
                   <Link
                     href="/contact#book"
-                    className="w-full py-3 px-4 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs text-center block shadow-sm transition-all"
+                    className="w-full py-3 px-4 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs text-center block shadow-sm transition-all"
                   >
                     Book Appointment Slot
                   </Link>
@@ -232,7 +232,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                     href={CLINIC_INFO.whatsappDefaultUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 border border-forest-700 text-white font-bold text-xs text-center block transition-all"
+                    className="w-full py-2.5 px-4 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] border border-forest-700 text-white font-bold text-xs text-center block transition-all"
                   >
                     Chat on WhatsApp
                   </a>
@@ -250,7 +250,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                       <Link
                         key={treatment.slug}
                         href={`/treatments/${treatment.slug}`}
-                        className="flex items-center justify-between p-2.5 rounded-xl hover:bg-forest-50 text-xs font-semibold text-forest-950 group transition-colors"
+                        className="flex items-center justify-between p-2.5 rounded-[2px] hover:bg-forest-50 text-xs font-semibold text-forest-950 group transition-colors"
                       >
                         <span className="truncate">{treatment.title}</span>
                         <ChevronRight className="w-3.5 h-3.5 text-sage-400 group-hover:text-forest-900 group-hover:translate-x-0.5 transition-all" />

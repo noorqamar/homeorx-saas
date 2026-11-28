@@ -29,7 +29,7 @@ export const metadata = {
 
 export default function DiseaseKitsPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         breadcrumbs={[
@@ -41,9 +41,9 @@ export default function DiseaseKitsPage() {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-4xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
               Curated Supportive Regimens
             </span>
             <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
@@ -58,7 +58,7 @@ export default function DiseaseKitsPage() {
             <div className="pt-2 flex flex-wrap justify-center gap-3">
               <Link
                 href="/contact#book"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs shadow-md transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs shadow-md transition-all"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Book Clinical Consultation</span>
@@ -67,7 +67,7 @@ export default function DiseaseKitsPage() {
                 href={CLINIC_INFO.whatsappDefaultUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs border border-forest-700 transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs border border-forest-700 transition-all"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
                 <span>Ask on WhatsApp</span>
@@ -98,7 +98,7 @@ export default function DiseaseKitsPage() {
               >
                 <div className="space-y-4">
                   {/* Product Visual */}
-                  <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-sage-200/80 shadow-inner bg-sage-50 group-hover:border-gold-400/50 transition-colors">
+                  <div className="relative aspect-[16/10] rounded-[3px] overflow-hidden border border-sage-200/80 shadow-inner bg-sage-50 group-hover:border-gold-400/50 transition-colors">
                     <Image
                       src={`/images/kits/${kit.slug}.webp`}
                       alt={kit.imageAlt}
@@ -108,7 +108,7 @@ export default function DiseaseKitsPage() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 400px"
                     />
-                    <span className="absolute top-3 right-3 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-forest-950/85 text-gold-300 shadow-xs backdrop-blur-xs border border-gold-500/30">
+                    <span className="absolute top-3 right-3 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#4f6070]/90 text-[#bce4fb] shadow-xs backdrop-blur-xs border border-gold-500/30">
                       {kit.badge}
                     </span>
                   </div>
@@ -154,7 +154,7 @@ export default function DiseaseKitsPage() {
                   </div>
 
                   {/* Mandatory Consultation Note */}
-                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
+                  <div className="p-3 rounded-[2px] bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed">
                     <strong>Medical Care Note:</strong> A personalised consultation is required
                     before remedies are dispensed to ensure remedy selection matches your
                     constitution.
@@ -167,7 +167,7 @@ export default function DiseaseKitsPage() {
                     href={getKitWhatsAppUrl(kit.title)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-bold shadow-xs transition-colors"
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold shadow-xs transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
                     <span>Enquire on WhatsApp</span>
@@ -175,7 +175,7 @@ export default function DiseaseKitsPage() {
 
                   <Link
                     href={`/contact#book`}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-sage-50 hover:bg-sage-100 text-forest-900 text-xs font-semibold border border-sage-200 transition-colors"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-[2px] bg-sage-50 hover:bg-sage-100 text-forest-900 text-xs font-semibold border border-sage-200 transition-colors"
                   >
                     <Calendar className="w-3.5 h-3.5 text-gold-600" />
                     <span>Schedule Initial Evaluation</span>
@@ -187,7 +187,7 @@ export default function DiseaseKitsPage() {
         </section>
 
         {/* ================= INTEGRATED WELLNESS PHILOSOPHY ================= */}
-        <section className="bg-forest-950 text-white py-16 px-4 sm:px-6 lg:px-8 border-t border-forest-800">
+        <section className="bg-[#4f6070] text-white py-16 px-4 sm:px-6 lg:px-8 border-t border-[#5f7182]">
           <div className="max-w-4xl mx-auto text-center space-y-4">
             <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
               Why Consultation Always Precedes Dispensing
@@ -201,7 +201,7 @@ export default function DiseaseKitsPage() {
             <div className="pt-2">
               <Link
                 href="/about"
-                className="text-xs font-bold text-gold-400 hover:text-gold-300 underline"
+                className="text-xs font-bold text-[#77c2ef] hover:text-[#bce4fb] underline"
               >
                 Learn more about Dr. Noor ul Qamar&apos;s 10-year clinical philosophy →
               </Link>

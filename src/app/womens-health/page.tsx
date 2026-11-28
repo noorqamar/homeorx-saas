@@ -67,7 +67,7 @@ export default function WomensHealthPage() {
   const womensTreatments = getTreatmentsByCategory("Women's Health");
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         faqItems={WOMENS_FAQS}
@@ -80,10 +80,10 @@ export default function WomensHealthPage() {
 
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
-        <section className="relative overflow-hidden bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#0a1f16] text-white py-16 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="relative overflow-hidden bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-16 sm:py-22 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-5xl mx-auto space-y-6 text-center">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-forest-800/80 text-gold-300 text-xs font-bold border border-gold-500/30 shadow-sm">
-              <Heart className="w-3.5 h-3.5 fill-current text-gold-400" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-forest-800/80 text-[#bce4fb] text-xs font-bold border border-gold-500/30 shadow-sm">
+              <Heart className="w-3.5 h-3.5 fill-current text-[#77c2ef]" />
               <span>Dedicated Women’s Health & Fertility Wing</span>
             </div>
 
@@ -101,7 +101,7 @@ export default function WomensHealthPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
               <Link
                 href="#book"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs sm:text-sm shadow-md transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs sm:text-sm shadow-md transition-all"
               >
                 <Calendar className="w-4 h-4" />
                 <span>Book Private Consultation</span>
@@ -111,7 +111,7 @@ export default function WomensHealthPage() {
                 href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20a%20private%20women%27s%20health%20consultation.`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs sm:text-sm border border-forest-700 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs sm:text-sm border border-forest-700 transition-all"
               >
                 <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
                 <span>Private WhatsApp Enquiry</span>
@@ -119,19 +119,19 @@ export default function WomensHealthPage() {
             </div>
 
             {/* Trust Points */}
-            <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-sage-300 pt-6 border-t border-forest-800/80">
+            <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-sage-300 pt-6 border-t border-[#5f7182]/80">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>100% Confidential Care</span>
               </span>
               <span>•</span>
               <span className="inline-flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-gold-400" />
+                <Award className="w-4 h-4 text-[#77c2ef]" />
                 <span>10 Years Experience</span>
               </span>
               <span>•</span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-gold-400" />
+                <Clock className="w-4 h-4 text-[#77c2ef]" />
                 <span>Evening Timings: {CLINIC_INFO.clinicTimings}</span>
               </span>
             </div>
@@ -152,7 +152,7 @@ export default function WomensHealthPage() {
                   className="w-full h-full object-cover"
                   sizes="(max-width: 768px) 100vw, 600px"
                 />
-                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-950/85 text-gold-300 text-xs font-bold backdrop-blur-xs border border-gold-500/30">
+                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-xs font-bold backdrop-blur-xs border border-gold-500/30">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Clinical Excellence</span>
                 </div>
@@ -178,8 +178,8 @@ export default function WomensHealthPage() {
                   className="w-full h-full object-cover"
                   sizes="(max-width: 768px) 100vw, 600px"
                 />
-                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-950/85 text-gold-300 text-xs font-bold backdrop-blur-xs border border-gold-500/30">
-                  <Sparkles className="w-3.5 h-3.5 text-gold-400" />
+                <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-xs font-bold backdrop-blur-xs border border-gold-500/30">
+                  <Sparkles className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>Holistic Vitality</span>
                 </div>
               </div>
@@ -220,7 +220,7 @@ export default function WomensHealthPage() {
                   {/* Thumbnail Image */}
                   <Link
                     href={`/treatments/${treatment.slug}`}
-                    className="block relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-sage-50 border border-sage-200/60 group-hover:border-gold-400/50 transition-colors shadow-xs"
+                    className="block relative w-full aspect-[16/10] rounded-[2px] overflow-hidden bg-sage-50 border border-sage-200/60 group-hover:border-gold-400/50 transition-colors shadow-xs"
                   >
                     <Image
                       src={`/images/treatments/${treatment.slug}-primary.webp`}
@@ -274,7 +274,7 @@ export default function WomensHealthPage() {
                     href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0"
+                    className="p-2 rounded-[2px] bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0"
                     title={`WhatsApp enquiry for ${treatment.title}`}
                   >
                     <MessageCircle className="w-4 h-4 fill-current" />
@@ -303,19 +303,19 @@ export default function WomensHealthPage() {
             </p>
 
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-amber-950">
-              <li className="p-3 bg-white/80 rounded-xl border border-amber-200 flex items-start gap-2">
+              <li className="p-3 bg-white/80 rounded-[2px] border border-amber-200 flex items-start gap-2">
                 <span className="text-amber-700 font-bold">⚠</span>
                 <span>Positive pregnancy test with sharp, severe unilateral pelvic pain (rule out ectopic pregnancy)</span>
               </li>
-              <li className="p-3 bg-white/80 rounded-xl border border-amber-200 flex items-start gap-2">
+              <li className="p-3 bg-white/80 rounded-[2px] border border-amber-200 flex items-start gap-2">
                 <span className="text-amber-700 font-bold">⚠</span>
                 <span>Acute, flooding vaginal haemorrhage soaking more than 2 maxi pads per hour</span>
               </li>
-              <li className="p-3 bg-white/80 rounded-xl border border-amber-200 flex items-start gap-2">
+              <li className="p-3 bg-white/80 rounded-[2px] border border-amber-200 flex items-start gap-2">
                 <span className="text-amber-700 font-bold">⚠</span>
                 <span>Post-menopausal bleeding or unexplained spotting after a full year without menses</span>
               </li>
-              <li className="p-3 bg-white/80 rounded-xl border border-amber-200 flex items-start gap-2">
+              <li className="p-3 bg-white/80 rounded-[2px] border border-amber-200 flex items-start gap-2">
                 <span className="text-amber-700 font-bold">⚠</span>
                 <span>Pelvic pain accompanied by high spiking fever, rigors, and purulent vaginal discharge</span>
               </li>

@@ -82,7 +82,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
   ).slice(0, 4);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="treatment"
         treatmentData={{
@@ -107,7 +107,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-5xl mx-auto space-y-6">
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-xs text-sage-300">
@@ -126,11 +126,11 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 {treatment.category}
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
-              <span className="text-gold-300 font-medium truncate">{treatment.title}</span>
+              <span className="text-[#bce4fb] font-medium truncate">{treatment.title}</span>
             </nav>
 
             <div className="space-y-3">
-              <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+              <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
                 {treatment.category} • Homeopathic Clinical Care
               </span>
 
@@ -147,7 +147,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="#book"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs sm:text-sm shadow-md transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs sm:text-sm shadow-md transition-all"
               >
                 <Calendar className="w-4 h-4" />
                 <span>Book Appointment</span>
@@ -157,7 +157,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs sm:text-sm border border-forest-700 transition-all"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs sm:text-sm border border-forest-700 transition-all"
               >
                 <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
                 <span>Chat on WhatsApp</span>
@@ -165,9 +165,9 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
             </div>
 
             {/* Quick Practice Badges */}
-            <div className="flex flex-wrap items-center gap-4 text-xs text-sage-300 pt-3 border-t border-forest-800/80">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-sage-300 pt-3 border-t border-[#5f7182]/80">
               <span className="inline-flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-gold-400" />
+                <Award className="w-3.5 h-3.5 text-[#77c2ef]" />
                 <span>
                   <strong className="font-heading text-white font-semibold text-sm">Dr. Noor ul Qamar</strong>{" "}
                   <span className="font-sans font-semibold text-sage-300">(10 Yrs Exp)</span>
@@ -175,7 +175,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               </span>
               <span>•</span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-gold-400" />
+                <Clock className="w-3.5 h-3.5 text-[#77c2ef]" />
                 <span>Clinic: {CLINIC_INFO.clinicTimings}</span>
               </span>
               <span>•</span>
@@ -204,7 +204,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                     className="w-full h-full object-cover object-center"
                     sizes="(max-width: 1024px) 100vw, 800px"
                   />
-                  <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest-950/85 text-gold-300 text-xs font-bold backdrop-blur-sm border border-gold-500/30">
+                  <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-xs font-bold backdrop-blur-sm border border-gold-500/30">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Clinical Guidance • {treatment.category}</span>
                   </div>
@@ -245,9 +245,9 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   {treatment.howConsultationWorks.map((item, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-4 p-4 rounded-xl bg-forest-50/50 border border-forest-100"
+                      className="flex items-start gap-4 p-4 rounded-[2px] bg-forest-50/50 border border-forest-100"
                     >
-                      <div className="w-8 h-8 rounded-full bg-forest-900 text-gold-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                      <div className="w-8 h-8 rounded-full bg-[#4d5fcb] text-[#77c2ef] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                         {idx + 1}
                       </div>
                       <div className="space-y-1">
@@ -276,7 +276,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   consultations with lifestyle guidance and careful coordination with your
                   medical care team.
                 </p>
-                <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden bg-sage-50 border border-sage-200/60 shadow-xs">
+                <div className="relative w-full aspect-[16/9] rounded-[3px] overflow-hidden bg-sage-50 border border-sage-200/60 shadow-xs">
                   <Image
                     src={`/images/treatments/${treatment.slug}-secondary.webp`}
                     alt={`Clinical consultation and supportive care for ${treatment.title} - Dr. Noor ul Qamar`}
@@ -306,7 +306,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   {treatment.faqs.map((faq, idx) => (
                     <details
                       key={idx}
-                      className="group p-4 rounded-xl border border-sage-200/80 bg-[#fcfbf7] open:border-forest-300 transition-all cursor-pointer"
+                      className="group p-4 rounded-[2px] border border-sage-200/80 bg-white open:border-forest-300 transition-all cursor-pointer"
                     >
                       <summary className="font-sans text-sm sm:text-base font-semibold text-forest-950 list-none flex items-center justify-between">
                         <span>{faq.question}</span>
@@ -343,7 +343,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               {/* Doctor Consultation Quick Card */}
               <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-forest-900 text-gold-400 flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
+                  <div className="w-12 h-12 rounded-full bg-[#4d5fcb] text-[#77c2ef] flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
                     Dr. N
                   </div>
                   <div>
@@ -377,7 +377,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                     href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white font-bold text-xs shadow-xs transition-colors"
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs shadow-xs transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
                     <span>WhatsApp Dr. Noor ul Qamar</span>
@@ -385,7 +385,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
 
                   <Link
                     href="#book"
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sage-100 hover:bg-sage-200 text-forest-900 font-bold text-xs transition-colors"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] bg-sage-100 hover:bg-sage-200 text-forest-900 font-bold text-xs transition-colors"
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     <span>Book Priority Slot</span>
@@ -404,7 +404,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                       <Link
                         key={rel.slug}
                         href={`/treatments/${rel.slug}`}
-                        className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-forest-50 text-xs font-semibold text-forest-950 group transition-colors"
+                        className="flex items-center gap-2.5 p-2 rounded-[2px] hover:bg-forest-50 text-xs font-semibold text-forest-950 group transition-colors"
                       >
                         <div className="relative w-9 h-9 rounded-lg overflow-hidden shrink-0 bg-sage-100 border border-sage-200/60">
                           <Image
@@ -425,7 +425,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
               )}
 
               {/* Safety Disclaimers */}
-              <div className="p-4 rounded-xl bg-sage-50 border border-sage-200 text-[11px] text-sage-600 leading-relaxed space-y-1.5">
+              <div className="p-4 rounded-[2px] bg-sage-50 border border-sage-200 text-[11px] text-sage-600 leading-relaxed space-y-1.5">
                 <span className="font-bold text-forest-900 block">Responsible Clinical Practice:</span>
                 <p>
                   Homeopathic remedies are prescribed on an individual constitutional basis. We do

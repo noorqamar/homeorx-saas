@@ -37,7 +37,7 @@ export const metadata = {
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         breadcrumbs={[
@@ -49,9 +49,9 @@ export default function ContactPage() {
 
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-4xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
               Clinic Location & Appointments
             </span>
             <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
@@ -70,7 +70,7 @@ export default function ContactPage() {
             {/* Phone Card */}
             <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs flex flex-col justify-between">
               <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-forest-50 text-forest-900 flex items-center justify-center border border-forest-200/60">
+                <div className="w-12 h-12 rounded-[3px] bg-forest-50 text-forest-900 flex items-center justify-center border border-forest-200/60">
                   <Phone className="w-6 h-6 text-gold-600" />
                 </div>
                 <h3 className="font-sans text-lg font-semibold text-forest-950">Direct Phone Call</h3>
@@ -84,7 +84,7 @@ export default function ContactPage() {
               <div className="pt-4 mt-2 border-t border-sage-100">
                 <a
                   href={`tel:${CLINIC_INFO.phone}`}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-bold transition-colors shadow-2xs"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold transition-colors shadow-2xs"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   <span>Call {CLINIC_INFO.phone}</span>
@@ -95,7 +95,7 @@ export default function ContactPage() {
             {/* WhatsApp Card */}
             <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs flex flex-col justify-between">
               <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
+                <div className="w-12 h-12 rounded-[3px] bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
                   <MessageCircle className="w-6 h-6 fill-current" />
                 </div>
                 <h3 className="font-sans text-lg font-semibold text-forest-950">WhatsApp Consultation</h3>
@@ -111,7 +111,7 @@ export default function ContactPage() {
                   href={CLINIC_INFO.whatsappDefaultUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-2xs"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-2xs"
                 >
                   <MessageCircle className="w-3.5 h-3.5 fill-current" />
                   <span>Message on WhatsApp</span>
@@ -122,7 +122,7 @@ export default function ContactPage() {
             {/* Clinic Timings & Location Card */}
             <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs flex flex-col justify-between">
               <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-forest-50 text-forest-900 flex items-center justify-center border border-forest-200/60">
+                <div className="w-12 h-12 rounded-[3px] bg-forest-50 text-forest-900 flex items-center justify-center border border-forest-200/60">
                   <Clock className="w-6 h-6 text-gold-600" />
                 </div>
                 <h3 className="font-sans text-lg font-semibold text-forest-950">Clinic Timings</h3>
@@ -140,7 +140,7 @@ export default function ContactPage() {
                   href={CLINIC_INFO.googleMapsDirectionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sage-100 hover:bg-sage-200 text-forest-900 text-xs font-bold transition-colors"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] bg-sage-100 hover:bg-sage-200 text-forest-900 text-xs font-bold transition-colors"
                 >
                   <Navigation className="w-3.5 h-3.5 text-forest-800" />
                   <span>Get Driving Directions</span>
@@ -170,9 +170,9 @@ export default function ContactPage() {
                 href={CLINIC_INFO.googleMapsDirectionsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white font-bold text-xs shadow-xs transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs shadow-xs transition-all"
               >
-                <ExternalLink className="w-3.5 h-3.5 text-gold-400" />
+                <ExternalLink className="w-3.5 h-3.5 text-[#77c2ef]" />
                 <span>Find Us on Google Maps</span>
               </a>
             </div>
@@ -192,7 +192,7 @@ export default function ContactPage() {
               />
             </div>
 
-            <div className="p-4 sm:p-6 bg-[#fcfbf7] border-t border-sage-100 flex flex-wrap items-center justify-between gap-4 text-xs text-sage-700">
+            <div className="p-4 sm:p-6 bg-white border-t border-sage-100 flex flex-wrap items-center justify-between gap-4 text-xs text-sage-700">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-forest-800 shrink-0" />
                 <span>
@@ -213,7 +213,7 @@ export default function ContactPage() {
         <section id="book" className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
           {/* Compact Doctor Consultation Trust Card */}
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-sage-200 shadow-md flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
-            <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#f7f9f5] border border-sage-300 shrink-0 shadow-xs">
+            <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-[3px] overflow-hidden bg-[#f7f9f5] border border-sage-300 shrink-0 shadow-xs">
               <Image
                 src="/images/dr-noorul-qamar.jpg"
                 alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathy Doctor in Lahore"
@@ -238,8 +238,8 @@ export default function ContactPage() {
               </p>
             </div>
             <div className="shrink-0 flex flex-col items-center sm:items-end gap-1.5 text-xs text-forest-900 font-semibold">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-forest-950 text-white shadow-2xs font-sans text-xs">
-                <Award className="w-3.5 h-3.5 text-gold-400" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#4f6070] text-white shadow-2xs font-sans text-xs">
+                <Award className="w-3.5 h-3.5 text-[#77c2ef]" />
                 <span>10 Years Experience</span>
               </div>
               <span className="text-[11px] text-sage-600">LDA Avenue 1 & Online</span>

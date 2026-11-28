@@ -30,7 +30,7 @@ export default function BlogIndexPage() {
   const otherPosts = BLOG_POSTS.slice(1);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         breadcrumbs={[
@@ -42,9 +42,9 @@ export default function BlogIndexPage() {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-4xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
               Patient Education & Clinical Guidance
             </span>
             <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
@@ -86,7 +86,7 @@ export default function BlogIndexPage() {
                   <div className="pt-2">
                     <Link
                       href={`/blog/${featuredPost.slug}`}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs sm:text-sm font-bold shadow-md transition-all"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs sm:text-sm font-bold shadow-md transition-all"
                     >
                       <span>Read Complete Article</span>
                       <ArrowRight className="w-4 h-4" />
@@ -94,7 +94,7 @@ export default function BlogIndexPage() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 relative aspect-[16/10] rounded-2xl overflow-hidden border border-sage-200/80 shadow-md bg-sage-50 group-hover:border-gold-400/50 transition-colors">
+                <div className="lg:col-span-5 relative aspect-[16/10] rounded-[3px] overflow-hidden border border-sage-200/80 shadow-md bg-sage-50 group-hover:border-gold-400/50 transition-colors">
                   <Image
                     src={`/images/blog/${featuredPost.slug}.webp`}
                     alt={featuredPost.coverImageAlt}
@@ -131,7 +131,7 @@ export default function BlogIndexPage() {
                   {/* Thumbnail Image */}
                   <Link
                     href={`/blog/${post.slug}`}
-                    className="block relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-sage-50 border border-sage-200/60 shadow-xs mb-3 group-hover:border-gold-400/50 transition-colors"
+                    className="block relative w-full aspect-[16/10] rounded-[2px] overflow-hidden bg-sage-50 border border-sage-200/60 shadow-xs mb-3 group-hover:border-gold-400/50 transition-colors"
                   >
                     <Image
                       src={`/images/blog/${post.slug}.webp`}
@@ -178,7 +178,7 @@ export default function BlogIndexPage() {
           </div>
 
           {/* Consultation CTA Banner */}
-          <div className="mt-14 p-8 rounded-2xl bg-forest-950 text-white flex flex-col sm:flex-row items-center justify-between gap-6 border border-forest-800">
+          <div className="mt-14 p-8 rounded-[3px] bg-[#4f6070] text-white flex flex-col sm:flex-row items-center justify-between gap-6 border border-[#5f7182]">
             <div className="space-y-1 text-center sm:text-left">
               <h4 className="font-heading text-xl font-bold">Have Specific Questions About Your Health?</h4>
               <p className="text-xs sm:text-sm text-sage-300">
@@ -187,7 +187,7 @@ export default function BlogIndexPage() {
             </div>
             <Link
               href="/contact#book"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs shadow-md shrink-0 transition-all"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs shadow-md shrink-0 transition-all"
             >
               <Calendar className="w-4 h-4" />
               <span>Book Appointment</span>

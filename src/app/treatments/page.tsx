@@ -19,7 +19,7 @@ export const metadata = {
 
 export default function TreatmentsPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         breadcrumbs={[
@@ -31,9 +31,9 @@ export default function TreatmentsPage() {
 
       <main className="flex-1">
         {/* Header Hero Banner */}
-        <section className="bg-forest-950 bg-gradient-to-b from-forest-900 via-forest-950 to-[#081b13] text-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-forest-800">
+        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
           <div className="max-w-7xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-gold-400 tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
               Comprehensive Clinical Directory
             </span>
             <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
@@ -48,7 +48,7 @@ export default function TreatmentsPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 href="/contact#book"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-xs shadow-md transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs shadow-md transition-all"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Book Consultation</span>
@@ -57,7 +57,7 @@ export default function TreatmentsPage() {
                 href={CLINIC_INFO.whatsappDefaultUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs border border-forest-700 transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs border border-forest-700 transition-all"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
                 <span>WhatsApp: {CLINIC_INFO.whatsapp}</span>

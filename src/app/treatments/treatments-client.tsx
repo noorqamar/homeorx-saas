@@ -54,16 +54,16 @@ export function TreatmentsClient() {
   return (
     <div className="space-y-10">
       {/* Search & Filter Controls Bar */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-sage-200/80 shadow-xs space-y-4">
+      <div className="bg-white p-4 sm:p-6 rounded-[3px] border border-sage-200/80 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
           {/* Search Input */}
           <div className="relative w-full sm:max-w-md">
             <input
               type="text"
-              placeholder="Search by condition, symptom (e.g. PCOS, acne, cough, sciatica)..."
+              placeholder="Search condition or symptom (e.g. PCOS, acne)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-sage-200 text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-forest-600 focus:border-forest-600 bg-[#fcfbf7]"
+              className="w-full pl-10 pr-4 py-3 rounded-[2px] border border-sage-200 text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-forest-600 focus:border-forest-600 bg-white"
             />
             <Search className="w-4 h-4 text-sage-400 absolute left-3.5 top-3.5 pointer-events-none" />
             {searchQuery && (
@@ -94,7 +94,7 @@ export function TreatmentsClient() {
                 onClick={() => setSelectedCategory(cat)}
                 className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 active:scale-95 ${
                   isSelected
-                    ? "bg-forest-900 text-white shadow-sm"
+                    ? "bg-[#4d5fcb] text-white shadow-sm"
                     : "bg-sage-50 text-forest-900/80 hover:bg-sage-100 border border-sage-200/60"
                 }`}
               >
@@ -117,7 +117,7 @@ export function TreatmentsClient() {
                 {/* Visual Thumbnail */}
                 <Link
                   href={`/treatments/${treatment.slug}`}
-                  className="block relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-sage-50 border border-sage-200/60 group-hover:border-gold-400/50 transition-colors shadow-xs"
+                  className="block relative w-full aspect-[16/10] rounded-[2px] overflow-hidden bg-sage-50 border border-sage-200/60 group-hover:border-gold-400/50 transition-colors shadow-xs"
                 >
                   <Image
                     src={`/images/treatments/${treatment.slug}-primary.webp`}
@@ -186,7 +186,7 @@ export function TreatmentsClient() {
                   href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0 active:scale-95"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-[2px] bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0 active:scale-95"
                   title={`WhatsApp enquiry for ${treatment.title}`}
                 >
                   <MessageCircle className="w-4 h-4 fill-current" />
@@ -196,7 +196,7 @@ export function TreatmentsClient() {
           ))}
         </div>
       ) : (
-        <div className="p-12 text-center rounded-2xl bg-white border border-sage-200 space-y-3">
+        <div className="p-12 text-center rounded-[3px] bg-white border border-sage-200 space-y-3">
           <p className="text-forest-950 font-heading text-lg font-bold">
             No matching conditions found for &ldquo;{searchQuery}&rdquo;
           </p>
@@ -211,7 +211,7 @@ export function TreatmentsClient() {
                 setSearchQuery("");
                 setSelectedCategory("All");
               }}
-              className="px-4 py-2 rounded-xl bg-forest-900 text-white text-xs font-bold"
+              className="px-4 py-2 rounded-[2px] bg-[#4d5fcb] text-white text-xs font-bold"
             >
               Reset Filters
             </button>

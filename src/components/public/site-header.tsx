@@ -6,15 +6,14 @@ import { usePathname } from "next/navigation";
 import {
   Phone,
   Clock,
-  MapPin,
   MessageCircle,
   Menu,
   X,
   ChevronDown,
-  Calendar,
-  Sparkles,
+  Search,
+  MapPin,
   ArrowRight,
-  ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import { CLINIC_INFO } from "@/data/clinic-info";
 import { TREATMENT_CATEGORIES } from "@/data/treatments";
@@ -26,14 +25,11 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
+    const handleScroll = () => setIsScrolled(window.scrollY > 40);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close menus on path change
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setIsTreatmentsOpen(false);
@@ -43,98 +39,125 @@ export function SiteHeader() {
     { name: "Home", href: "/" },
     { name: "About", href: "/about" },
     { name: "Women’s Health", href: "/womens-health" },
-    {
-      name: "Treatments",
-      href: "/treatments",
-      isDropdown: true,
-    },
+    { name: "Treatments", href: "/treatments", isDropdown: true },
     { name: "Disease Kits", href: "/disease-kits" },
     { name: "Blog", href: "/blog" },
     { name: "Contact", href: "/contact" },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full transition-all duration-300">
-      {/* Top Banner with Micro-Info */}
-      <div className="bg-forest-950 text-sage-100 text-[12px] sm:text-[13px] border-b border-forest-800/60 py-1.5 px-4 sm:px-6">
+    <header className="w-full z-40 relative">
+      {/* 1. TOP SKY-BLUE UTILITY BAR (Hogash MedLife Signature) */}
+      <div className="bg-[#5bb7ed] text-white text-xs py-2 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 text-sage-200">
-              <Clock className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-              <span>Clinic: {CLINIC_INFO.clinicTimings} (Mon - Sat)</span>
+          {/* Left: Location & Doctor Portal */}
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 text-white/95 font-medium">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">LDA Avenue 1, Lahore &amp; Worldwide Online</span>
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-sage-200">
-              <MapPin className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-              <span>LDA Avenue 1, Lahore & Worldwide Online</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 sm:gap-5">
-            <a
-              href={`tel:${CLINIC_INFO.phone}`}
-              className="inline-flex items-center gap-1.5 text-sage-100 hover:text-gold-300 font-medium transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-gold-400 shrink-0" />
-              <span>{CLINIC_INFO.phone}</span>
-            </a>
-            <span className="text-forest-700 hidden sm:inline">•</span>
             <Link
               href="/login"
-              className="text-sage-300 hover:text-white transition-colors text-xs font-semibold px-2 py-0.5 rounded-sm bg-forest-900/80 hover:bg-forest-800 border border-forest-700/50"
+              className="hidden sm:inline-block text-white/90 hover:text-white underline underline-offset-2 font-medium transition-colors"
             >
               Doctor Portal
+            </Link>
+          </div>
+
+          {/* Right: Make an Appointment CTA */}
+          <div className="flex items-center gap-3 ml-auto">
+            <span className="hidden md:inline text-white/95 font-medium">
+              Make an Appointment Now!
+            </span>
+            <Link
+              href="/contact#book"
+              className="inline-flex items-center justify-center px-3.5 py-1 border border-white/75 rounded-[3px] text-white font-bold text-xs hover:bg-white hover:text-[#0195e5] transition-colors whitespace-nowrap"
+            >
+              Book an Appointment
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Main Navigation Bar */}
-      <nav
-        aria-label="Main Navigation"
-        className={`w-full transition-all duration-300 ${
-          isScrolled
-            ? "bg-white/95 backdrop-blur-md shadow-md border-b border-sage-200/60 py-3"
-            : "bg-[#fcfbf7] border-b border-sage-200/40 py-4"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          {/* Logo & Brand Identity */}
+      {/* 2. MIDDLE BRAND WORDMARK & CLINIC INFO BAR */}
+      <div className="bg-white border-b border-[#e4e4e4] py-4 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          {/* Two-Tone Logo with Coral Heart-Pulse Icon */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 shrink-0 group focus:outline-hidden focus:ring-2 focus:ring-forest-600 rounded-lg p-1"
+            className="flex items-center gap-3 group focus:outline-hidden rounded-sm shrink-0"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-forest-900 flex items-center justify-center text-gold-400 shadow-md group-hover:bg-forest-800 transition-colors shrink-0 border border-gold-500/30">
-              {/* Botanical Caduceus / Leaf Crest */}
+            <div className="w-10 h-10 flex items-center justify-center text-[#ff6666] shrink-0">
               <svg
-                viewBox="0 0 24 24"
+                viewBox="0 0 36 32"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.75"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-5 h-5"
+                className="w-9 h-9"
                 aria-hidden="true"
               >
-                <path d="M12 2v20" />
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                <path d="M12 6c3 0 6 2 6 6s-3 6-6 6" />
-                <circle cx="12" cy="3" r="1" fill="currentColor" />
+                <path d="M18 29s-12-7.8-14.5-15.4C1.6 7.8 5.6 2.5 11.2 2.5c3.2 0 5.5 1.8 6.8 4 1.3-2.2 3.6-4 6.8-4 5.6 0 9.6 5.3 7.7 11.1C30 21.2 18 29 18 29z" />
+                <path d="M7 15h5l2.5-5 3.5 9 2.5-4H29" />
               </svg>
             </div>
             <div className="flex flex-col">
-              <span className="font-heading text-base sm:text-lg font-semibold text-forest-950 tracking-tight leading-snug group-hover:text-forest-800 transition-colors whitespace-nowrap">
-                Dr. Noor ul Qamar
+              <span className="font-heading text-xl sm:text-2xl font-bold tracking-tight leading-none whitespace-nowrap">
+                <span className="text-[#5bb7ed]">Dr. Noor</span>{" "}
+                <span className="text-[#777777]">ul Qamar</span>
               </span>
-              <span className="font-sans text-[10px] sm:text-[11px] font-semibold text-sage-600 tracking-wider uppercase whitespace-nowrap">
-                Homeopathy Care
+              <span className="text-[11px] font-medium text-[#888888] tracking-wide mt-0.5">
+                Homeopathy Care • D.H.M.S, R.H.M.P
               </span>
             </div>
           </Link>
 
+          {/* Desktop/Tablet Contact & Opening Hours Info Blocks */}
+          <div className="hidden md:flex items-center gap-8">
+            <a
+              href={`tel:${CLINIC_INFO.phone}`}
+              className="flex items-center gap-3 group"
+            >
+              <div className="w-9 h-9 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0 group-hover:bg-[#5bb7ed] group-hover:text-white transition-colors">
+                <Phone className="w-4 h-4" />
+              </div>
+              <div className="text-xs leading-snug">
+                <span className="block font-bold text-[#444444]">Call Today:</span>
+                <span className="block text-[#777777] font-medium">
+                  {CLINIC_INFO.phone}; +{CLINIC_INFO.whatsapp}
+                </span>
+              </div>
+            </a>
+
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div className="text-xs leading-snug">
+                <span className="block font-bold text-[#444444]">Opening Hours:</span>
+                <span className="block text-[#777777] font-medium">
+                  Mon–Sat: {CLINIC_INFO.clinicTimings}; Online Globally
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. STICKY NAVIGATION MENU BAR */}
+      <nav
+        aria-label="Main Navigation"
+        className={`w-full bg-white border-b border-[#e5e5e5] transition-shadow duration-200 ${
+          isScrolled ? "fixed top-0 left-0 right-0 z-50 shadow-md" : "relative"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
           {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-6">
             {navLinks.map((link) => {
               if (link.isDropdown) {
+                const isTreatActive = pathname.startsWith("/treatments");
                 return (
                   <div
                     key={link.name}
@@ -144,47 +167,46 @@ export function SiteHeader() {
                   >
                     <Link
                       href={link.href}
-                      className={`inline-flex items-center gap-1 px-2.5 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
-                        pathname.startsWith("/treatments")
-                          ? "text-forest-900 bg-forest-50/80 font-bold"
-                          : "text-forest-900/80 hover:text-forest-950 hover:bg-sage-100/60"
+                      className={`inline-flex items-center gap-1 py-4 text-sm font-medium transition-colors whitespace-nowrap ${
+                        isTreatActive
+                          ? "text-[#0195e5] font-semibold"
+                          : "text-[#444444] hover:text-[#0195e5]"
                       }`}
                     >
                       <span>{link.name}</span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isTreatmentsOpen ? "rotate-180" : ""
+                          isTreatmentsOpen ? "rotate-180 text-[#0195e5]" : "text-[#888888]"
                         }`}
                       />
                     </Link>
 
-                    {/* Dropdown Menu */}
                     {isTreatmentsOpen && (
-                      <div className="absolute top-full left-0 w-80 pt-2 z-50">
-                        <div className="bg-white rounded-2xl shadow-xl border border-sage-200/80 p-3 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                          <div className="px-3 py-2 border-b border-sage-100 mb-2">
-                            <span className="text-xs font-bold text-forest-900 uppercase tracking-wider">
-                              Treatment Categories (60+ Conditions)
+                      <div className="absolute top-full left-0 w-80 pt-0 z-50">
+                        <div className="bg-white border border-[#e5e5e5] border-t-2 border-t-[#5bb7ed] shadow-lg p-3">
+                          <div className="px-3 py-2 border-b border-[#eeeeee] mb-2">
+                            <span className="text-[11px] font-bold text-[#444444] uppercase tracking-wider">
+                              Medical Categories (66 Conditions)
                             </span>
                           </div>
-                          <div className="space-y-1">
+                          <div className="space-y-0.5">
                             {TREATMENT_CATEGORIES.map((cat) => (
                               <Link
                                 key={cat.slug}
                                 href={`/treatments?category=${encodeURIComponent(cat.name)}`}
-                                className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-forest-900 hover:bg-forest-50 hover:text-forest-950 transition-colors group"
+                                className="flex items-center justify-between px-3 py-2 text-xs font-medium text-[#555555] hover:bg-[#eef8fe] hover:text-[#0195e5] transition-colors"
                               >
                                 <span>{cat.name}</span>
-                                <ArrowRight className="w-3.5 h-3.5 text-sage-400 group-hover:text-forest-700 group-hover:translate-x-0.5 transition-all" />
+                                <ArrowRight className="w-3.5 h-3.5 text-[#9e9e9e]" />
                               </Link>
                             ))}
                           </div>
-                          <div className="mt-2 pt-2 border-t border-sage-100">
+                          <div className="mt-2 pt-2 border-t border-[#eeeeee]">
                             <Link
                               href="/treatments"
-                              className="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-forest-900 text-white text-xs font-bold hover:bg-forest-800 transition-colors"
+                              className="flex items-center justify-center gap-1.5 w-full py-2 px-3 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold rounded-[2px] transition-colors"
                             >
-                              <span>View All 60+ Conditions</span>
+                              <span>View All 66 Conditions</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                           </div>
@@ -200,10 +222,10 @@ export function SiteHeader() {
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  className={`py-4 text-sm font-medium transition-colors whitespace-nowrap ${
                     isActive
-                      ? "text-forest-900 bg-forest-50/80 font-bold"
-                      : "text-forest-900/80 hover:text-forest-950 hover:bg-sage-100/60"
+                      ? "text-[#0195e5] font-semibold"
+                      : "text-[#444444] hover:text-[#0195e5]"
                   }`}
                 >
                   {link.name}
@@ -212,61 +234,75 @@ export function SiteHeader() {
             })}
           </div>
 
-          {/* Action CTAs (Desktop) */}
-          <div className="hidden lg:flex items-center gap-2 shrink-0">
+          {/* Right Quick Utilities (Desktop) */}
+          <div className="hidden lg:flex items-center gap-4 ml-auto">
             <a
               href={CLINIC_INFO.whatsappDefaultUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/30 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 text-xs font-bold transition-all shadow-2xs hover:shadow-xs whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors"
             >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600 fill-emerald-600" />
+              <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp</span>
             </a>
 
             <Link
-              href="/contact#book"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all transform active:scale-98 whitespace-nowrap"
+              href="/treatments"
+              aria-label="Search treatments directory"
+              className="p-2 text-[#444444] hover:text-[#0195e5] transition-colors"
             >
-              <Calendar className="w-3.5 h-3.5 text-gold-400" />
-              <span>Book Appointment</span>
+              <Search className="w-4 h-4" />
+            </Link>
+
+            <Link
+              href="/contact#book"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider transition-colors"
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>Book Consultation</span>
             </Link>
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <a
-              href={CLINIC_INFO.whatsappDefaultUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="WhatsApp Dr. Noor ul Qamar"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition-transform"
-            >
-              <MessageCircle className="w-5 h-5 fill-current" />
-            </a>
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl text-forest-900 hover:bg-sage-100 focus:outline-hidden active:scale-95 transition-transform"
-              aria-label="Toggle navigation menu"
-            >
-              {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+          {/* Mobile Menu Bar */}
+          <div className="flex items-center justify-between w-full lg:hidden">
+            <span className="text-xs font-bold text-[#444444] uppercase tracking-wider">
+              Clinic Menu
+            </span>
+            <div className="flex items-center gap-2">
+              <a
+                href={CLINIC_INFO.whatsappDefaultUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp Dr. Noor ul Qamar"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[3px] border border-[#e5e5e5] text-[#25D366] hover:bg-[#f6f6f6]"
+              >
+                <MessageCircle className="w-5 h-5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[3px] border border-[#e5e5e5] text-[#444444] hover:bg-[#f6f6f6]"
+                aria-label="Toggle navigation menu"
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Mobile Slide-down Drawer */}
+        {/* Mobile Drawer */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-sage-200 bg-white/98 backdrop-blur-md px-4 pt-3 pb-6 space-y-3 shadow-xl animate-in slide-in-from-top-4 duration-200">
+          <div className="lg:hidden border-t border-[#e5e5e5] bg-white px-4 pt-3 pb-6 space-y-3 shadow-lg">
             <div className="space-y-1">
               {navLinks.map((link) => (
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`min-h-[44px] flex items-center px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                    pathname === link.href || (link.isDropdown && pathname.startsWith("/treatments"))
-                      ? "bg-forest-50 text-forest-900 font-bold"
-                      : "text-forest-900/80 hover:bg-sage-50"
+                  className={`min-h-[44px] flex items-center px-3 py-2 text-sm font-semibold border-b border-[#f3f3f3] ${
+                    pathname === link.href ||
+                    (link.isDropdown && pathname.startsWith("/treatments"))
+                      ? "text-[#0195e5] bg-[#eef8fe]"
+                      : "text-[#444444] hover:text-[#0195e5]"
                   }`}
                 >
                   {link.name}
@@ -274,41 +310,19 @@ export function SiteHeader() {
               ))}
             </div>
 
-            {/* Quick Treatment Categories on Mobile */}
-            <div className="pt-2 border-t border-sage-100">
-              <span className="block px-3.5 py-1 text-xs font-bold text-sage-600 uppercase tracking-wider">
-                Popular Categories
-              </span>
-              <div className="grid grid-cols-2 gap-1 mt-1">
-                {TREATMENT_CATEGORIES.slice(0, 6).map((cat) => (
-                  <Link
-                    key={cat.slug}
-                    href={`/treatments?category=${encodeURIComponent(cat.name)}`}
-                    className="min-h-[38px] flex items-center px-3 py-1.5 rounded-lg text-xs text-forest-900/90 hover:bg-forest-50 truncate"
-                  >
-                    • {cat.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-sage-100 space-y-2">
+            <div className="pt-2 space-y-2">
               <Link
                 href="/contact#book"
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-forest-900 text-white text-sm font-bold shadow-md active:scale-98 transition-transform"
+                className="w-full min-h-[44px] flex items-center justify-center py-2.5 px-4 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider rounded-[2px]"
               >
-                <Calendar className="w-4 h-4 text-gold-400" />
-                <span>Book Appointment</span>
+                Book Appointment
               </Link>
-              <a
-                href={CLINIC_INFO.whatsappDefaultUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-sm font-bold active:scale-98 transition-transform"
+              <Link
+                href="/login"
+                className="w-full min-h-[44px] flex items-center justify-center py-2.5 px-4 bg-[#f6f6f6] text-[#444444] border border-[#e5e5e5] text-xs font-semibold rounded-[2px]"
               >
-                <MessageCircle className="w-4 h-4 text-emerald-600 fill-emerald-600" />
-                <span>Chat on WhatsApp</span>
-              </a>
+                Doctor Portal
+              </Link>
             </div>
           </div>
         )}

@@ -16,7 +16,7 @@ export const metadata = {
 
 export default function CancellationRefundPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SiteHeader />
 
       <main className="flex-1 py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">

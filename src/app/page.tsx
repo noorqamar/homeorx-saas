@@ -13,11 +13,12 @@ import {
   ArrowRight,
   ChevronRight,
   Activity,
-  CheckCircle2,
-  HelpCircle,
+  Stethoscope,
+  Globe,
   BookOpen,
-  Package,
-  Star,
+  Wind,
+  Bone,
+  CheckCircle2,
   Users,
 } from "lucide-react";
 import { CLINIC_INFO } from "@/data/clinic-info";
@@ -31,6 +32,11 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { FloatingWhatsApp } from "@/components/public/floating-whatsapp";
 import { AppointmentForm } from "@/components/public/appointment-form";
 import { DoctorPortrait } from "@/components/public/doctor-card";
+import {
+  HeroSidebarAccordion,
+  TestimonialSplitSlider,
+  TabbedApproachBlock,
+} from "@/components/public/home-interactive";
 import { SchemaMarkup } from "@/components/public/schema-markup";
 
 export const metadata = {
@@ -39,13 +45,17 @@ export const metadata = {
     "Consult Doctor Dr. Noor ul Qamar (D.H.M.S, R.H.M.P) with 10 years of clinical experience. Top-rated homeopathic clinic in Lahore & private online consultations for women's health, PCOS, hair, skin, allergies, and chronic wellness.",
 };
 
+const KIT_ICONS = [Sparkles, ShieldCheck, Heart, Activity, Wind, Bone];
+
 export default function HomePage() {
-  const featuredTreatments = TREATMENTS.filter((t) => t.featured).slice(0, 10);
+  const featuredTreatments = TREATMENTS.filter((t) => t.featured);
+  const topThreeFeatured = featuredTreatments.slice(0, 3);
+  const moreFeatured = featuredTreatments.slice(3, 11);
   const featuredBlogs = BLOG_POSTS.slice(0, 3);
   const coreFaqs = FAQS.slice(0, 8);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfbf7] text-[#1c2d27]">
+    <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
         type="clinic"
         faqItems={coreFaqs.map((f) => ({
@@ -57,102 +67,54 @@ export default function HomePage() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* ================= 1. HERO SECTION ================= */}
-        <section className="relative overflow-hidden bg-[#fcfbf7] bg-gradient-to-b from-forest-50/60 via-sage-50/40 to-[#fcfbf7] pt-8 pb-16 lg:py-20 border-b border-sage-200/50">
-          {/* Subtle background botanical accents */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-gold-400/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-forest-700/5 rounded-full blur-3xl pointer-events-none" />
-
+        {/* ================= 1. HOGASH MEDICAL CLINIC HERO ================= */}
+        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-12 lg:py-16 overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-              {/* Left Column: Hero Text & CTAs */}
-              <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-                {/* Eyebrow */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-forest-100/80 border border-forest-300/40 text-forest-900 text-xs sm:text-sm font-bold shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                  <span>Personalised Homeopathic Care in Lahore & Online</span>
-                </div>
-
-                {/* Main Heading */}
-                <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-[54px] font-bold text-forest-950 tracking-tight leading-[1.18]">
-                  Thoughtful Homeopathic Care for Your Health and Wellbeing
-                </h1>
-
-                {/* Subtext */}
-                <p className="text-base sm:text-lg text-sage-800 leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
-                  Consult <strong className="font-heading text-forest-950 font-semibold text-lg sm:text-xl">Dr. Noor ul Qamar</strong>,{" "}
-                  <span className="font-sans text-forest-900 font-semibold">D.H.M.S, R.H.M.P</span>, for
-                  individualised homeopathic care with{" "}
-                  <span className="font-sans text-forest-900 font-semibold">10 years of experience</span>.
-                  Experience gentle, evidence-informed consultations tailored to your unique
-                  constitution.
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              {/* Left Column: Thin Display Heading + Subtitle + Dual Flat Buttons */}
+              <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#0195e5]">
+                  Personalised Homeopathic Care in Lahore &amp; Online
                 </p>
 
-                {/* CTAs */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-2">
+                <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-[52px] font-light text-[#444444] tracking-tight leading-[1.15]">
+                  {CLINIC_INFO.doctorName}
+                  <span className="block font-bold text-[#333333] mt-1">
+                    Thoughtful Homeopathic Care
+                  </span>
+                </h1>
+
+                <p className="text-sm sm:text-base text-[#666666] leading-relaxed max-w-xl mx-auto lg:mx-0">
+                  Consult{" "}
+                  <strong className="font-semibold text-[#333333]">{CLINIC_INFO.doctorName}</strong>{" "}
+                  ({CLINIC_INFO.qualifications}, 10 years clinical experience) for patient-centred,
+                  individualised care across women’s health, PCOS, skin, hair, respiratory, and
+                  digestive wellbeing.
+                </p>
+
+                {/* Flat Rectangular Dual Buttons (Indigo + Sky Blue — Hogash Signature) */}
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
                   <Link
                     href="/contact#book"
-                    className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white font-bold text-sm sm:text-base shadow-lg hover:shadow-xl transition-all transform active:scale-98 text-center"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
                   >
-                    <Calendar className="w-4 h-4 text-gold-400" />
-                    <span>Book Appointment</span>
+                    <Calendar className="w-4 h-4" />
+                    <span>BOOK APPOINTMENT</span>
                   </Link>
 
                   <a
                     href={CLINIC_INFO.whatsappDefaultUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 text-emerald-900 border border-emerald-300 font-bold text-sm sm:text-base shadow-xs hover:shadow-sm transition-all text-center"
+                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
                   >
-                    <MessageCircle className="w-4 h-4 text-emerald-600 fill-emerald-600" />
-                    <span>Chat on WhatsApp</span>
+                    <MessageCircle className="w-4 h-4" />
+                    <span>CHAT ON WHATSAPP</span>
                   </a>
-                </div>
-
-                {/* Three Trust / Statistic Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-6 border-t border-sage-200/80">
-                  <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-semibold text-forest-900">
-                      10+ Years
-                    </span>
-                    <span className="text-xs text-sage-700 font-medium font-sans">Clinical Experience</span>
-                  </div>
-
-                  <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-semibold text-forest-900">
-                      Detailed
-                    </span>
-                    <span className="text-xs text-sage-700 font-medium font-sans">Personalised Consultation</span>
-                  </div>
-
-                  <div className="bg-white/80 backdrop-blur-xs p-3.5 rounded-2xl border border-sage-200/70 shadow-2xs text-center lg:text-left">
-                    <span className="block font-heading text-2xl font-semibold text-forest-900">
-                      Worldwide
-                    </span>
-                    <span className="text-xs text-sage-700 font-medium font-sans">Online Consultations</span>
-                  </div>
-                </div>
-
-                {/* Small Trust Badges */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs font-semibold text-forest-900 pt-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Patient-Focused Care</span>
-                  </span>
-                  <span className="text-sage-300">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Private Consultation</span>
-                  </span>
-                  <span className="text-sage-300">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-gold-500" />
-                    <span>Natural Wellness Approach</span>
-                  </span>
                 </div>
               </div>
 
-              {/* Right Column: Doctor Portrait Card */}
+              {/* Right Column: Official Portrait Card */}
               <div className="lg:col-span-5 flex justify-center">
                 <div className="w-full max-w-md">
                   <DoctorPortrait heroSideBadge={true} priority={true} />
@@ -162,526 +124,522 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 2. FEATURED TREATMENT CATEGORIES ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto space-y-3 mb-12">
-            <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
-              Clinical Specialisations
-            </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
-              Featured Treatment Categories
-            </h2>
-            <p className="text-sm sm:text-base text-sage-700 leading-relaxed">
-              Explore our core areas of clinical focus. Every condition is evaluated through an
-              individualised constitutional lens respecting the whole person.
-            </p>
+        {/* ================= 2. 4-COLUMN CLINICAL FEATURE ICON STRIP ================= */}
+        <section className="bg-white border-b border-[#e5e5e5]">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e5e5e5]">
+            {[
+              {
+                icon: Stethoscope,
+                title: "Individualised Care",
+                desc: "Detailed case-taking respecting your full history and medical diagnostics.",
+              },
+              {
+                icon: Heart,
+                title: "Women & Fertility",
+                desc: "Private, supportive clinical focus for PCOS, cycles, thyroid, and fertility.",
+              },
+              {
+                icon: BookOpen,
+                title: "Evidence-Based Guides",
+                desc: "66 structured condition overviews with clear red flags and medical references.",
+              },
+              {
+                icon: Globe,
+                title: "Lahore & Online",
+                desc: "Visit LDA Avenue 1 in Lahore (6–10 PM) or connect via private WhatsApp.",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="p-8 text-center flex flex-col items-center space-y-2.5"
+                >
+                  <Icon className="w-9 h-9 text-[#5bb7ed] stroke-[1.5]" />
+                  <h2 className="font-heading text-base font-bold text-[#444444]">
+                    {item.title}
+                  </h2>
+                  <p className="text-xs text-[#777777] leading-relaxed max-w-[230px]">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
           </div>
+        </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {featuredTreatments.map((treatment) => (
-              <Link
+        {/* ================= 3. TOP 3 FEATURED CARDS + SIDEBAR ACCORDION (HOGASH ROW) ================= */}
+        <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {topThreeFeatured.map((treatment) => (
+              <div
                 key={treatment.slug}
-                href={`/treatments/${treatment.slug}`}
-                className="wellness-card p-5 group flex flex-col justify-between hover:border-gold-400/60 transition-all duration-300 bg-white"
+                className="border border-[#e5e5e5] bg-white flex flex-col justify-between group hover:border-[#5bb7ed] transition-colors"
               >
-                <div className="space-y-3">
-                  {/* Thumbnail Image */}
-                  <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-sage-50 border border-sage-200/60">
+                <div>
+                  <div className="relative aspect-[16/10] bg-[#f6f6f6] border-b border-[#eeeeee] overflow-hidden">
                     <Image
                       src={`/images/treatments/${treatment.slug}-primary.webp`}
-                      alt={`Clinical consultation for ${treatment.title} - Dr. Noor ul Qamar`}
+                      alt={`Clinical visual for ${treatment.title} - Dr. Noor ul Qamar`}
                       width={400}
                       height={250}
                       loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px"
+                      sizes="(max-width: 768px) 100vw, 300px"
                     />
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-forest-800 uppercase tracking-wider bg-forest-50 px-2.5 py-0.5 rounded-md border border-forest-100 font-sans">
+                  <div className="p-5 space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0195e5]">
                       {treatment.category}
                     </span>
-                    <ArrowRight className="w-4 h-4 text-sage-400 group-hover:text-forest-900 group-hover:translate-x-1 transition-all" />
+                    <h3 className="font-heading text-lg font-bold text-[#444444] group-hover:text-[#0195e5] transition-colors">
+                      {treatment.title}
+                    </h3>
+                    <p className="text-xs text-[#777777] line-clamp-3 leading-relaxed">
+                      {treatment.shortDescription}
+                    </p>
                   </div>
-
-                  <h3 className="font-sans text-lg font-semibold text-forest-950 group-hover:text-forest-800 transition-colors tracking-tight">
-                    {treatment.title}
-                  </h3>
-
-                  <p className="text-xs sm:text-sm text-sage-700 line-clamp-2 leading-relaxed">
-                    {treatment.shortDescription}
-                  </p>
                 </div>
-
-                <div className="mt-4 pt-3 border-t border-sage-100 flex items-center justify-between text-xs font-bold text-forest-900 group-hover:text-gold-600 transition-colors">
-                  <span>Learn More & Consult</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                <div className="px-5 pb-5">
+                  <Link
+                    href={`/treatments/${treatment.slug}`}
+                    className="inline-flex items-center justify-center px-4 py-1.5 border border-[#dcdcdc] text-xs font-semibold text-[#555555] hover:border-[#0195e5] hover:text-[#0195e5] transition-colors"
+                  >
+                    Read more
+                  </Link>
                 </div>
-              </Link>
+              </div>
             ))}
+
+            {/* 4th Column: Interactive Dark-Slate / Indigo / Sky Accordion */}
+            <HeroSidebarAccordion />
           </div>
 
-          {/* Directory Link Banner */}
-          <div className="mt-12 text-center">
-            <Link
-              href="/treatments"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white font-bold text-sm shadow-md transition-all"
-            >
-              <span>Explore Complete 60+ Conditions Directory</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+          {/* Remaining Featured Conditions Compact Grid */}
+          {moreFeatured.length > 0 && (
+            <div className="mt-10 pt-10 border-t border-[#eeeeee] space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <h2 className="font-heading text-2xl font-bold text-[#444444]">
+                    Additional Clinical Specialisations
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#777777]">
+                    Explore patient overviews, warning signs, and assessment guidance across key conditions.
+                  </p>
+                </div>
+                <Link
+                  href="/treatments"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] shrink-0 transition-colors"
+                >
+                  <span>All 66+ Conditions</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {moreFeatured.map((treatment) => (
+                  <Link
+                    key={treatment.slug}
+                    href={`/treatments/${treatment.slug}`}
+                    className="border border-[#e5e5e5] bg-white p-4 flex items-center gap-3.5 hover:border-[#5bb7ed] transition-colors group"
+                  >
+                    <div className="relative w-16 h-14 shrink-0 overflow-hidden bg-[#f6f6f6] border border-[#eeeeee]">
+                      <Image
+                        src={`/images/treatments/${treatment.slug}-primary.webp`}
+                        alt={treatment.title}
+                        width={96}
+                        height={84}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-bold uppercase text-[#0195e5] truncate">
+                        {treatment.category}
+                      </span>
+                      <h3 className="font-heading text-sm font-bold text-[#444444] group-hover:text-[#0195e5] leading-snug">
+                        {treatment.title}
+                      </h3>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#9e9e9e] group-hover:text-[#0195e5] shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ================= 4. 50/50 SPLIT PATIENT EXPERIENCE SLIDER ================= */}
+        <TestimonialSplitSlider reviews={PATIENT_REVIEWS} disclaimer={TESTIMONIALS_DISCLAIMER} />
+
+        {/* ================= 5. 4-COLUMN STATS COUNTER STRIP ================= */}
+        <section className="bg-white border-b border-[#e5e5e5] py-12 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-8">
+            {[
+              { icon: Award, num: "10+", label: "Years Clinical Experience" },
+              { icon: Stethoscope, num: "66+", label: "Condition Guides" },
+              { icon: Users, num: "6", label: "Supportive Disease Kits" },
+              { icon: ShieldCheck, num: "100%", label: "Confidential Care" },
+            ].map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <div key={stat.label} className="flex items-center justify-center gap-4">
+                  <Icon className="w-10 h-10 text-[#5bb7ed] stroke-[1.5] shrink-0" />
+                  <div>
+                    <span className="block font-heading text-2xl sm:text-3xl font-bold text-[#0195e5] leading-none">
+                      {stat.num}
+                    </span>
+                    <span className="text-xs text-[#666666] font-medium block mt-1">
+                      {stat.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
-        {/* ================= 3. WOMEN'S HEALTH SPOTLIGHT BANNER ================= */}
-        <section className="bg-forest-950 text-white py-16 px-4 sm:px-6 lg:px-8 border-y border-forest-800">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-forest-900 text-gold-300 text-xs font-bold border border-gold-500/30">
-                <Heart className="w-3.5 h-3.5 fill-current" />
-                <span>Dedicated Women&apos;s Health & Fertility Wing</span>
-              </div>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
-                Empowering Women’s Hormonal & Reproductive Wellbeing
+        {/* ================= 6. 3-COLUMN SERVICES / WOMEN'S WING / TABBED APPROACH ================= */}
+        <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Column 1: Vertical Categories List */}
+            <div className="lg:col-span-4 space-y-3">
+              <h2 className="font-heading text-xl font-bold text-[#444444]">
+                Clinical Services
               </h2>
-              <p className="text-sage-200 text-sm sm:text-base leading-relaxed max-w-2xl">
-                From chronic PCOS and painful, irregular cycles to fertility preparation, low AMH
-                support, and IVF/IUI companion care. Dr. Noor ul Qamar provides private, empathetic
-                and constitutional guidance for women in Lahore and across the globe.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                {["PCOS & Hormones", "Cycle Regularity", "Fertility Support", "Low AMH Guidance", "IVF / IUI Support"].map((pill) => (
-                  <span
-                    key={pill}
-                    className="px-3 py-1 rounded-lg bg-forest-900/90 text-sage-200 text-xs border border-forest-800 font-medium"
+              <div className="divide-y divide-[#eeeeee] border-t border-[#eeeeee]">
+                {TREATMENT_CATEGORIES.map((cat) => (
+                  <Link
+                    key={cat.slug}
+                    href={`/treatments?category=${encodeURIComponent(cat.name)}`}
+                    className="py-2.5 flex items-center justify-between text-sm text-[#666666] hover:text-[#0195e5] transition-colors"
                   >
-                    ✓ {pill}
-                  </span>
+                    <span>{cat.name}</span>
+                    <ChevronRight className="w-4 h-4 text-[#9e9e9e]" />
+                  </Link>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-forest-700/80 shadow-lg bg-forest-900">
-                <Image
-                  src="/images/womens-health/hero.webp"
-                  alt="Women's Health & Fertility Wing - Dr. Noor ul Qamar Homeopathy"
-                  width={600}
-                  height={375}
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                  sizes="(max-width: 1024px) 100vw, 450px"
-                />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Link
-                  href="/womens-health"
-                  className="flex-1 py-3 px-5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-center text-xs sm:text-sm shadow-md transition-all"
-                >
-                  Explore Women&apos;s Wing
+            {/* Column 2: Women's Health & Fertility Feature Image */}
+            <div className="lg:col-span-4 space-y-3">
+              <Link href="/womens-health" className="block group">
+                <div className="relative aspect-[16/11] bg-[#f6f6f6] border border-[#e5e5e5] overflow-hidden">
+                  <Image
+                    src="/images/womens-health/hero.webp"
+                    alt="Women's Health & Fertility Wing - Dr. Noor ul Qamar"
+                    fill
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    sizes="400px"
+                  />
+                </div>
+              </Link>
+              <h3 className="font-heading text-base font-bold text-[#444444]">
+                Dedicated Women’s Health &amp; Fertility Wing
+              </h3>
+              <p className="text-xs text-[#777777] leading-relaxed">
+                Private, compassionate guidance for PCOS, cycle irregularities, thyroid balance,
+                low AMH, and fertility support.{" "}
+                <Link href="/womens-health" className="text-[#0195e5] font-semibold hover:underline">
+                  Explore Women’s Wing →
                 </Link>
-                <a
-                  href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20a%20private%20women%27s%20health%20consultation.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-3 px-5 rounded-xl bg-forest-900 hover:bg-forest-800 border border-forest-700 text-white font-bold text-center text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
-                >
-                  <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
+              </p>
+            </div>
+
+            {/* Column 3: Interactive Tabbed Clinical Approach */}
+            <div className="lg:col-span-4">
+              <TabbedApproachBlock />
             </div>
           </div>
         </section>
 
-        {/* ================= 4. DISEASE KITS SHOWCASE ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto space-y-3 mb-12">
-            <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
-              Supportive Wellness Kits
-            </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
-              Homeopathic Disease & Wellness Kits
+        {/* ================= 7. FULL-BLEED 3-COLUMN WORKING HOURS | BOOK FORM | PHOTO ================= */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 border-y border-[#e5e5e5]">
+          {/* Left Off-White WORKING HOURS */}
+          <div className="bg-[#f6f6f6] p-8 sm:p-10 lg:p-12 flex flex-col justify-center">
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold uppercase tracking-wide text-center mb-3">
+              <span className="text-[#5bb7ed]">WORKING</span>{" "}
+              <span className="text-[#333333]">HOURS</span>
             </h2>
-            <p className="text-sm sm:text-base text-sage-700">
-              Structured supportive regimens for common chronic concerns. Every kit is reviewed
-              and tailored through a clinical consultation before dispensing.
+            <p className="text-xs text-[#777777] text-center mb-6 max-w-xs mx-auto">
+              Evening outpatient sessions in LDA Avenue 1, Lahore plus scheduled worldwide WhatsApp consultations.
+            </p>
+            <div className="space-y-2.5 text-xs sm:text-sm max-w-sm mx-auto w-full">
+              <div className="flex justify-between py-2 border-b border-dotted border-[#d5d5d5]">
+                <span className="text-[#666666]">Monday – Thursday:</span>
+                <span className="font-bold text-[#333333]">6:00 PM – 10:00 PM</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-dotted border-[#d5d5d5]">
+                <span className="text-[#666666]">Friday – Saturday:</span>
+                <span className="font-bold text-[#333333]">6:00 PM – 10:00 PM</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-dotted border-[#d5d5d5]">
+                <span className="text-[#666666]">Online Video / Audio:</span>
+                <span className="font-bold text-[#333333]">By Appointment</span>
+              </div>
+              <div className="flex justify-between py-2">
+                <span className="text-[#666666]">Emergency Red Flags:</span>
+                <span className="font-bold text-[#0195e5]">Hospital ER 24/7</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Center Solid Sky-Blue Booking Form */}
+          <AppointmentForm variant="hogash-blue" />
+
+          {/* Right Clinical Visual */}
+          <div className="relative min-h-[280px] bg-[#e5e5e5] overflow-hidden">
+            <Image
+              src="/images/womens-health/lifestyle.webp"
+              alt="Diagnostic Clinical Evaluation - Dr. Noor ul Qamar Homeopathy Care"
+              fill
+              className="object-cover"
+              sizes="(max-width: 1024px) 100vw, 33vw"
+            />
+          </div>
+        </section>
+
+        {/* ================= 8. "WHAT WE DO BEST." 6-CARD FLOATING ICON GRID (DISEASE KITS) ================= */}
+        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+          <div className="text-center mb-16 space-y-2">
+            <h2 className="font-heading text-3xl sm:text-4xl font-light text-[#9e9e9e]">
+              What we do best.
+            </h2>
+            <p className="text-xs sm:text-sm text-[#777777]">
+              Structured supportive disease regimens reviewed individually before dispensing.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {DISEASE_KITS.slice(0, 3).map((kit) => (
-              <div
-                key={kit.id}
-                className="wellness-card p-6 flex flex-col justify-between bg-white border border-sage-200/80 shadow-xs"
-              >
-                <div className="space-y-4">
-                  {/* Product Visual */}
-                  <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-sage-50 border border-sage-200/60 shadow-inner group-hover:border-gold-400/50 transition-colors">
-                    <Image
-                      src={`/images/kits/${kit.slug}.webp`}
-                      alt={kit.imageAlt}
-                      width={500}
-                      height={312}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 360px"
-                    />
-                    <span className="absolute top-2.5 right-2.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-forest-950/85 text-gold-300 backdrop-blur-xs border border-gold-500/30">
-                      {kit.badge}
-                    </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
+            {DISEASE_KITS.map((kit, idx) => {
+              const Icon = KIT_ICONS[idx % KIT_ICONS.length];
+              return (
+                <div
+                  key={kit.id}
+                  className="relative border border-[#e5e5e5] bg-white pt-12 pb-6 px-6 text-center flex flex-col justify-between hover:border-[#5bb7ed] transition-colors"
+                >
+                  {/* Floating Sky-Blue Circular Icon Badge Overlapping Top Card Border */}
+                  <div className="absolute -top-7 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-[#5bb7ed] text-white flex items-center justify-center shadow-sm">
+                    <Icon className="w-6 h-6" />
                   </div>
 
-                  <div>
-                    <h3 className="font-heading text-xl font-bold text-forest-950">
+                  <div className="space-y-3">
+                    <h3 className="font-heading text-lg font-bold text-[#444444]">
                       {kit.title}
                     </h3>
-                    <p className="text-xs text-sage-600 font-medium mt-0.5">{kit.subtitle}</p>
-                    <p className="text-xs sm:text-sm text-sage-800 mt-2 leading-relaxed">
-                      {kit.description}
-                    </p>
+                    {/* Short Centered Indigo Accent Dash */}
+                    <div className="w-6 h-0.5 bg-[#4d5fcb] mx-auto" />
+                    <div className="relative aspect-[16/9] border border-[#eeeeee] overflow-hidden bg-[#f6f6f6] my-3">
+                      <Image
+                        src={`/images/kits/${kit.slug}.webp`}
+                        alt={kit.imageAlt}
+                        width={400}
+                        height={225}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                        sizes="350px"
+                      />
+                    </div>
+                    <p className="text-xs text-[#777777] leading-relaxed">{kit.description}</p>
                   </div>
 
-                  <div className="space-y-1.5 pt-2">
-                    <span className="text-xs font-bold text-forest-900 block">Designed to support:</span>
-                    <ul className="space-y-1 text-xs text-sage-700">
-                      {kit.designedToSupport.slice(0, 3).map((item, i) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="pt-5 mt-4 border-t border-[#eeeeee] flex items-center justify-center gap-3">
+                    <Link
+                      href="/disease-kits"
+                      className="text-xs font-bold text-[#4d5fcb] hover:underline"
+                    >
+                      View Details
+                    </Link>
+                    <span className="text-[#dcdcdc]">|</span>
+                    <a
+                      href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20the%20${encodeURIComponent(kit.title)}.`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-[#0195e5] hover:underline"
+                    >
+                      WhatsApp Enquiry
+                    </a>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </section>
 
-                <div className="mt-6 pt-4 border-t border-sage-100 space-y-3">
-                  <p className="text-[11px] text-sage-500 italic">
-                    Note: Personalised consultation required before remedies are dispensed.
+        {/* ================= 9. HEALTH BLOG & PATIENT FAQS ================= */}
+        <section className="bg-[#f8f9fa] border-t border-[#e5e5e5] py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto space-y-14">
+            {/* Blog Articles */}
+            <div className="space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e5e5e5] pb-4">
+                <div>
+                  <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#444444]">
+                    Latest Medical &amp; Wellness Insights
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#777777]">
+                    Educational guides written by {CLINIC_INFO.doctorName}.
                   </p>
-                  <a
-                    href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20the%20${encodeURIComponent(kit.title)}.`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-bold shadow-xs transition-colors"
+                </div>
+                <Link
+                  href="/blog"
+                  className="text-xs font-bold text-[#0195e5] hover:text-[#4d5fcb] inline-flex items-center gap-1"
+                >
+                  <span>View All Articles</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {featuredBlogs.map((post) => (
+                  <article
+                    key={post.slug}
+                    className="border border-[#e5e5e5] bg-white flex flex-col justify-between hover:border-[#5bb7ed] transition-colors"
                   >
-                    <MessageCircle className="w-4 h-4 text-gold-400" />
-                    <span>Enquire on WhatsApp</span>
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-10 text-center">
-            <Link
-              href="/disease-kits"
-              className="inline-flex items-center gap-2 text-sm font-bold text-forest-900 hover:text-forest-700 underline"
-            >
-              <span>View All Disease Kits (Skin, Hair, PCOS, Digestive, Respiratory, Joints)</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </section>
-
-        {/* ================= 5. ABOUT DOCTOR SUMMARY ================= */}
-        <section className="bg-sage-50/60 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-y border-sage-200/60">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5 flex justify-center">
-              <DoctorPortrait className="max-w-sm w-full" />
-            </div>
-
-            <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white text-forest-900 text-xs font-bold border border-sage-200 shadow-2xs">
-                <Award className="w-3.5 h-3.5 text-gold-500" />
-                <span>About Your Doctor</span>
-              </div>
-
-              <h2 className="font-heading text-3xl sm:text-4xl font-bold text-forest-950 tracking-tight">
-                Meet Dr. Noor ul Qamar
-              </h2>
-              <p className="font-sans text-sm font-semibold text-gold-700 tracking-wide">
-                D.H.M.S, R.H.M.P • 10 Years of Clinical Practice
-              </p>
-
-              <div className="space-y-3 text-sm sm:text-base text-sage-800 leading-relaxed">
-                <p>
-                  With a decade of clinical experience in homeopathy, Dr. Noor ul Qamar is
-                  committed to providing patient-centred, unhurried, and meticulous consultations.
-                  He believes that chronic illnesses cannot be solved by superficial suppression;
-                  true healing requires understanding the whole human organism—its physical
-                  symptoms, mental stressors, and constitutional traits.
-                </p>
-                <p>
-                  Practicing out of Noor Street, LDA Avenue 1, Lahore, Dr. Noor ul Qamar also
-                  provides seamless online consultations for patients across Pakistan and
-                  internationally, ensuring thoughtful homeopathic care is accessible anywhere.
-                </p>
-              </div>
-
-              {/* Pillars */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                <div className="p-3 rounded-xl bg-white border border-sage-200 text-center">
-                  <span className="block font-bold text-forest-950 text-sm">10+ Years</span>
-                  <span className="text-[11px] text-sage-600">Experience</span>
-                </div>
-                <div className="p-3 rounded-xl bg-white border border-sage-200 text-center">
-                  <span className="block font-bold text-forest-950 text-sm">Online</span>
-                  <span className="text-[11px] text-sage-600">Consultations</span>
-                </div>
-                <div className="p-3 rounded-xl bg-white border border-sage-200 text-center">
-                  <span className="block font-bold text-forest-950 text-sm">In-Clinic</span>
-                  <span className="text-[11px] text-sage-600">Lahore Visits</span>
-                </div>
-                <div className="p-3 rounded-xl bg-white border border-sage-200 text-center">
-                  <span className="block font-bold text-forest-950 text-sm">Personalised</span>
-                  <span className="text-[11px] text-sage-600">Constitutional</span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap gap-3">
-                <Link
-                  href="/about"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs sm:text-sm font-bold shadow-md transition-colors"
-                >
-                  <span>Read Full Profile & Philosophy</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/contact#book"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-sage-100 text-forest-900 border border-sage-300 text-xs sm:text-sm font-bold transition-colors"
-                >
-                  <Calendar className="w-4 h-4 text-gold-500" />
-                  <span>Book Consultation</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ================= 6. APPOINTMENT FORM SECTION ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
-          <AppointmentForm />
-        </section>
-
-        {/* ================= 7. PATIENT REVIEWS ================= */}
-        <section className="bg-forest-50/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-y border-sage-200/60">
-          <div className="max-w-7xl mx-auto space-y-12">
-            <div className="text-center max-w-3xl mx-auto space-y-3">
-              <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-white px-3 py-1 rounded-full border border-sage-200 inline-block">
-                Patient Experiences
-              </span>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
-                Reflections on Patient-Centred Care
-              </h2>
-              <p className="text-sm sm:text-base text-sage-700">
-                Read authentic feedback from individuals who have consulted Dr. Noor ul Qamar for
-                in-clinic visits in Lahore and online consultations.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {PATIENT_REVIEWS.map((review) => (
-                <div
-                  key={review.id}
-                  className="wellness-card p-6 bg-white flex flex-col justify-between shadow-xs"
-                >
-                  <div className="space-y-3">
-                    {/* Header info with Verified Badge */}
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>{review.badge}</span>
-                      </span>
-                      <div className="flex text-gold-400">
-                        {[...Array(review.rating)].map((_, i) => (
-                          <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                        ))}
+                    <div>
+                      <div className="relative aspect-[16/9] border-b border-[#eeeeee] bg-[#f6f6f6] overflow-hidden">
+                        <Image
+                          src={`/images/blog/${post.slug}.webp`}
+                          alt={post.title}
+                          width={480}
+                          height={270}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                          sizes="380px"
+                        />
+                      </div>
+                      <div className="p-5 space-y-2.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#888888]">
+                          <span className="font-bold text-[#0195e5] uppercase">{post.category}</span>
+                          <span>{post.readingTime}</span>
+                        </div>
+                        <h3 className="font-heading text-base font-bold text-[#444444] hover:text-[#0195e5]">
+                          <Link href={`/blog/${post.slug}`}>{post.title}</Link>
+                        </h3>
+                        <p className="text-xs text-[#777777] line-clamp-3 leading-relaxed">
+                          {post.excerpt}
+                        </p>
                       </div>
                     </div>
-
-                    <p className="text-xs sm:text-sm text-sage-800 leading-relaxed italic">
-                      &ldquo;{review.reviewText}&rdquo;
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-sage-100 flex items-center justify-between text-xs text-sage-600">
-                    <div>
-                      <span className="font-bold text-forest-900 block">
-                        {review.consultationType}
-                      </span>
-                      <span>{review.location}</span>
+                    <div className="px-5 pb-5 pt-3 border-t border-[#eeeeee] flex items-center justify-between text-xs">
+                      <span className="text-[#888888]">{post.date}</span>
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className="font-bold text-[#4d5fcb] hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Read Article</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
-                    <span className="text-[11px] text-sage-500">{review.date}</span>
-                  </div>
-                </div>
-              ))}
+                  </article>
+                ))}
+              </div>
             </div>
 
-            {/* Testimonials Disclaimer Notice */}
-            <div className="max-w-2xl mx-auto p-4 rounded-xl bg-white/80 border border-sage-200/80 text-center text-xs text-sage-600 leading-relaxed">
-              <span className="font-bold text-forest-900 block mb-1">Disclaimer:</span>
-              {TESTIMONIALS_DISCLAIMER}
+            {/* FAQs Accordion */}
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="text-center space-y-2">
+                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#444444]">
+                  Frequently Asked Questions
+                </h2>
+                <p className="text-xs sm:text-sm text-[#777777]">
+                  Transparent answers regarding consultations, timelines, and patient safety.
+                </p>
+              </div>
+              <div className="space-y-3">
+                {coreFaqs.map((faq) => (
+                  <details
+                    key={faq.id}
+                    className="group border border-[#e5e5e5] bg-white p-4 sm:p-5 open:border-[#5bb7ed] cursor-pointer"
+                  >
+                    <summary className="flex items-center justify-between font-heading text-sm sm:text-base font-bold text-[#444444] list-none">
+                      <span>{faq.question}</span>
+                      <span className="ml-4 text-[#0195e5] font-bold group-open:rotate-180 transition-transform">
+                        ↓
+                      </span>
+                    </summary>
+                    <p className="mt-3 text-xs sm:text-sm text-[#666666] leading-relaxed pt-3 border-t border-[#eeeeee]">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* ================= 8. HEALTH BLOG ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto space-y-3 mb-12">
-            <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-forest-50 px-3 py-1 rounded-full border border-forest-200/60 inline-block">
-              Clinical Insights
+        {/* ================= 10. "OUR LOCATIONS" LIGHT GREY SECTION WITH GOOGLE MAP ================= */}
+        <section className="bg-[#f2f3f4] border-t border-[#e5e5e5] py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto space-y-5">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#777777]">
+              OUR LOCATIONS
             </span>
-            <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
-              Health & Wellness Articles
-            </h2>
-            <p className="text-sm sm:text-base text-sage-700">
-              Responsible, educational reading prepared by Dr. Noor ul Qamar to empower you with
-              scientific perspective and thoughtful lifestyle guidance.
-            </p>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {featuredBlogs.map((post) => (
-              <article
-                key={post.slug}
-                className="wellness-card overflow-hidden bg-white flex flex-col justify-between group shadow-xs"
-              >
-                {/* Article Header / Mock Cover */}
-                <div className="p-6 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-sage-600">
-                    <span className="font-bold text-forest-800 bg-forest-50 px-2.5 py-0.5 rounded-md border border-forest-100">
-                      {post.category}
-                    </span>
-                    <span>{post.readingTime}</span>
-                  </div>
-
-                  <h3 className="font-sans text-lg font-semibold text-forest-950 group-hover:text-forest-800 transition-colors leading-snug">
-                    <Link href={`/blog/${post.slug}`}>{post.title}</Link>
-                  </h3>
-
-                  <p className="text-xs sm:text-sm text-sage-700 line-clamp-3 leading-relaxed">
-                    {post.excerpt}
-                  </p>
+            <div className="bg-white border border-[#e5e5e5] grid grid-cols-1 lg:grid-cols-12 shadow-xs">
+              {/* Left Clinic Details */}
+              <div className="lg:col-span-4 p-7 space-y-5 border-b lg:border-b-0 lg:border-r border-[#eeeeee]">
+                <div>
+                  <h3 className="font-heading text-2xl font-bold text-[#333333]">Lahore</h3>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#9e9e9e]">
+                    CLINIC &amp; ONLINE DESK
+                  </span>
                 </div>
 
-                <div className="px-6 pb-6 pt-3 border-t border-sage-100 flex items-center justify-between">
-                  <span className="text-[11px] text-sage-500">{post.date}</span>
+                <div className="space-y-2 text-xs text-[#666666]">
+                  <p className="font-semibold text-[#444444]">{CLINIC_INFO.address}</p>
+                  <p>
+                    Phone:{" "}
+                    <a href={`tel:${CLINIC_INFO.phone}`} className="text-[#0195e5] font-bold">
+                      {CLINIC_INFO.phone}
+                    </a>
+                  </p>
+                  <p>Hours: {CLINIC_INFO.clinicTimings} (Mon – Sat)</p>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-bold text-[#66cc99]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#66cc99] inline-block" />
+                  <span>ACCEPTING CONSULTATIONS</span>
+                </div>
+
+                <div className="pt-2">
                   <Link
-                    href={`/blog/${post.slug}`}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-forest-900 group-hover:text-gold-600 transition-colors"
+                    href="/contact"
+                    className="inline-flex items-center justify-center px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold rounded-[2px] transition-colors"
                   >
-                    <span>Read Article</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    More Info
                   </Link>
                 </div>
-              </article>
-            ))}
-          </div>
-
-          <div className="mt-10 text-center">
-            <Link
-              href="/blog"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-forest-900 hover:bg-forest-800 text-white font-bold text-xs sm:text-sm shadow-md transition-all"
-            >
-              <span>Explore All Health Articles</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </section>
-
-        {/* ================= 9. CLINICAL FAQS SECTION ================= */}
-        <section className="bg-sage-50/50 py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-t border-sage-200/60">
-          <div className="max-w-5xl mx-auto space-y-12">
-            <div className="text-center max-w-3xl mx-auto space-y-3">
-              <span className="text-xs font-bold text-forest-800 tracking-wider uppercase bg-white px-3 py-1 rounded-full border border-sage-200 inline-block">
-                Patient Questions
-              </span>
-              <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold text-forest-950 tracking-tight">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-sm sm:text-base text-sage-700">
-                Clear, transparent, and medically safe answers regarding consultation procedures,
-                safety, and clinic policies.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {coreFaqs.map((faq) => (
-                <details
-                  key={faq.id}
-                  className="group wellness-card bg-white p-5 sm:p-6 transition-all duration-200 open:border-forest-300 open:shadow-md cursor-pointer"
-                >
-                  <summary className="flex items-center justify-between font-sans text-base sm:text-lg font-semibold text-forest-950 list-none group-hover:text-forest-800">
-                    <span>{faq.question}</span>
-                    <span className="ml-4 flex items-center justify-center w-7 h-7 rounded-full bg-forest-50 text-forest-900 group-open:rotate-180 transition-transform shrink-0">
-                      ↓
-                    </span>
-                  </summary>
-                  <p className="mt-4 text-xs sm:text-sm text-sage-800 leading-relaxed pt-3 border-t border-sage-100">
-                    {faq.answer}
-                  </p>
-                </details>
-              ))}
-            </div>
-
-            <div className="text-center pt-4">
-              <p className="text-xs sm:text-sm text-sage-700">
-                Have another question? Reach out directly via WhatsApp at{" "}
-                <a
-                  href={CLINIC_INFO.whatsappDefaultUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-forest-900 underline"
-                >
-                  +{CLINIC_INFO.whatsapp}
-                </a>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* ================= 10. CLINIC LOCATION & DIRECT CONTACT BAR ================= */}
-        <section className="bg-forest-950 text-white py-12 px-4 sm:px-6 lg:px-8 border-t border-forest-800">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 text-center md:text-left">
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-3">
-              <MapPin className="w-6 h-6 text-gold-400 shrink-0" />
-              <div>
-                <h4 className="font-heading text-base font-bold text-white">Clinic Address</h4>
-                <p className="text-xs text-sage-300 mt-1">{CLINIC_INFO.address}</p>
-                <Link
-                  href="/contact"
-                  className="text-xs text-gold-300 hover:text-white underline mt-1.5 inline-block font-semibold"
-                >
-                  View on Interactive Map →
-                </Link>
               </div>
-            </div>
 
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-3">
-              <Clock className="w-6 h-6 text-gold-400 shrink-0" />
-              <div>
-                <h4 className="font-heading text-base font-bold text-white">Practice Hours</h4>
-                <p className="text-xs text-sage-300 mt-1">
-                  {CLINIC_INFO.clinicTimings} (Mon – Sat)
-                </p>
-                <span className="text-xs text-emerald-300 mt-1 block">
-                  Online Consultations Worldwide
+              {/* Middle Services Checklist */}
+              <div className="lg:col-span-4 p-7 space-y-4 border-b lg:border-b-0 lg:border-r border-[#eeeeee]">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9e9e9e]">
+                  SERVICES AVAILABLE
                 </span>
+                <ul className="space-y-2 text-xs text-[#666666]">
+                  {[
+                    "In-Clinic Homeopathic Consultations",
+                    "Private Worldwide WhatsApp Audio/Video",
+                    "Women’s Health, PCOS & Fertility Wing",
+                    "Skin, Hair & Chronic Allergies",
+                    "Digestive, Joint & Men’s Wellness",
+                  ].map((s) => (
+                    <li key={s} className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#5bb7ed] shrink-0" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
 
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-3">
-              <Phone className="w-6 h-6 text-gold-400 shrink-0" />
-              <div>
-                <h4 className="font-heading text-base font-bold text-white">Direct Contacts</h4>
-                <p className="text-xs text-sage-300 mt-1">
-                  Call: <a href={`tel:${CLINIC_INFO.phone}`} className="hover:text-gold-300 underline font-semibold">{CLINIC_INFO.phone}</a>
-                </p>
-                <p className="text-xs text-sage-300 mt-0.5">
-                  WhatsApp: <a href={CLINIC_INFO.whatsappDefaultUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline font-semibold">+{CLINIC_INFO.whatsapp}</a>
-                </p>
+              {/* Right Interactive Google Map */}
+              <div className="lg:col-span-4 min-h-[260px] bg-[#e5e5e5]">
+                <iframe
+                  title="Dr. Noor ul Qamar Homeopathy Care Location Map"
+                  src={CLINIC_INFO.googleMapsEmbedUrl}
+                  className="w-full h-full min-h-[260px] border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
               </div>
             </div>
           </div>

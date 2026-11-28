@@ -1,250 +1,209 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import {
-  Phone,
-  MessageCircle,
-  MapPin,
-  Clock,
-  ShieldCheck,
-  Calendar,
-  Heart,
-  ChevronRight,
-  ExternalLink,
-} from "lucide-react";
-import { CLINIC_INFO } from "@/data/clinic-info";
+import { ArrowRight, Phone, MapPin, MessageCircle, ArrowUp } from "lucide-react";
+import { CLINIC_INFO, getWhatsAppBookingUrl } from "@/data/clinic-info";
 import { TREATMENT_CATEGORIES } from "@/data/treatments";
 
 export function SiteFooter() {
+  const [quickPhoneOrConcern, setQuickPhoneOrConcern] = useState("");
+
+  const handleQuickEnquiry = (e: React.FormEvent) => {
+    e.preventDefault();
+    const url = getWhatsAppBookingUrl({
+      concern: quickPhoneOrConcern.trim() || "General Consultation Enquiry",
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <footer className="bg-forest-950 text-sage-200 border-t border-forest-800/80">
-      {/* Top Pre-Footer Callout */}
-      <div className="border-b border-forest-800/60 bg-forest-900/50 py-10 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-1 text-center md:text-left">
-            <h3 className="font-heading text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Looking for Thoughtful, Individualised Homeopathic Care?
-            </h3>
-            <p className="text-sage-300 text-sm max-w-2xl font-normal">
-              Consult <span className="font-heading text-white font-semibold text-base">Dr. Noor ul Qamar</span>{" "}
-              <span className="font-sans text-gold-300 font-semibold">(D.H.M.S, R.H.M.P)</span> with{" "}
-              <span className="font-sans text-white font-semibold">10 years of clinical experience</span>.
-              In-clinic visits at LDA Avenue 1, Lahore, and private online consultations worldwide.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
-            <Link
-              href="/contact#book"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-bold text-sm shadow-md transition-all"
-            >
-              <Calendar className="w-4 h-4" />
-              <span>Book Appointment</span>
-            </Link>
-            <a
-              href={CLINIC_INFO.whatsappDefaultUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-forest-800 hover:bg-forest-700 text-white font-bold text-sm border border-forest-700 transition-all"
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
-              <span>WhatsApp: {CLINIC_INFO.whatsapp}</span>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto py-14 px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
-          {/* Brand & Doctor Credentials Column */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-forest-900 flex items-center justify-center text-gold-400 border border-gold-500/40">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  className="w-5 h-5"
-                >
-                  <path d="M12 2v20" />
-                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                  <path d="M12 6c3 0 6 2 6 6s-3 6-6 6" />
-                </svg>
-              </div>
-              <div>
-                <span className="font-heading text-xl font-semibold text-white block">
-                  {CLINIC_INFO.brandName}
-                </span>
-                <span className="font-sans text-xs text-gold-400 font-semibold tracking-wide">
-                  {CLINIC_INFO.doctorName} • {CLINIC_INFO.qualifications}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-sage-300 text-xs sm:text-sm leading-relaxed max-w-sm">
-              Dedicated to compassionate, patient-centred homeopathic healthcare grounded in 10
-              years of clinical experience. Specialising in women’s hormonal wellness, chronic skin &
-              hair conditions, gastrointestinal ease, and family vitality.
-            </p>
-
-            {/* Direct Contact Details */}
-            <div className="space-y-2.5 pt-2 text-xs sm:text-sm text-sage-200">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-gold-400 shrink-0 mt-0.5" />
-                <span>{CLINIC_INFO.address}</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4 text-gold-400 shrink-0" />
-                <span>Clinic Timings: {CLINIC_INFO.clinicTimings} (Mon – Sat)</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-gold-400 shrink-0" />
-                <a
-                  href={`tel:${CLINIC_INFO.phone}`}
-                  className="hover:text-gold-300 transition-colors"
-                >
-                  Phone: {CLINIC_INFO.phone}
-                </a>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <a
-                  href={CLINIC_INFO.whatsappDefaultUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-emerald-300 transition-colors"
-                >
-                  WhatsApp: +{CLINIC_INFO.whatsapp}
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Links */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider">Quick Links</h4>
-            <ul className="space-y-1.5 text-xs sm:text-sm">
+    <footer className="bg-[#4f6070] text-white relative">
+      {/* Main 4-Column Hogash Slate Footer */}
+      <div className="max-w-7xl mx-auto pt-14 pb-24 lg:pb-14 px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          {/* Column 1: WHO WE ARE */}
+          <div className="space-y-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">
+              WHO WE ARE
+            </h4>
+            <ul className="space-y-2.5 text-sm text-white/90">
               <li>
-                <Link href="/" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Home
+                <Link href="/about" className="hover:text-[#77c2ef] transition-colors">
+                  About {CLINIC_INFO.doctorName}
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  About Dr. Noor ul Qamar
+                <Link href="/womens-health" className="hover:text-[#77c2ef] transition-colors">
+                  Women’s Health &amp; Fertility
                 </Link>
               </li>
               <li>
-                <Link href="/womens-health" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Women’s Health & Fertility
+                <Link href="/disease-kits" className="hover:text-[#77c2ef] transition-colors">
+                  Specialty Disease Kits
                 </Link>
               </li>
               <li>
-                <Link href="/treatments" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Treatments Directory (60+)
+                <Link href="/blog" className="hover:text-[#77c2ef] transition-colors">
+                  Medical Health Blog
                 </Link>
               </li>
               <li>
-                <Link href="/disease-kits" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Disease Kits
+                <Link href="/contact" className="hover:text-[#77c2ef] transition-colors">
+                  Clinics &amp; Timings
                 </Link>
               </li>
               <li>
-                <Link href="/blog" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Health Blog
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Contact & Location
-                </Link>
-              </li>
-              <li>
-                <Link href="/login" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Doctor Login
+                <Link href="/login" className="hover:text-[#77c2ef] transition-colors">
+                  Doctor Clinical Portal
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Popular Treatment Categories */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider">Treatments</h4>
-            <ul className="space-y-1.5 text-xs sm:text-sm">
-              {TREATMENT_CATEGORIES.map((cat) => (
+          {/* Column 2: MEDICAL SERVICES */}
+          <div className="space-y-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">
+              MEDICAL SERVICES
+            </h4>
+            <ul className="space-y-2.5 text-sm text-white/90">
+              {TREATMENT_CATEGORIES.slice(0, 6).map((cat) => (
                 <li key={cat.slug}>
                   <Link
                     href={`/treatments?category=${encodeURIComponent(cat.name)}`}
-                    className="py-1 inline-flex items-center gap-1 hover:text-gold-300 transition-colors group"
+                    className="hover:text-[#77c2ef] transition-colors"
                   >
-                    <ChevronRight className="w-3 h-3 text-sage-400 group-hover:text-gold-400 group-hover:translate-x-0.5 transition-all" />
-                    <span>{cat.name}</span>
+                    {cat.name}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Legal, Trust & Safety */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider">Patient Policies</h4>
-            <ul className="space-y-1.5 text-xs sm:text-sm">
+          {/* Column 3: PATIENTS & VISITORS */}
+          <div className="space-y-4">
+            <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">
+              PATIENTS &amp; VISITORS
+            </h4>
+            <ul className="space-y-2.5 text-sm text-white/90">
               <li>
-                <Link href="/privacy-policy" className="py-1 inline-block hover:text-gold-300 transition-colors">
+                <Link href="/treatments" className="hover:text-[#77c2ef] transition-colors">
+                  All Conditions Directory (66)
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact#book" className="hover:text-[#77c2ef] transition-colors">
+                  Online &amp; Lahore Appointments
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="hover:text-[#77c2ef] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Terms & Conditions
+                <Link href="/terms" className="hover:text-[#77c2ef] transition-colors">
+                  Terms &amp; Medical Disclaimer
                 </Link>
               </li>
               <li>
-                <Link href="/cancellation-refund" className="py-1 inline-block hover:text-gold-300 transition-colors">
-                  Cancellation & Refund Policy
+                <Link href="/cancellation-refund" className="hover:text-[#77c2ef] transition-colors">
+                  Cancellation &amp; Refund
                 </Link>
               </li>
+              <li>
+                <a
+                  href={`tel:${CLINIC_INFO.phone}`}
+                  className="hover:text-[#77c2ef] transition-colors"
+                >
+                  Emergency &amp; Call: {CLINIC_INFO.phone}
+                </a>
+              </li>
             </ul>
+          </div>
 
-            <div className="pt-4 border-t border-forest-800 space-y-2">
-              <span className="text-[11px] font-semibold text-gold-400 block uppercase tracking-wider">
-                Practice Standards
-              </span>
-              <div className="flex items-center gap-2 text-xs text-sage-300">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Registered Homeopathic Practitioner</span>
+          {/* Column 4: FOLLOW US + SUBSCRIBE / QUICK WHATSAPP */}
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">
+                CONNECT WITH US
+              </h4>
+              <div className="flex items-center gap-3 text-white/75">
+                <a
+                  href={CLINIC_INFO.whatsappDefaultUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp Consultation"
+                  className="w-9 h-9 rounded-full bg-[#445361] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </a>
+                <a
+                  href={`tel:${CLINIC_INFO.phone}`}
+                  aria-label="Call Clinic"
+                  className="w-9 h-9 rounded-full bg-[#445361] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors"
+                >
+                  <Phone className="w-4 h-4" />
+                </a>
+                <a
+                  href={CLINIC_INFO.googleMapsDirectionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Clinic Directions"
+                  className="w-9 h-9 rounded-full bg-[#445361] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors"
+                >
+                  <MapPin className="w-4 h-4" />
+                </a>
               </div>
-              <div className="flex items-center gap-2 text-xs text-sage-300">
-                <Heart className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>10 Years of Clinical Care</span>
-              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">
+                QUICK CONSULTATION ENQUIRY
+              </h4>
+              <p className="text-xs text-white/80 leading-relaxed">
+                Enter your concern below to start a private consultation on WhatsApp (
+                {CLINIC_INFO.phone}).
+              </p>
+              <form onSubmit={handleQuickEnquiry} className="flex items-stretch">
+                <input
+                  type="text"
+                  value={quickPhoneOrConcern}
+                  onChange={(e) => setQuickPhoneOrConcern(e.target.value)}
+                  placeholder="Your concern or phone..."
+                  aria-label="Enter concern or phone for WhatsApp consultation"
+                  className="flex-1 min-w-0 h-10 px-3.5 bg-[#445361] text-white placeholder-[#929aa3] text-xs border border-transparent focus:border-[#5bb7ed] focus:outline-hidden"
+                />
+                <button
+                  type="submit"
+                  aria-label="Send WhatsApp enquiry"
+                  className="w-10 h-10 bg-[#5bb7ed] hover:bg-[#0195e5] text-white flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
             </div>
           </div>
         </div>
 
-        {/* Medical Safety Disclaimer Banner */}
-        <div className="mt-12 pt-6 border-t border-forest-800/80 text-[12px] text-sage-300 leading-relaxed space-y-2 bg-forest-900/30 p-4 rounded-xl border border-forest-800/40">
-          <p className="font-semibold text-white">Medical & Regulatory Notice:</p>
-          <p>
-            The information provided on this website is for educational and wellness guidance
-            purposes only and should not be construed as medical diagnosis, emergency medical
-            advice, or a substitute for consulting qualified primary physicians or hospital
-            specialists. Homeopathic remedies are prescribed on an individual constitutional basis
-            following comprehensive clinical assessment.
+        {/* Bottom Copyright Divider */}
+        <div className="mt-12 pt-7 border-t border-[#5f7182] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#929aa3]">
+          <p className="text-center sm:text-left">
+            © {new Date().getFullYear()} {CLINIC_INFO.brandName} ({CLINIC_INFO.qualifications}) |{" "}
+            {CLINIC_INFO.address} | All rights reserved.
           </p>
-          <p>
-            We strictly advise patients never to discontinue, modify, or taper their prescribed
-            conventional medications (including anti-hypertensive drugs, insulin, thyroid
-            replacements, or inhalers) without the explicit direction of their treating physician.
-            For severe acute medical emergencies, please immediately visit the nearest emergency room.
-          </p>
-        </div>
-
-        {/* Copyright & Signoff */}
-        <div className="mt-8 pt-6 border-t border-forest-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-sage-400">
-          <p>© 2026 Dr. Noor ul Qamar Homeopathy Care. All rights reserved.</p>
-          <p className="text-sage-400 text-center sm:text-right">
-            LDA Avenue 1, Lahore, Pakistan • Clinic Timings: 6:00 PM – 10:00 PM
-          </p>
+          <button
+            type="button"
+            onClick={scrollToTop}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#445361] hover:bg-[#5bb7ed] text-white text-[11px] font-bold uppercase tracking-wider rounded-[2px] transition-colors"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>Top</span>
+          </button>
         </div>
       </div>
     </footer>

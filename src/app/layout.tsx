@@ -1,19 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Source_Sans_3, DM_Serif_Display, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Mulish, Open_Sans, DM_Serif_Display, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 
-const sourceSans3 = Source_Sans_3({
+const openSans = Open_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
   weight: ["400", "500", "600", "700"],
 });
 
-const figtree = Figtree({
+const mulish = Mulish({
   subsets: ["latin"],
   variable: "--font-heading",
   display: "swap",
-  weight: ["500", "600", "700", "800"],
+  weight: ["300", "400", "500", "600", "700", "800"],
 });
 
 const dmSerifDisplay = DM_Serif_Display({
@@ -31,7 +31,7 @@ const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#143e2e",
+  themeColor: "#5bb7ed",
   width: "device-width",
   initialScale: 1,
 };
@@ -143,10 +143,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full scroll-smooth ${sourceSans3.variable} ${figtree.variable} ${dmSerifDisplay.variable} ${notoNastaliqUrdu.variable}`}
+      className={`h-full scroll-smooth ${openSans.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${notoNastaliqUrdu.variable}`}
       suppressHydrationWarning
     >
-      <body className="h-full bg-[#fcfbf7] text-[#1c2d27] antialiased font-sans selection:bg-forest-100 selection:text-forest-900" suppressHydrationWarning>
+      <body className="h-full bg-white text-[#444444] antialiased font-sans selection:bg-[#dff1fd] selection:text-[#006699]" suppressHydrationWarning>
         {children}
       </body>
     </html>
