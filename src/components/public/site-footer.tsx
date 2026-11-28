@@ -45,6 +45,11 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/mens-health" className="hover:text-[#77c2ef] transition-colors">
+                  Men’s Health &amp; Vitality
+                </Link>
+              </li>
+              <li>
                 <Link href="/disease-kits" className="hover:text-[#77c2ef] transition-colors">
                   Specialty Disease Kits
                 </Link>

@@ -43,6 +43,7 @@ flowchart TD
         HomePage[Homepage /]
         AboutPage[/about]
         WomensHealth[/womens-health]
+        MensHealth[/mens-health]
         TreatmentsDir[/treatments & /treatments/:slug]
         DiseaseKits[/disease-kits]
         BlogEngine[/blog & /blog/:slug]

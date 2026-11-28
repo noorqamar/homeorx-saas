@@ -13,7 +13,7 @@
 - **Primary Canonical Domain**: `https://dr.noorulqamar.com`
 - **Total Tracked Directories**: 20+
 - **Total Tracked Files**: 45+
-- **Last Synchronized**: 2026-11-28 (Permanently shifted UI & palette to Medical Health Clinic Sky Blue / Indigo / White / Slate system; added `home-interactive.tsx`; 66 Condition Overviews; 148/148 Unique Visuals)
+- **Last Synchronized**: 2026-11-29 (Compact `max-w-6xl` single-view layout, single-line mobile utility bar, clean light-sky vertical studio portrait `dr-noorul-qamar-studio.jpg`, added dedicated `/mens-health` wing & navigation tab)
 
 ---
 
@@ -21,7 +21,7 @@
 
 | Directory Path | Role / Domain | Key Contents |
 | :--- | :--- | :--- |
-| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/treatments`, `/treatments/[slug]`, `/disease-kits`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
+| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/disease-kits`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
 | `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/repertory`, `/clinic`, `/admin`, `/settings` |
 | `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx`, `home-interactive.tsx` |
 | `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (66 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `disease-kits.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |
@@ -37,7 +37,7 @@
 
 | File Path | Description | Role |
 | :--- | :--- | :--- |
-| `public/images/dr-noorul-qamar.jpg` | Official Doctor Portrait | High-resolution portrait of Dr. Noorul Qamar (926x1024) in medical coat & stethoscope with soft green arch backdrop |
+| `public/images/dr-noorul-qamar-studio.jpg` | Official Doctor Portrait | High-resolution studio portrait of Dr. Noor ul Qamar (926x1024) in medical coat & stethoscope with clean soft light ice-blue backdrop |
 | `public/images/treatments/` | 132 Unique Clinical Visuals | 66 unique primary clinical pathology photographs (`{slug}-primary.webp`) + 66 unique secondary diagnostic/consultation visuals (`{slug}-secondary.webp`) — strict gender alignment & zero duplication |
 | `CLINICAL_IMAGE_AUDIT_REPORT.md` | Master Clinical Image Audit Report | Audit verification ledger covering all 148 active site visuals with MD5 uniqueness validation (`0` duplicates) |
 | `public/images/kits/` | 6 Unique Disease Kit Visuals | Condition-specific clinical visuals (`{slug}.webp`) for Hair Care, Skin Wellness, PCOS, Digestive, Respiratory, and Joint kits |
@@ -46,6 +46,7 @@
 | `src/app/page.tsx` | Clinic Homepage | Hero with official doctor portrait & side credentials, featured treatments, women's health spotlight, disease kits, doctor profile, reviews, FAQs, appointment form |
 | `src/app/about/page.tsx` | About Dr. Noor ul Qamar | Professional profile, credentials (D.H.M.S, R.H.M.P), 10 years experience, clinical philosophy |
 | `src/app/womens-health/page.tsx` | Women's Health & Fertility Wing | PCOS, irregular cycles, low AMH, recurrent miscarriage, endometriosis, IVF/IUI companion care, specialist red flags |
+| `src/app/mens-health/page.tsx` | Men's Health & Urology Wing | Confidential care for Erectile Dysfunction, Premature Ejaculation, Prostate Enlargement (BPH), related men's wellness, and urology red flags |
 | `src/app/treatments/page.tsx` | Treatments Directory | Searchable, filterable 60+ conditions directory with category tabs |
 | `src/app/treatments/[slug]/page.tsx` | Individual Condition Guides | Evidence-based Condition Overview (1–8), medical references, review date, symptoms, urgent red flags, consultation steps, and FAQs for 66 conditions |
 | `src/components/public/condition-overview.tsx` | Condition Overview UI | Renders structured medical overview (What Is, Causes, Symptoms, Red Flags, Assessment, Care Options, Consultation Notice, Booking CTA, and Medical References) |

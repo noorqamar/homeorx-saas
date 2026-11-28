@@ -39,6 +39,7 @@ export function SiteHeader() {
     { name: "Home", href: "/" },
     { name: "About", href: "/about" },
     { name: "Women’s Health", href: "/womens-health" },
+    { name: "Men’s Health", href: "/mens-health" },
     { name: "Treatments", href: "/treatments", isDropdown: true },
     { name: "Disease Kits", href: "/disease-kits" },
     { name: "Blog", href: "/blog" },
@@ -216,9 +217,9 @@ export function SiteHeader() {
           isScrolled ? "fixed top-0 left-0 right-0 z-50 shadow-md" : "relative"
         }`}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-3">
           {/* Desktop Navigation Links */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3.5 xl:gap-5">
             {navLinks.map((link) => {
               if (link.isDropdown) {
                 const isTreatActive = pathname.startsWith("/treatments");
@@ -231,7 +232,7 @@ export function SiteHeader() {
                   >
                     <Link
                       href={link.href}
-                      className={`inline-flex items-center gap-1 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
                         isTreatActive
                           ? "text-[#0195e5] font-semibold"
                           : "text-[#444444] hover:text-[#0195e5]"
@@ -286,7 +287,7 @@ export function SiteHeader() {
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
                     isActive
                       ? "text-[#0195e5] font-semibold"
                       : "text-[#444444] hover:text-[#0195e5]"
@@ -299,12 +300,12 @@ export function SiteHeader() {
           </div>
 
           {/* Right Quick Utilities (Desktop) */}
-          <div className="flex items-center gap-4 ml-auto">
+          <div className="flex items-center gap-2.5 xl:gap-4 ml-auto shrink-0">
             <a
               href={CLINIC_INFO.whatsappDefaultUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-[2px] border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp</span>
@@ -313,14 +314,14 @@ export function SiteHeader() {
             <Link
               href="/treatments"
               aria-label="Search treatments directory"
-              className="p-2 text-[#444444] hover:text-[#0195e5] transition-colors"
+              className="p-1.5 xl:p-2 text-[#444444] hover:text-[#0195e5] transition-colors"
             >
               <Search className="w-4 h-4" />
             </Link>
 
             <Link
               href="/contact#book"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-1.5 xl:py-2 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
             >
               <Stethoscope className="w-3.5 h-3.5" />
               <span>Book Consultation</span>
