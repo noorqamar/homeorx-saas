@@ -213,12 +213,12 @@ export default function ContactPage() {
         <section id="book" className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-6">
           {/* Compact Doctor Consultation Trust Card */}
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-sage-200 shadow-md flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
-            <div className="relative w-24 aspect-[926/1024] sm:w-28 rounded-[3px] overflow-hidden bg-[#eef8fe] border border-[#5bb7ed]/40 shrink-0 shadow-xs">
+            <div className="relative w-28 sm:w-36 aspect-[926/1024] rounded-[3px] overflow-hidden bg-[#eef8fe] border border-[#5bb7ed]/40 shrink-0 shadow-xs">
               <Image
-                src="/images/dr-noorul-qamar.jpg"
+                src="/images/dr-noorul-qamar-portrait.jpg"
                 alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathy Doctor in Lahore"
-                width={180}
-                height={199}
+                width={240}
+                height={265}
                 className="w-full h-full object-cover object-[center_top]"
               />
             </div>

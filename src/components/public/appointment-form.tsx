@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   Calendar,
   Clock,
@@ -58,9 +59,20 @@ export function AppointmentForm({
   if (variant === "hogash-blue") {
     return (
       <div id="book" className="bg-[#5bb7ed] text-white p-8 sm:p-10 lg:p-12 flex flex-col justify-center h-full">
-        <h3 className="font-heading text-xl sm:text-2xl font-normal uppercase tracking-wide text-center text-white mb-6">
-          BOOK AN APPOINTMENT
-        </h3>
+        <div className="flex flex-col items-center mb-5 space-y-2">
+          <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white shadow-sm bg-[#cbe3ff]">
+            <Image
+              src="/images/dr-noorul-qamar-portrait.jpg"
+              alt="Dr. Noor ul Qamar — Consultant Homeopath"
+              width={96}
+              height={106}
+              className="w-full h-full object-cover object-[center_top]"
+            />
+          </div>
+          <h3 className="font-heading text-xl sm:text-2xl font-normal uppercase tracking-wide text-center text-white">
+            BOOK AN APPOINTMENT
+          </h3>
+        </div>
 
         {submitted ? (
           <div className="bg-white/15 border border-white/40 p-6 text-center space-y-3 rounded-[2px]">
@@ -172,12 +184,29 @@ export function AppointmentForm({
         </span>
       </div>
 
-      <div className={compact ? "p-6" : "p-6 sm:p-8"}>
-        <p className="text-xs sm:text-sm text-[#666666] leading-relaxed mb-6">
-          Share your health details below to send a pre-filled appointment enquiry directly to{" "}
-          <strong className="text-[#333333]">{CLINIC_INFO.doctorName}&apos;s WhatsApp</strong> (
-          {CLINIC_INFO.phone}).
-        </p>
+      <div className={compact ? "p-5" : "p-5 sm:p-7"}>
+        <div className="flex items-center gap-4 p-3.5 rounded-[3px] bg-[#f4f9fd] border border-[#dceefb] mb-5">
+          <div className="w-16 sm:w-20 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0">
+            <Image
+              src="/images/dr-noorul-qamar-portrait.jpg"
+              alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
+              width={160}
+              height={177}
+              className="w-full h-full object-cover object-[center_top]"
+            />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-xs sm:text-sm font-bold text-[#333333]">
+              Direct Consultation with {CLINIC_INFO.doctorName}
+            </p>
+            <p className="text-[11px] sm:text-xs text-[#0195e5] font-semibold">
+              {CLINIC_INFO.qualifications} • 10 Years Clinical Experience
+            </p>
+            <p className="text-xs text-[#666666] leading-snug pt-0.5">
+              Share your symptoms below to send a private pre-filled WhatsApp enquiry ({CLINIC_INFO.phone}).
+            </p>
+          </div>
+        </div>
 
         {submitted ? (
           <div className="p-6 rounded-[2px] bg-[#eef8fe] border border-[#bce4fb] text-center space-y-3">

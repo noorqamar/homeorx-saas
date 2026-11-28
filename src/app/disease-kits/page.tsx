@@ -191,23 +191,34 @@ export default function DiseaseKitsPage() {
 
         {/* ================= INTEGRATED WELLNESS PHILOSOPHY ================= */}
         <section className="bg-[#4f6070] text-white py-10 px-4 sm:px-6 lg:px-8 border-t border-[#5f7182]">
-          <div className="max-w-4xl mx-auto text-center space-y-4">
-            <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
-              Why Consultation Always Precedes Dispensing
-            </h2>
-            <p className="text-xs sm:text-sm text-sage-200 leading-relaxed max-w-2xl mx-auto">
-              In classical homeopathy, remedies act as biological catalysts that depend on exact
-              matching of your physical symptoms, thermal modalities, and emotional state. By
-              conducting a proper clinical evaluation, Dr. Noor ul Qamar ensures that your treatment
-              is both medically safe and constitutionally accurate.
-            </p>
-            <div className="pt-2">
-              <Link
-                href="/about"
-                className="text-xs font-bold text-[#77c2ef] hover:text-[#bce4fb] underline"
-              >
-                Learn more about Dr. Noor ul Qamar&apos;s 10-year clinical philosophy →
-              </Link>
+          <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+            <div className="w-24 sm:w-28 aspect-[926/1024] rounded-[3px] overflow-hidden border-2 border-[#5bb7ed] bg-[#cbe3ff] shrink-0 shadow-md">
+              <Image
+                src="/images/dr-noorul-qamar-portrait.jpg"
+                alt="Dr. Noor ul Qamar — Physician Consultation Required"
+                width={180}
+                height={199}
+                className="w-full h-full object-cover object-[center_top]"
+              />
+            </div>
+            <div className="space-y-3">
+              <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+                Why Consultation Always Precedes Dispensing
+              </h2>
+              <p className="text-xs sm:text-sm text-sage-200 leading-relaxed">
+                In classical homeopathy, remedies act as biological catalysts that depend on exact
+                matching of your physical symptoms, thermal modalities, and emotional state. By
+                conducting a proper clinical evaluation, Dr. Noor ul Qamar ensures that your treatment
+                is both medically safe and constitutionally accurate.
+              </p>
+              <div className="pt-1">
+                <Link
+                  href="/about"
+                  className="text-xs font-bold text-[#77c2ef] hover:text-[#bce4fb] underline"
+                >
+                  Learn more about Dr. Noor ul Qamar&apos;s 10-year clinical philosophy →
+                </Link>
+              </div>
             </div>
           </div>
         </section>

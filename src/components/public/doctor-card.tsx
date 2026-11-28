@@ -45,15 +45,15 @@ export function DoctorPortrait({
 
       {/* Main Swiss-Grid Medical Portrait Frame */}
       <div className="relative rounded-[3px] overflow-hidden bg-white p-1.5 border border-[#e5e5e5] shadow-sm transition-all duration-300 hover:border-[#5bb7ed]">
-        <div className="relative overflow-hidden bg-[#d8ecff] aspect-[926/1024] w-full">
+        <div className="relative overflow-hidden bg-[#cbe3ff] aspect-[10/9.4] w-full">
           <Image
-            src="/images/dr-noorul-qamar.jpg"
+            src="/images/dr-noorul-qamar-portrait.jpg"
             alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathy Doctor in Lahore"
             width={926}
             height={1024}
             priority={priority}
             className="w-full h-full object-cover object-[center_top] transition-transform duration-500 group-hover:scale-[1.01]"
-            sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 480px"
+            sizes="(max-width: 640px) 95vw, (max-width: 1024px) 50vw, 540px"
           />
         </div>
 

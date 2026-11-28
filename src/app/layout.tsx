@@ -92,7 +92,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://dr.noorulqamar.com/images/dr-noorul-qamar.jpg",
+        url: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
         width: 926,
         height: 1024,
         alt: "Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Consultant Homeopathic Doctor in Lahore",
@@ -107,7 +107,7 @@ export const metadata: Metadata = {
       "Thoughtful, individualised homeopathic care for women's health, PCOS, skin, hair, chronic allergies, and digestive wellness by Dr. Noor ul Qamar (D.H.M.S, R.H.M.P).",
     images: [
       {
-        url: "https://dr.noorulqamar.com/images/dr-noorul-qamar.jpg",
+        url: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
         alt: "Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Consultant Homeopathic Doctor in Lahore",
       },
     ],

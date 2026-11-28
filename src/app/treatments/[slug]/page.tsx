@@ -344,9 +344,15 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
             <aside className="lg:col-span-4 space-y-6">
               {/* Doctor Consultation Quick Card */}
               <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-[#4d5fcb] text-[#77c2ef] flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
-                    Dr. N
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 sm:w-20 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0 shadow-xs">
+                    <Image
+                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P"
+                      width={120}
+                      height={133}
+                      className="w-full h-full object-cover object-[center_top]"
+                    />
                   </div>
                   <div>
                     <h3 className="font-heading text-base font-bold text-forest-950">

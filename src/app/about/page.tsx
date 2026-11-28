@@ -32,10 +32,10 @@ export default function AboutDoctorPage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH ABOUT HERO BANNER ================= */}
-        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 overflow-hidden">
+        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-5 sm:py-6 px-4 sm:px-6 lg:px-8 overflow-hidden">
           <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Left: Bold Uppercase Sky-Blue Title */}
-            <div className="lg:col-span-4 space-y-2 text-center lg:text-left">
+            <div className="lg:col-span-3 space-y-2 text-center lg:text-left">
               <h1 className="font-heading text-3xl sm:text-4xl font-light uppercase tracking-wide text-[#5bb7ed]">
                 ABOUT
               </h1>
@@ -44,17 +44,17 @@ export default function AboutDoctorPage() {
               </p>
             </div>
 
-            {/* Center: Uncropped Doctor Portrait */}
-            <div className="lg:col-span-4 flex justify-center">
-              <div className="relative w-56 sm:w-64 lg:w-72 aspect-[926/1024] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
+            {/* Center: Wider Uncropped Doctor Portrait */}
+            <div className="lg:col-span-5 flex justify-center">
+              <div className="relative w-64 sm:w-80 lg:w-full max-w-[340px] aspect-[926/960] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
                 <Image
-                  src="/images/dr-noorul-qamar.jpg"
+                  src="/images/dr-noorul-qamar-portrait.jpg"
                   alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
                   width={926}
                   height={1024}
                   priority
                   className="w-full h-full object-cover object-[center_top]"
-                  sizes="300px"
+                  sizes="(max-width: 640px) 260px, 340px"
                 />
               </div>
             </div>

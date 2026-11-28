@@ -238,8 +238,24 @@ export function AboutHeroQuickConsult() {
 
   return (
     <div className="bg-white border border-[#e5e5e5] shadow-md w-full max-w-sm ml-auto">
-      <div className="bg-[#5bb7ed] text-white px-5 py-3.5 font-heading font-bold text-base">
-        Book your Consultation
+      <div className="bg-[#5bb7ed] text-white px-4 py-3 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/90 bg-[#cbe3ff] shrink-0">
+          <Image
+            src="/images/dr-noorul-qamar-portrait.jpg"
+            alt="Dr. Noor ul Qamar"
+            width={64}
+            height={70}
+            className="w-full h-full object-cover object-[center_top]"
+          />
+        </div>
+        <div className="leading-tight">
+          <span className="font-heading font-bold text-sm sm:text-base block">
+            Book your Consultation
+          </span>
+          <span className="text-[11px] text-white/90 block">
+            Dr. Noor ul Qamar • Clinic &amp; Online
+          </span>
+        </div>
       </div>
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
         <input

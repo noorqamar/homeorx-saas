@@ -68,11 +68,11 @@ export default function HomePage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH MEDICAL CLINIC HERO ================= */}
-        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-5 lg:py-6 overflow-hidden">
+        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-4 lg:py-5 overflow-hidden">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
               {/* Left Column: Thin Display Heading + Subtitle + Dual Flat Buttons */}
-              <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
+              <div className="lg:col-span-6 space-y-4 text-center lg:text-left">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#0195e5]">
                   Personalised Homeopathic Care in Lahore &amp; Online
                 </p>
@@ -114,9 +114,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Column: Official Portrait Card */}
-              <div className="lg:col-span-5 flex justify-center">
-                <div className="w-full max-w-[420px]">
+              {/* Right Column: Official Portrait Card (Wider Prominent Frame) */}
+              <div className="lg:col-span-6 flex justify-center lg:justify-end">
+                <div className="w-full max-w-[500px]">
                   <DoctorPortrait heroSideBadge={true} priority={true} />
                 </div>
               </div>
@@ -388,12 +388,12 @@ export default function HomePage() {
           <AppointmentForm variant="hogash-blue" />
 
           {/* Right Clinical Visual */}
-          <div className="relative min-h-[280px] bg-[#e5e5e5] overflow-hidden">
+          <div className="relative min-h-[300px] bg-[#cce4ff] overflow-hidden">
             <Image
-              src="/images/womens-health/lifestyle.webp"
-              alt="Diagnostic Clinical Evaluation - Dr. Noor ul Qamar Homeopathy Care"
+              src="/images/dr-noorul-qamar-portrait.jpg"
+              alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
               fill
-              className="object-cover"
+              className="object-cover object-[center_top]"
               sizes="(max-width: 1024px) 100vw, 33vw"
             />
           </div>

@@ -189,8 +189,14 @@ export default async function BlogPostPage({ params }: PageProps) {
 
                 {/* Author Signature */}
                 <div className="pt-6 border-t border-sage-200/80 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-[#4d5fcb] text-[#77c2ef] flex items-center justify-center font-bold text-sm shrink-0 border border-gold-500/30">
-                    Dr. N
+                  <div className="w-16 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0 shadow-xs">
+                    <Image
+                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P"
+                      width={120}
+                      height={133}
+                      className="w-full h-full object-cover object-[center_top]"
+                    />
                   </div>
                   <div>
                     <span className="font-heading text-base font-semibold text-forest-950 block">
@@ -211,12 +217,25 @@ export default async function BlogPostPage({ params }: PageProps) {
             <aside className="lg:col-span-4 space-y-6">
               {/* Appointment CTA Box */}
               <div className="rounded-[3px] p-6 bg-[#4f6070] text-white space-y-4 border border-[#5f7182] shadow-md">
-                <span className="text-[11px] font-bold text-[#77c2ef] uppercase tracking-wider block">
-                  Clinical Consultation
-                </span>
-                <h3 className="font-heading text-xl font-bold">
-                  Discuss Your Symptoms With Dr. Noor ul Qamar
-                </h3>
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/60 bg-[#cbe3ff] shrink-0">
+                    <Image
+                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      alt="Consultation with Dr. Noor ul Qamar"
+                      width={120}
+                      height={133}
+                      className="w-full h-full object-cover object-[center_top]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-[#77c2ef] uppercase tracking-wider block">
+                      Clinical Consultation
+                    </span>
+                    <h3 className="font-heading text-lg font-bold leading-snug">
+                      Discuss Your Symptoms With Dr. Noor ul Qamar
+                    </h3>
+                  </div>
+                </div>
                 <p className="text-xs text-sage-200 leading-relaxed">
                   Personalised, confidential case-taking in Lahore and via online WhatsApp
                   consultations.
