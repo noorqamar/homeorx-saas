@@ -154,7 +154,7 @@ export default function MensHealthPage() {
                   className="w-full h-full object-contain object-bottom"
                   sizes="(max-width: 768px) 100vw, 600px"
                 />
-                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-xs font-bold backdrop-blur-xs border border-gold-500/30">
+                <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-[11px] font-bold backdrop-blur-xs border border-gold-500/30">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Discreet Physician Care</span>
                 </div>
@@ -180,7 +180,7 @@ export default function MensHealthPage() {
                   className="w-full h-full object-cover"
                   sizes="(max-width: 768px) 100vw, 600px"
                 />
-                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-xs font-bold backdrop-blur-xs border border-gold-500/30">
+                <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#4f6070]/90 text-[#bce4fb] text-[11px] font-bold backdrop-blur-xs border border-gold-500/30">
                   <Stethoscope className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>Evidence-Informed Assessment</span>
                 </div>
