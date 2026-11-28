@@ -13,7 +13,7 @@
 - **Primary Canonical Domain**: `https://dr.noorulqamar.com`
 - **Total Tracked Directories**: 20+
 - **Total Tracked Files**: 45+
-- **Last Synchronized**: 2026-11-27 (Added Evidence-Based Condition Overview, Red Flags, Assessment, Care Options & Medical References across all 66 conditions; 148/148 Unique Clinical Visuals)
+- **Last Synchronized**: 2026-11-28 (Permanently shifted UI & palette to Medical Health Clinic Sky Blue / Indigo / White / Slate system; added `home-interactive.tsx`; 66 Condition Overviews; 148/148 Unique Visuals)
 
 ---
 
@@ -23,7 +23,7 @@
 | :--- | :--- | :--- |
 | `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/treatments`, `/treatments/[slug]`, `/disease-kits`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
 | `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/repertory`, `/clinic`, `/admin`, `/settings` |
-| `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx` |
+| `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx`, `home-interactive.tsx` |
 | `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (66 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `disease-kits.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |
 | `src/components/dashboard/` | Doctor Dashboard UI | Behance-inspired clean clinical health dashboard view (`behance-dashboard-view.tsx`) |
 | `src/components/layout/` | Workspace Layout Components | Sidebar navigation (`sidebar.tsx`), topbar (`topbar.tsx`), shell (`dashboard-shell.tsx`) |

@@ -13,9 +13,9 @@
   1. **Public Patient Medical Portal**: High-speed, SEO-optimized, responsive public clinic website (SSG/SSR, Schema markup, WhatsApp engine, 66 clinical condition guides).
   2. **Protected Doctor SaaS Suite**: Multi-tenant clinical management suite, patient records, master homeopathic repertory, and luxury Single-Page A4 PDF prescription generator.
 - **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
-- **Visual Design Identity**: Forest green (`#143e2e`), Sage green (`#588157`), Warm Ivory (`#faf8f2`), White, and restrained Gold accents (`#c5a059`). Typography: `Figtree` clean clinical geometric headings (`--font-heading`), `Source Sans 3` highly legible body typography (`--font-sans`), `DM Serif Display` preserved for clinical prescription print letterheads (`--font-serif`), and `Noto Nastaliq Urdu` (`--font-urdu`).
+- **Visual Design Identity**: Medical Health Clinic UI aesthetic: crisp White (`#ffffff`) & Clinical Light Grey (`#f2f3f4` / `#f6f6f6`), Primary Sky Blue (`#5bb7ed` / `#0195e5`), Secondary Cobalt Indigo (`#4d5fcb`), Pastel Mint accents (`#95e095`), Charcoal headings (`#333333` / `#444444`), and Slate Blue-Grey footer (`#4f6070`). Typography: `Mulish` headings (`--font-heading`), `Open Sans` body (`--font-sans`), `DM Serif Display` preserved for A4 clinical prescription print letterheads (`--font-serif`), and `Noto Nastaliq Urdu` (`--font-urdu`).
 
-- **Last Synchronized**: 2026-11-27 (148/148 Unique Verified Clinical Visuals, 0 Duplicate Hashes, Strict Gender & Condition Alignment)
+- **Last Synchronized**: 2026-11-28 (Permanent Shift to Medical Health Clinic UI & Color System; 66 Evidence-Based Condition Overviews; 148/148 Unique Clinical Visuals)
 - **Visual Asset Architecture**:
   - 100% self-hosted local WebP/JPEG images under `public/images/`.
   - **Clinical Photography & Deduplication Invariant**: All 148 non-bottle site visuals have unique MD5 hashes (`scripts/check-image-uniqueness.js` reports `Duplicate groups: 0`). Visuals depict authentic clinical pathology, non-graphic diagnostic imaging (ultrasound, CT, EEG, spirometry, pulse oximetry, gastroscopy), and dignified consultations with strict male/female condition alignment and zero inappropriate or repeated stock imagery.
