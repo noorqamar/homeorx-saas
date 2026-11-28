@@ -44,18 +44,20 @@ export default function AboutDoctorPage() {
               </p>
             </div>
 
-            {/* Center: Wider Uncropped Doctor Portrait */}
+            {/* Center: Wider Compact Uncropped Doctor Portrait */}
             <div className="lg:col-span-5 flex justify-center">
-              <div className="relative w-64 sm:w-80 lg:w-full max-w-[340px] aspect-[926/960] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
-                <Image
-                  src="/images/dr-noorul-qamar-portrait.jpg"
-                  alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
-                  width={926}
-                  height={1024}
-                  priority
-                  className="w-full h-full object-cover object-[center_top]"
-                  sizes="(max-width: 640px) 260px, 340px"
-                />
+              <div className="relative w-72 sm:w-80 lg:w-full max-w-[380px] aspect-[4/3] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
+                <div className="w-full h-full bg-gradient-to-b from-[#b9d7f9] via-[#bddbfb] to-[#bad9fa] overflow-hidden">
+                  <Image
+                    src="/images/dr-noorul-qamar-portrait.jpg"
+                    alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
+                    width={926}
+                    height={1024}
+                    priority
+                    className="w-full h-full object-contain object-bottom"
+                    sizes="(max-width: 640px) 288px, 380px"
+                  />
+                </div>
               </div>
             </div>
 

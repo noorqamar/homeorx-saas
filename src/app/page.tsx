@@ -114,10 +114,10 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Column: Official Portrait Card (Wider Prominent Frame) */}
+              {/* Right Column: Official Portrait Card (Wider, Compact Frame) */}
               <div className="lg:col-span-6 flex justify-center lg:justify-end">
-                <div className="w-full max-w-[500px]">
-                  <DoctorPortrait heroSideBadge={true} priority={true} />
+                <div className="w-full max-w-[540px]">
+                  <DoctorPortrait priority={true} />
                 </div>
               </div>
             </div>
