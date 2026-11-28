@@ -22,10 +22,10 @@ export function SiteFooter() {
   };
 
   return (
-    <footer className="bg-[#f4f7f9] border-t border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8 relative">
+    <footer className="bg-[#f4f7f9] border-t border-[#e5e5e5] py-3 sm:py-4 px-3 sm:px-6 lg:px-8 relative">
       {/* Main 4-Column Boxed Clinical Footer (Aligned with max-w-6xl Header Format) */}
-      <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-t-4 border-[#5bb7ed] text-white px-5 sm:px-8 pt-6 pb-16 lg:pb-6 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-t-4 border-[#5bb7ed] text-white px-4 sm:px-8 pt-5 pb-16 lg:pb-6 shadow-sm">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {/* Column 1: WHO WE ARE */}
           <div className="space-y-2.5">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
@@ -85,11 +85,11 @@ export function SiteFooter() {
           </div>
 
           {/* Column 3: PATIENTS & VISITORS */}
-          <div className="space-y-2.5">
+          <div className="col-span-2 lg:col-span-1 space-y-2.5">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
               PATIENTS &amp; VISITORS
             </h4>
-            <ul className="space-y-1.5 text-xs sm:text-[13px] text-white/90">
+            <ul className="grid grid-cols-2 lg:grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-white/90">
               <li>
                 <Link href="/treatments" className="hover:text-[#77c2ef] transition-colors">
                   All Conditions Directory (66)
@@ -127,7 +127,7 @@ export function SiteFooter() {
           </div>
 
           {/* Column 4: FOLLOW US + SUBSCRIBE / QUICK WHATSAPP */}
-          <div className="space-y-3.5">
+          <div className="col-span-2 lg:col-span-1 space-y-3.5">
             <div className="space-y-2">
               <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
                 CONNECT WITH US

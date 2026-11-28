@@ -88,43 +88,43 @@ export default async function BlogPostPage({ params }: PageProps) {
 
       <main className="flex-1">
         {/* ================= ARTICLE HEADER ================= */}
-        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 space-y-3 shadow-sm">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-4 px-3 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-8 space-y-2.5 shadow-sm">
             {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-xs text-white/80">
+            <nav className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-white/80">
               <Link href="/" className="hover:text-white transition-colors">
                 Home
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+              <ChevronRight className="w-3 h-3 opacity-60" />
               <Link href="/blog" className="hover:text-white transition-colors">
                 Blog
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+              <ChevronRight className="w-3 h-3 opacity-60" />
               <span className="text-[#bce4fb] font-medium truncate">{post.title}</span>
             </nav>
 
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+            <div className="space-y-1.5 sm:space-y-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
                 {post.category} • Clinical Guidance
               </span>
 
-              <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+              <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight leading-tight">
                 {post.title}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs text-white/80 pt-1">
-                <span className="inline-flex items-center gap-1.5 font-medium text-white">
-                  <User className="w-3.5 h-3.5 text-[#77c2ef]" />
-                  <span>By Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-white/80 pt-0.5">
+                <span className="inline-flex items-center gap-1 font-medium text-white">
+                  <User className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#77c2ef]" />
+                  <span>Dr. Noor ul Qamar</span>
                 </span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#77c2ef]" />
+                <span className="hidden sm:inline">•</span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#77c2ef]" />
                   <span>{post.date}</span>
                 </span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#77c2ef]" />
+                <span className="hidden sm:inline">•</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#77c2ef]" />
                   <span>{post.readingTime}</span>
                 </span>
               </div>
@@ -133,8 +133,8 @@ export default async function BlogPostPage({ params }: PageProps) {
         </section>
 
         {/* ================= ARTICLE BODY & SIDEBAR ================= */}
-        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section className="py-5 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
             {/* Article Content */}
             <div className="lg:col-span-8 space-y-8">
               {/* Featured Article Image */}

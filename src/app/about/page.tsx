@@ -32,21 +32,21 @@ export default function AboutDoctorPage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH ABOUT HERO BANNER ================= */}
-        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-5 sm:py-6 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-3.5 sm:py-6 px-3 sm:px-6 lg:px-8 overflow-hidden">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
             {/* Left: Bold Uppercase Sky-Blue Title */}
-            <div className="lg:col-span-3 space-y-2 text-center lg:text-left">
-              <h1 className="font-heading text-3xl sm:text-4xl font-light uppercase tracking-wide text-[#5bb7ed]">
+            <div className="lg:col-span-3 space-y-1 sm:space-y-2 text-center lg:text-left">
+              <h1 className="font-heading text-2xl sm:text-4xl font-light uppercase tracking-wide text-[#5bb7ed]">
                 ABOUT
               </h1>
               <p className="text-xs sm:text-sm font-semibold text-[#555555]">
-                {CLINIC_INFO.doctorName} ({CLINIC_INFO.qualifications}) • 10 Years Clinical Experience
+                {CLINIC_INFO.doctorName} ({CLINIC_INFO.qualifications}) • 10 Yrs Exp
               </p>
             </div>
 
             {/* Center: Wider Compact Uncropped Doctor Portrait */}
             <div className="lg:col-span-5 flex justify-center">
-              <div className="relative w-72 sm:w-80 lg:w-full max-w-[380px] aspect-[4/3] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
+              <div className="relative w-full max-w-[330px] sm:max-w-[380px] aspect-[16/10] sm:aspect-[4/3] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
                 <div className="w-full h-full bg-gradient-to-b from-[#b9d7f9] via-[#bddbfb] to-[#bad9fa] overflow-hidden">
                   <Image
                     src="/images/dr-noorul-qamar-portrait.jpg"
@@ -55,7 +55,7 @@ export default function AboutDoctorPage() {
                     height={1024}
                     priority
                     className="w-full h-full object-contain object-bottom"
-                    sizes="(max-width: 640px) 288px, 380px"
+                    sizes="(max-width: 640px) 320px, 380px"
                   />
                 </div>
               </div>
@@ -69,8 +69,8 @@ export default function AboutDoctorPage() {
         </section>
 
         {/* ================= 2. 2-COLUMN CONTENT + RIGHT SIDEBAR ================= */}
-        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
             {/* LEFT MAIN COLUMN (~66%) */}
             <div className="lg:col-span-8 space-y-10">
               {/* Rectangular Bordered Breadcrumb Box (Hogash Signature) */}

@@ -68,23 +68,24 @@ export default function HomePage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH MEDICAL CLINIC HERO ================= */}
-        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-4 lg:py-5 overflow-hidden">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-3 sm:py-4 lg:py-5 overflow-hidden">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 items-center">
               {/* Left Column: Thin Display Heading + Subtitle + Dual Flat Buttons */}
-              <div className="lg:col-span-6 space-y-4 text-center lg:text-left">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#0195e5]">
-                  Personalised Homeopathic Care in Lahore &amp; Online
+              <div className="lg:col-span-6 space-y-2.5 sm:space-y-4 text-center lg:text-left">
+                <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em] text-[#0195e5]">
+                  <span className="sm:hidden">Lahore &amp; Online Homeopathic Care</span>
+                  <span className="hidden sm:inline">Personalised Homeopathic Care in Lahore &amp; Online</span>
                 </p>
 
-                <h1 className="font-heading text-3xl sm:text-4xl lg:text-[44px] font-light text-[#444444] tracking-tight leading-[1.15]">
+                <h1 className="font-heading text-2xl sm:text-4xl lg:text-[44px] font-light text-[#444444] tracking-tight leading-[1.15]">
                   {CLINIC_INFO.doctorName}
-                  <span className="block font-bold text-[#333333] mt-1">
+                  <span className="block font-bold text-[#333333] mt-0.5 sm:mt-1">
                     Thoughtful Homeopathic Care
                   </span>
                 </h1>
 
-                <p className="text-sm sm:text-base text-[#666666] leading-relaxed max-w-xl mx-auto lg:mx-0">
+                <p className="text-xs sm:text-base text-[#666666] leading-snug sm:leading-relaxed max-w-xl mx-auto lg:mx-0 line-clamp-2 sm:line-clamp-none">
                   Consult{" "}
                   <strong className="font-semibold text-[#333333]">{CLINIC_INFO.doctorName}</strong>{" "}
                   ({CLINIC_INFO.qualifications}, 10 years clinical experience) for patient-centred,
@@ -92,13 +93,13 @@ export default function HomePage() {
                   digestive wellbeing.
                 </p>
 
-                {/* Flat Rectangular Dual Buttons (Indigo + Sky Blue — Hogash Signature) */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+                {/* Flat Rectangular Dual Buttons — 1 Row on Mobile, Inline on Desktop */}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center lg:justify-start gap-2 sm:gap-3 pt-1">
                   <Link
                     href="/contact#book"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider rounded-[2px] transition-colors whitespace-nowrap"
                   >
-                    <Calendar className="w-4 h-4" />
+                    <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                     <span>BOOK APPOINTMENT</span>
                   </Link>
 
@@ -106,10 +107,10 @@ export default function HomePage() {
                     href={CLINIC_INFO.whatsappDefaultUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-2.5 bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider rounded-[2px] transition-colors whitespace-nowrap"
                   >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>CHAT ON WHATSAPP</span>
+                    <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span>WHATSAPP CHAT</span>
                   </a>
                 </div>
               </div>
@@ -126,7 +127,7 @@ export default function HomePage() {
 
         {/* ================= 2. 4-COLUMN CLINICAL FEATURE ICON STRIP ================= */}
         <section className="bg-white border-b border-[#e5e5e5]">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e5e5e5]">
+          <div className="max-w-6xl mx-auto grid grid-cols-2 lg:grid-cols-4 border-x-0 divide-x divide-y lg:divide-y-0 divide-[#e5e5e5]">
             {[
               {
                 icon: Stethoscope,
@@ -153,13 +154,13 @@ export default function HomePage() {
               return (
                 <div
                   key={item.title}
-                  className="p-4 text-center flex flex-col items-center space-y-1.5"
+                  className="p-3.5 sm:p-4 text-center flex flex-col items-center space-y-1 sm:space-y-1.5"
                 >
-                  <Icon className="w-8 h-8 text-[#5bb7ed] stroke-[1.5]" />
-                  <h2 className="font-heading text-base font-bold text-[#444444]">
+                  <Icon className="w-7 h-7 sm:w-8 sm:h-8 text-[#5bb7ed] stroke-[1.5]" />
+                  <h2 className="font-heading text-xs sm:text-base font-bold text-[#444444]">
                     {item.title}
                   </h2>
-                  <p className="text-xs text-[#777777] leading-relaxed max-w-[230px]">
+                  <p className="text-[11px] sm:text-xs text-[#777777] leading-snug sm:leading-relaxed max-w-[230px]">
                     {item.desc}
                   </p>
                 </div>
@@ -169,8 +170,8 @@ export default function HomePage() {
         </section>
 
         {/* ================= 3. TOP 3 FEATURED CARDS + SIDEBAR ACCORDION (HOGASH ROW) ================= */}
-        <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <section className="py-7 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {topThreeFeatured.map((treatment) => (
               <div
                 key={treatment.slug}
@@ -388,20 +389,20 @@ export default function HomePage() {
           <AppointmentForm variant="hogash-blue" />
 
           {/* Right Clinical Visual */}
-          <div className="relative min-h-[300px] bg-[#cce4ff] overflow-hidden">
+          <div className="relative aspect-[4/3] lg:aspect-auto lg:min-h-[300px] bg-[#cce4ff] overflow-hidden">
             <Image
               src="/images/dr-noorul-qamar-portrait.jpg"
               alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
               fill
-              className="object-cover object-[center_top]"
+              className="object-contain lg:object-cover object-bottom lg:object-[center_top]"
               sizes="(max-width: 1024px) 100vw, 33vw"
             />
           </div>
         </section>
 
         {/* ================= 8. "WHAT WE DO BEST." 6-CARD FLOATING ICON GRID (DISEASE KITS) ================= */}
-        <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="text-center mb-12 space-y-2">
+        <section className="py-7 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="text-center mb-10 sm:mb-12 space-y-1.5 sm:space-y-2">
             <h2 className="font-heading text-2xl sm:text-3xl font-light text-[#9e9e9e]">
               What we do best.
             </h2>

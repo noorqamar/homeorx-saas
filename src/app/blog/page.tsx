@@ -42,15 +42,15 @@ export default function BlogIndexPage() {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 text-center space-y-2 shadow-sm">
-            <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-4 px-3 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-8 text-center space-y-1.5 sm:space-y-2 shadow-sm">
+            <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
               Patient Education & Clinical Guidance
             </span>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight">
               Health & Homeopathy Blog
             </h1>
-            <p className="text-xs sm:text-sm text-white/90 leading-relaxed max-w-2xl mx-auto">
+            <p className="text-xs sm:text-sm text-white/90 leading-snug sm:leading-relaxed max-w-2xl mx-auto line-clamp-2 sm:line-clamp-none">
               Clear, responsible, and empowering health articles to help you understand your body,
               manage daily lifestyle factors, and make informed choices.
             </p>
@@ -59,9 +59,9 @@ export default function BlogIndexPage() {
 
         {/* ================= FEATURED POST SPOTLIGHT ================= */}
         {featuredPost && (
-          <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <section className="py-5 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
             <div className="wellness-card overflow-hidden bg-white border border-sage-200/80 shadow-md">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-5 sm:p-7 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 p-4 sm:p-7 items-center">
                 <div className="lg:col-span-7 space-y-4">
                   <div className="flex items-center gap-3 text-xs text-sage-600">
                     <span className="font-bold text-forest-800 bg-forest-50 px-2.5 py-1 rounded-md border border-forest-200/60 uppercase tracking-wider">

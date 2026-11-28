@@ -80,61 +80,61 @@ export default function WomensHealthPage() {
 
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
-        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-3 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-4 sm:py-5 px-5 sm:px-7 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="space-y-2 max-w-2xl text-center lg:text-left">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#354452]/80 text-[#bce4fb] text-[11px] font-bold border border-[#5bb7ed]/40">
-                  <Heart className="w-3.5 h-3.5 fill-current text-[#77c2ef]" />
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-3 px-3 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-7 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+              <div className="space-y-1.5 sm:space-y-2 max-w-2xl text-center lg:text-left">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#354452]/80 text-[#bce4fb] text-[10px] sm:text-[11px] font-bold border border-[#5bb7ed]/40">
+                  <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-[#77c2ef]" />
                   <span>Dedicated Women’s Health & Fertility Wing</span>
                 </div>
 
-                <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+                <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight leading-tight">
                   Thoughtful, Gentle Care for Women’s Health & Fertility
                 </h1>
 
-                <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                <p className="text-xs sm:text-sm text-white/90 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
                   Empowering your hormonal balance, reproductive vitality, and emotional peace with{" "}
                   <strong className="text-white font-semibold">Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)</strong>{" "}
                   — 10 years of private clinical care in Lahore and online.
                 </p>
 
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-[11px] text-white/80 pt-0.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>100% Confidential Care</span>
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-0.5 text-[10px] sm:text-[11px] text-white/80 pt-0.5">
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" />
+                    <span>100% Confidential</span>
                   </span>
                   <span className="hidden sm:inline">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-[#77c2ef]" />
-                    <span>10 Years Experience</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#77c2ef]" />
+                    <span>10 Yrs Experience</span>
                   </span>
                   <span className="hidden sm:inline">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#77c2ef]" />
-                    <span>Timings: {CLINIC_INFO.clinicTimings}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#77c2ef]" />
+                    <span>{CLINIC_INFO.clinicTimings}</span>
                   </span>
                 </div>
               </div>
 
-              {/* CTAs */}
-              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch justify-center gap-2 shrink-0">
+              {/* CTAs — Side-by-Side Row on Mobile, Column on Desktop */}
+              <div className="grid grid-cols-2 sm:flex sm:flex-row lg:flex-col items-stretch justify-center gap-2 shrink-0">
                 <Link
                   href="#book"
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-sm transition-all whitespace-nowrap"
                 >
-                  <Calendar className="w-4 h-4" />
-                  <span>Book Private Consultation</span>
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span>Book Consult</span>
                 </Link>
 
                 <a
                   href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20a%20private%20women%27s%20health%20consultation.`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-[2px] bg-[#354452] hover:bg-[#2a3743] text-white font-bold text-xs uppercase tracking-wider border border-[#5bb7ed]/40 transition-all whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-[2px] bg-[#354452] hover:bg-[#2a3743] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider border border-[#5bb7ed]/40 transition-all whitespace-nowrap"
                 >
-                  <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
-                  <span>Private WhatsApp Enquiry</span>
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400 shrink-0" />
+                  <span>WhatsApp Chat</span>
                 </a>
               </div>
             </div>
@@ -142,8 +142,8 @@ export default function WomensHealthPage() {
         </section>
 
         {/* ================= CLINICAL & LIFESTYLE VISUAL GALLERY ================= */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <section className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pt-3.5 sm:pt-4 pb-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div className="wellness-card overflow-hidden bg-white border border-sage-200/80 shadow-sm">
               <div className="relative aspect-[16/8] bg-sage-50 overflow-hidden">
                 <Image

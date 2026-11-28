@@ -52,9 +52,9 @@ export function TreatmentsClient() {
   }, [selectedCategory, searchQuery]);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6 sm:space-y-8">
       {/* Search & Filter Controls Bar */}
-      <div className="bg-white p-4 sm:p-6 rounded-[3px] border border-sage-200/80 shadow-xs space-y-4">
+      <div className="bg-white p-3.5 sm:p-5 rounded-[3px] border border-sage-200/80 shadow-xs space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
           {/* Search Input */}
           <div className="relative w-full sm:max-w-md">
@@ -107,11 +107,11 @@ export function TreatmentsClient() {
 
       {/* Treatments Grid */}
       {filteredTreatments.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {filteredTreatments.map((treatment) => (
             <div
               key={treatment.slug}
-              className="wellness-card p-6 bg-white flex flex-col justify-between group hover:border-gold-400/60 shadow-xs"
+              className="wellness-card p-4 sm:p-6 bg-white flex flex-col justify-between group hover:border-gold-400/60 shadow-xs"
             >
               <div className="space-y-3">
                 {/* Visual Thumbnail */}

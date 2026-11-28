@@ -49,15 +49,15 @@ export default function ContactPage() {
 
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
-        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 text-center space-y-2 shadow-sm">
-            <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-4 px-3 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-8 text-center space-y-1.5 sm:space-y-2 shadow-sm">
+            <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
               Clinic Location & Appointments
             </span>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight">
               Contact & Visit Dr. Noor ul Qamar
             </h1>
-            <p className="text-xs sm:text-sm text-white/90 leading-relaxed max-w-2xl mx-auto">
+            <p className="text-xs sm:text-sm text-white/90 leading-snug sm:leading-relaxed max-w-2xl mx-auto line-clamp-2 sm:line-clamp-none">
               We welcome you to our peaceful clinic on Noor Street, LDA Avenue 1, Lahore, as well
               as to our worldwide online consultation service via WhatsApp audio/video.
             </p>
@@ -65,8 +65,8 @@ export default function ContactPage() {
         </section>
 
         {/* ================= CONTACT CARDS ROW ================= */}
-        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <section className="py-5 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             {/* Phone Card */}
             <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs flex flex-col justify-between">
               <div className="space-y-3">
