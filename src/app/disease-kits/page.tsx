@@ -41,44 +41,47 @@ export default function DiseaseKitsPage() {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
-          <div className="max-w-4xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
-              Curated Supportive Regimens
-            </span>
-            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
-              Homeopathic Disease & Wellness Kits
-            </h1>
-            <p className="text-sm sm:text-base text-sage-200 leading-relaxed max-w-2xl mx-auto">
-              Specially formulated multi-remedy supportive kits designed by Dr. Noor ul Qamar
-              (D.H.M.S, R.H.M.P) to support chronic conditions. Every kit requires a brief clinical
-              consultation to ensure remedy potencies match your individual constitution.
-            </p>
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="space-y-2 max-w-2xl text-center lg:text-left">
+                <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+                  Curated Supportive Regimens
+                </span>
+                <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+                  Homeopathic Disease & Wellness Kits
+                </h1>
+                <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                  Specially formulated multi-remedy supportive kits designed by Dr. Noor ul Qamar
+                  (D.H.M.S, R.H.M.P) to support chronic conditions following clinical consultation.
+                </p>
+              </div>
 
-            <div className="pt-2 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/contact#book"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs shadow-md transition-all"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Book Clinical Consultation</span>
-              </Link>
-              <a
-                href={CLINIC_INFO.whatsappDefaultUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs border border-forest-700 transition-all"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
-                <span>Ask on WhatsApp</span>
-              </a>
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch justify-center gap-2.5 shrink-0">
+                <Link
+                  href="/contact#book"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all whitespace-nowrap"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Book Clinical Consultation</span>
+                </Link>
+                <a
+                  href={CLINIC_INFO.whatsappDefaultUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#354452] hover:bg-[#2a3743] text-white font-bold text-xs uppercase tracking-wider border border-[#5bb7ed]/40 transition-all whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
+                  <span>Ask on WhatsApp</span>
+                </a>
+              </div>
             </div>
           </div>
         </section>
 
         {/* ================= CLINICAL CONSULTATION POLICY BANNER ================= */}
-        <section className="bg-sage-100/70 py-4 px-4 sm:px-6 border-b border-sage-200">
-          <div className="max-w-4xl mx-auto flex items-center justify-center gap-3 text-xs sm:text-sm text-forest-950 text-center">
+        <section className="bg-sage-100/70 py-2.5 px-4 sm:px-6 border-b border-sage-200">
+          <div className="max-w-5xl mx-auto flex items-center justify-center gap-2.5 text-xs text-forest-950 text-center">
             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
               <strong>Professional Standard:</strong> We do not dispatch commercial, unprescribed
@@ -89,8 +92,8 @@ export default function DiseaseKitsPage() {
         </section>
 
         {/* ================= KITS CATALOG ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {DISEASE_KITS.map((kit) => (
               <div
                 key={kit.id}
@@ -187,7 +190,7 @@ export default function DiseaseKitsPage() {
         </section>
 
         {/* ================= INTEGRATED WELLNESS PHILOSOPHY ================= */}
-        <section className="bg-[#4f6070] text-white py-16 px-4 sm:px-6 lg:px-8 border-t border-[#5f7182]">
+        <section className="bg-[#4f6070] text-white py-10 px-4 sm:px-6 lg:px-8 border-t border-[#5f7182]">
           <div className="max-w-4xl mx-auto text-center space-y-4">
             <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
               Why Consultation Always Precedes Dispensing

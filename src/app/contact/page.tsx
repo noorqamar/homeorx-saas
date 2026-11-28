@@ -49,15 +49,15 @@ export default function ContactPage() {
 
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
-        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
-          <div className="max-w-4xl mx-auto text-center space-y-4">
-            <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 text-center space-y-2 shadow-sm">
+            <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
               Clinic Location & Appointments
             </span>
-            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
+            <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
               Contact & Visit Dr. Noor ul Qamar
             </h1>
-            <p className="text-sm sm:text-base text-sage-200 leading-relaxed max-w-2xl mx-auto">
+            <p className="text-xs sm:text-sm text-white/90 leading-relaxed max-w-2xl mx-auto">
               We welcome you to our peaceful clinic on Noor Street, LDA Avenue 1, Lahore, as well
               as to our worldwide online consultation service via WhatsApp audio/video.
             </p>
@@ -65,7 +65,7 @@ export default function ContactPage() {
         </section>
 
         {/* ================= CONTACT CARDS ROW ================= */}
-        <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Phone Card */}
             <div className="wellness-card p-6 bg-white border border-sage-200/80 shadow-xs flex flex-col justify-between">
@@ -151,7 +151,7 @@ export default function ContactPage() {
         </section>
 
         {/* ================= GOOGLE MAP & LOCATION EMBED ================= */}
-        <section className="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section className="py-4 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="wellness-card overflow-hidden bg-white border border-sage-200/80 shadow-md">
             <div className="p-6 sm:p-8 border-b border-sage-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div>
@@ -210,7 +210,7 @@ export default function ContactPage() {
         </section>
 
         {/* ================= APPOINTMENT FORM SECTION ================= */}
-        <section id="book" className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
+        <section id="book" className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto space-y-6">
           {/* Compact Doctor Consultation Trust Card */}
           <div className="bg-white rounded-3xl p-5 sm:p-6 border border-sage-200 shadow-md flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
             <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-[3px] overflow-hidden bg-[#f7f9f5] border border-sage-300 shrink-0 shadow-xs">

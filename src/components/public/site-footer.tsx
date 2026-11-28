@@ -24,8 +24,8 @@ export function SiteFooter() {
   return (
     <footer className="bg-[#4f6070] text-white relative">
       {/* Main 4-Column Hogash Slate Footer */}
-      <div className="max-w-7xl mx-auto pt-14 pb-24 lg:pb-14 px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+      <div className="max-w-6xl mx-auto pt-10 pb-20 lg:pb-10 px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Column 1: WHO WE ARE */}
           <div className="space-y-4">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#929aa3]">

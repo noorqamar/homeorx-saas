@@ -68,16 +68,16 @@ export default function HomePage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH MEDICAL CLINIC HERO ================= */}
-        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-12 lg:py-16 overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-5 lg:py-6 overflow-hidden">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Left Column: Thin Display Heading + Subtitle + Dual Flat Buttons */}
-              <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+              <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#0195e5]">
                   Personalised Homeopathic Care in Lahore &amp; Online
                 </p>
 
-                <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-[52px] font-light text-[#444444] tracking-tight leading-[1.15]">
+                <h1 className="font-heading text-3xl sm:text-4xl lg:text-[44px] font-light text-[#444444] tracking-tight leading-[1.15]">
                   {CLINIC_INFO.doctorName}
                   <span className="block font-bold text-[#333333] mt-1">
                     Thoughtful Homeopathic Care
@@ -93,10 +93,10 @@ export default function HomePage() {
                 </p>
 
                 {/* Flat Rectangular Dual Buttons (Indigo + Sky Blue — Hogash Signature) */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
                   <Link
                     href="/contact#book"
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
                   >
                     <Calendar className="w-4 h-4" />
                     <span>BOOK APPOINTMENT</span>
@@ -106,7 +106,7 @@ export default function HomePage() {
                     href={CLINIC_INFO.whatsappDefaultUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
                     <span>CHAT ON WHATSAPP</span>
@@ -116,7 +116,7 @@ export default function HomePage() {
 
               {/* Right Column: Official Portrait Card */}
               <div className="lg:col-span-5 flex justify-center">
-                <div className="w-full max-w-md">
+                <div className="w-full max-w-sm">
                   <DoctorPortrait heroSideBadge={true} priority={true} />
                 </div>
               </div>
@@ -126,7 +126,7 @@ export default function HomePage() {
 
         {/* ================= 2. 4-COLUMN CLINICAL FEATURE ICON STRIP ================= */}
         <section className="bg-white border-b border-[#e5e5e5]">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e5e5e5]">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e5e5e5]">
             {[
               {
                 icon: Stethoscope,
@@ -153,9 +153,9 @@ export default function HomePage() {
               return (
                 <div
                   key={item.title}
-                  className="p-8 text-center flex flex-col items-center space-y-2.5"
+                  className="p-4 text-center flex flex-col items-center space-y-1.5"
                 >
-                  <Icon className="w-9 h-9 text-[#5bb7ed] stroke-[1.5]" />
+                  <Icon className="w-8 h-8 text-[#5bb7ed] stroke-[1.5]" />
                   <h2 className="font-heading text-base font-bold text-[#444444]">
                     {item.title}
                   </h2>
@@ -169,7 +169,7 @@ export default function HomePage() {
         </section>
 
         {/* ================= 3. TOP 3 FEATURED CARDS + SIDEBAR ACCORDION (HOGASH ROW) ================= */}
-        <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             {topThreeFeatured.map((treatment) => (
               <div
@@ -273,8 +273,8 @@ export default function HomePage() {
         <TestimonialSplitSlider reviews={PATIENT_REVIEWS} disclaimer={TESTIMONIALS_DISCLAIMER} />
 
         {/* ================= 5. 4-COLUMN STATS COUNTER STRIP ================= */}
-        <section className="bg-white border-b border-[#e5e5e5] py-12 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-8">
+        <section className="bg-white border-b border-[#e5e5e5] py-8 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               { icon: Award, num: "10+", label: "Years Clinical Experience" },
               { icon: Stethoscope, num: "66+", label: "Condition Guides" },
@@ -300,7 +300,7 @@ export default function HomePage() {
         </section>
 
         {/* ================= 6. 3-COLUMN SERVICES / WOMEN'S WING / TABBED APPROACH ================= */}
-        <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Column 1: Vertical Categories List */}
             <div className="lg:col-span-4 space-y-3">
@@ -400,9 +400,9 @@ export default function HomePage() {
         </section>
 
         {/* ================= 8. "WHAT WE DO BEST." 6-CARD FLOATING ICON GRID (DISEASE KITS) ================= */}
-        <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="text-center mb-16 space-y-2">
-            <h2 className="font-heading text-3xl sm:text-4xl font-light text-[#9e9e9e]">
+        <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="text-center mb-12 space-y-2">
+            <h2 className="font-heading text-2xl sm:text-3xl font-light text-[#9e9e9e]">
               What we do best.
             </h2>
             <p className="text-xs sm:text-sm text-[#777777]">
@@ -410,7 +410,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-12">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
             {DISEASE_KITS.map((kit, idx) => {
               const Icon = KIT_ICONS[idx % KIT_ICONS.length];
               return (
@@ -467,8 +467,8 @@ export default function HomePage() {
         </section>
 
         {/* ================= 9. HEALTH BLOG & PATIENT FAQS ================= */}
-        <section className="bg-[#f8f9fa] border-t border-[#e5e5e5] py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-7xl mx-auto space-y-14">
+        <section className="bg-[#f8f9fa] border-t border-[#e5e5e5] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto space-y-10">
             {/* Blog Articles */}
             <div className="space-y-8">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e5e5e5] pb-4">
@@ -568,7 +568,7 @@ export default function HomePage() {
         </section>
 
         {/* ================= 10. "OUR LOCATIONS" LIGHT GREY SECTION WITH GOOGLE MAP ================= */}
-        <section className="bg-[#f2f3f4] border-t border-[#e5e5e5] py-14 sm:py-16 px-4 sm:px-6 lg:px-8">
+        <section className="bg-[#f2f3f4] border-t border-[#e5e5e5] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto space-y-5">
             <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#777777]">
               OUR LOCATIONS

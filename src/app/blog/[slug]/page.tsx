@@ -88,31 +88,31 @@ export default async function BlogPostPage({ params }: PageProps) {
 
       <main className="flex-1">
         {/* ================= ARTICLE HEADER ================= */}
-        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
-          <div className="max-w-4xl mx-auto space-y-5">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 space-y-3 shadow-sm">
             {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-xs text-sage-300">
+            <nav className="flex items-center gap-2 text-xs text-white/80">
               <Link href="/" className="hover:text-white transition-colors">
                 Home
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
               <Link href="/blog" className="hover:text-white transition-colors">
                 Blog
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
               <span className="text-[#bce4fb] font-medium truncate">{post.title}</span>
             </nav>
 
-            <div className="space-y-3">
-              <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
                 {post.category} • Clinical Guidance
               </span>
 
-              <h1 className="font-heading text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight leading-tight">
+              <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
                 {post.title}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs text-sage-300 pt-2">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-white/80 pt-1">
                 <span className="inline-flex items-center gap-1.5 font-medium text-white">
                   <User className="w-3.5 h-3.5 text-[#77c2ef]" />
                   <span>By Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)</span>
@@ -133,8 +133,8 @@ export default async function BlogPostPage({ params }: PageProps) {
         </section>
 
         {/* ================= ARTICLE BODY & SIDEBAR ================= */}
-        <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Article Content */}
             <div className="lg:col-span-8 space-y-8">
               {/* Featured Article Image */}

@@ -14,8 +14,9 @@
   2. **Protected Doctor SaaS Suite**: Multi-tenant clinical management suite, patient records, master homeopathic repertory, and luxury Single-Page A4 PDF prescription generator.
 - **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
 - **Visual Design Identity**: Medical Health Clinic UI aesthetic: crisp White (`#ffffff`) & Clinical Light Grey (`#f2f3f4` / `#f6f6f6`), Primary Sky Blue (`#5bb7ed` / `#0195e5`), Secondary Cobalt Indigo (`#4d5fcb`), Pastel Mint accents (`#95e095`), Charcoal headings (`#333333` / `#444444`), and Slate Blue-Grey footer (`#4f6070`). Typography: `Mulish` headings (`--font-heading`), `Open Sans` body (`--font-sans`), `DM Serif Display` preserved for A4 clinical prescription print letterheads (`--font-serif`), and `Noto Nastaliq Urdu` (`--font-urdu`).
+- **Layout Proportions Invariant**: Public pages standardize on a compact `max-w-6xl` (`1152px`) container with compact 3-tier header (`SiteHeader`) and space-efficient boxed `max-w-6xl` subpage hero banners (`py-4 sm:py-6`), ensuring primary content fits clearly in a single desktop viewport.
 
-- **Last Synchronized**: 2026-11-28 (Permanent Shift to Medical Health Clinic UI & Color System; 66 Evidence-Based Condition Overviews; 148/148 Unique Clinical Visuals)
+- **Last Synchronized**: 2026-11-29 (Compacted site-wide `max-w-6xl` container proportions, tightened header & boxed subpage hero banners for one-view density)
 - **Visual Asset Architecture**:
   - 100% self-hosted local WebP/JPEG images under `public/images/`.
   - **Clinical Photography & Deduplication Invariant**: All 148 non-bottle site visuals have unique MD5 hashes (`scripts/check-image-uniqueness.js` reports `Duplicate groups: 0`). Visuals depict authentic clinical pathology, non-graphic diagnostic imaging (ultrasound, CT, EEG, spirometry, pulse oximetry, gastroscopy), and dignified consultations with strict male/female condition alignment and zero inappropriate or repeated stock imagery.

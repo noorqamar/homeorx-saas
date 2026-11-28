@@ -48,8 +48,8 @@ export function SiteHeader() {
   return (
     <header className="w-full z-40 relative">
       {/* 1. TOP SKY-BLUE UTILITY BAR (Hogash MedLife Signature) */}
-      <div className="bg-[#5bb7ed] text-white text-xs py-2 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-[#5bb7ed] text-white text-xs py-1.5 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           {/* Left: Location & Doctor Portal */}
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5 text-white/95 font-medium">
@@ -71,7 +71,7 @@ export function SiteHeader() {
             </span>
             <Link
               href="/contact#book"
-              className="inline-flex items-center justify-center px-3.5 py-1 border border-white/75 rounded-[3px] text-white font-bold text-xs hover:bg-white hover:text-[#0195e5] transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center px-3 py-0.5 border border-white/75 rounded-[3px] text-white font-bold text-[11px] hover:bg-white hover:text-[#0195e5] transition-colors whitespace-nowrap"
             >
               Book an Appointment
             </Link>
@@ -80,14 +80,14 @@ export function SiteHeader() {
       </div>
 
       {/* 2. MIDDLE BRAND WORDMARK & CLINIC INFO BAR */}
-      <div className="bg-white border-b border-[#e4e4e4] py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="bg-white border-b border-[#e4e4e4] py-2.5 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           {/* Two-Tone Logo with Coral Heart-Pulse Icon */}
           <Link
             href="/"
-            className="flex items-center gap-3 group focus:outline-hidden rounded-sm shrink-0"
+            className="flex items-center gap-2.5 group focus:outline-hidden rounded-sm shrink-0"
           >
-            <div className="w-10 h-10 flex items-center justify-center text-[#ff6666] shrink-0">
+            <div className="w-8 h-8 flex items-center justify-center text-[#ff6666] shrink-0">
               <svg
                 viewBox="0 0 36 32"
                 fill="none"
@@ -95,7 +95,7 @@ export function SiteHeader() {
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-9 h-9"
+                className="w-8 h-8"
                 aria-hidden="true"
               >
                 <path d="M18 29s-12-7.8-14.5-15.4C1.6 7.8 5.6 2.5 11.2 2.5c3.2 0 5.5 1.8 6.8 4 1.3-2.2 3.6-4 6.8-4 5.6 0 9.6 5.3 7.7 11.1C30 21.2 18 29 18 29z" />
@@ -103,7 +103,7 @@ export function SiteHeader() {
               </svg>
             </div>
             <div className="flex flex-col">
-              <span className="font-heading text-xl sm:text-2xl font-bold tracking-tight leading-none whitespace-nowrap">
+              <span className="font-heading text-lg sm:text-xl font-bold tracking-tight leading-none whitespace-nowrap">
                 <span className="text-[#5bb7ed]">Dr. Noor</span>{" "}
                 <span className="text-[#777777]">ul Qamar</span>
               </span>
@@ -114,15 +114,15 @@ export function SiteHeader() {
           </Link>
 
           {/* Desktop/Tablet Contact & Opening Hours Info Blocks */}
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden md:flex items-center gap-6">
             <a
               href={`tel:${CLINIC_INFO.phone}`}
-              className="flex items-center gap-3 group"
+              className="flex items-center gap-2.5 group"
             >
-              <div className="w-9 h-9 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0 group-hover:bg-[#5bb7ed] group-hover:text-white transition-colors">
-                <Phone className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0 group-hover:bg-[#5bb7ed] group-hover:text-white transition-colors">
+                <Phone className="w-3.5 h-3.5" />
               </div>
-              <div className="text-xs leading-snug">
+              <div className="text-xs leading-tight">
                 <span className="block font-bold text-[#444444]">Call Today:</span>
                 <span className="block text-[#777777] font-medium">
                   {CLINIC_INFO.phone}; +{CLINIC_INFO.whatsapp}
@@ -130,11 +130,11 @@ export function SiteHeader() {
               </div>
             </a>
 
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0">
-                <Clock className="w-4 h-4" />
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full border border-[#5bb7ed]/50 text-[#0195e5] flex items-center justify-center shrink-0">
+                <Clock className="w-3.5 h-3.5" />
               </div>
-              <div className="text-xs leading-snug">
+              <div className="text-xs leading-tight">
                 <span className="block font-bold text-[#444444]">Opening Hours:</span>
                 <span className="block text-[#777777] font-medium">
                   Mon–Sat: {CLINIC_INFO.clinicTimings}; Online Globally
@@ -152,7 +152,7 @@ export function SiteHeader() {
           isScrolled ? "fixed top-0 left-0 right-0 z-50 shadow-md" : "relative"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between">
           {/* Desktop Navigation Links */}
           <div className="hidden lg:flex items-center gap-6">
             {navLinks.map((link) => {
@@ -167,7 +167,7 @@ export function SiteHeader() {
                   >
                     <Link
                       href={link.href}
-                      className={`inline-flex items-center gap-1 py-4 text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                         isTreatActive
                           ? "text-[#0195e5] font-semibold"
                           : "text-[#444444] hover:text-[#0195e5]"
@@ -222,7 +222,7 @@ export function SiteHeader() {
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`py-4 text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
                     isActive
                       ? "text-[#0195e5] font-semibold"
                       : "text-[#444444] hover:text-[#0195e5]"

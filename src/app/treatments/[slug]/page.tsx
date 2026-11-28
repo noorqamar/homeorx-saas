@@ -107,70 +107,72 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-14 sm:py-18 px-4 sm:px-6 lg:px-8 border-b border-[#5f7182]">
-          <div className="max-w-5xl mx-auto space-y-6">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-4 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-5 sm:py-6 px-5 sm:px-8 space-y-3 shadow-sm">
             {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-xs text-sage-300">
+            <nav className="flex flex-wrap items-center gap-2 text-xs text-white/80">
               <Link href="/" className="hover:text-white transition-colors">
                 Home
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
               <Link href="/treatments" className="hover:text-white transition-colors">
                 Treatments
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
               <Link
                 href={`/treatments?category=${encodeURIComponent(treatment.category)}`}
                 className="hover:text-white transition-colors"
               >
                 {treatment.category}
               </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-sage-500" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" />
               <span className="text-[#bce4fb] font-medium truncate">{treatment.title}</span>
             </nav>
 
-            <div className="space-y-3">
-              <span className="text-xs font-bold text-[#77c2ef] tracking-wider uppercase bg-forest-800/80 px-3.5 py-1.5 rounded-full border border-gold-500/30 inline-block">
-                {treatment.category} • Homeopathic Clinical Care
-              </span>
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="space-y-2 max-w-2xl">
+                <span className="text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-3 py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+                  {treatment.category} • Homeopathic Clinical Care
+                </span>
 
-              <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
-                {treatment.title}
-              </h1>
+                <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+                  {treatment.title}
+                </h1>
 
-              <p className="text-base sm:text-lg text-sage-200 leading-relaxed max-w-3xl">
-                {treatment.shortDescription}
-              </p>
-            </div>
+                <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                  {treatment.shortDescription}
+                </p>
+              </div>
 
-            {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                href="#book"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs sm:text-sm shadow-md transition-all"
-              >
-                <Calendar className="w-4 h-4" />
-                <span>Book Appointment</span>
-              </Link>
+              {/* CTAs */}
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-stretch gap-2.5 shrink-0">
+                <Link
+                  href="#book"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all whitespace-nowrap"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>Book Appointment</span>
+                </Link>
 
-              <a
-                href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-[2px] bg-forest-800 hover:bg-forest-700 text-white font-bold text-xs sm:text-sm border border-forest-700 transition-all"
-              >
-                <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
-                <span>Chat on WhatsApp</span>
-              </a>
+                <a
+                  href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20consult%20regarding%20${encodeURIComponent(treatment.title)}.`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[2px] bg-[#354452] hover:bg-[#2a3743] text-white font-bold text-xs uppercase tracking-wider border border-[#5bb7ed]/40 transition-all whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4 text-emerald-400 fill-emerald-400" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+              </div>
             </div>
 
             {/* Quick Practice Badges */}
-            <div className="flex flex-wrap items-center gap-4 text-xs text-sage-300 pt-3 border-t border-[#5f7182]/80">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-white/80 pt-2.5 border-t border-[#5f7182]/80">
               <span className="inline-flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-[#77c2ef]" />
                 <span>
-                  <strong className="font-heading text-white font-semibold text-sm">Dr. Noor ul Qamar</strong>{" "}
-                  <span className="font-sans font-semibold text-sage-300">(10 Yrs Exp)</span>
+                  <strong className="font-heading text-white font-semibold text-xs">Dr. Noor ul Qamar</strong>{" "}
+                  <span className="font-sans font-semibold text-white/80">(10 Yrs Exp)</span>
                 </span>
               </span>
               <span>•</span>
@@ -188,10 +190,10 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
         </section>
 
         {/* ================= CONTENT BODY ================= */}
-        <section className="py-14 sm:py-18 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Main Column */}
-            <div className="lg:col-span-8 space-y-12">
+            <div className="lg:col-span-8 space-y-8">
               {/* Primary HD Clinical Illustration */}
               <div className="wellness-card overflow-hidden bg-white border border-sage-200/80 shadow-md">
                 <div className="relative w-full aspect-[16/9] sm:aspect-[21/9] bg-sage-50 overflow-hidden">

@@ -32,11 +32,11 @@ export default function AboutDoctorPage() {
 
       <main className="flex-1">
         {/* ================= 1. HOGASH ABOUT HERO BANNER ================= */}
-        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-10 sm:py-12 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-6 sm:py-8 px-4 sm:px-6 lg:px-8 overflow-hidden">
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Left: Bold Uppercase Sky-Blue Title */}
             <div className="lg:col-span-4 space-y-2 text-center lg:text-left">
-              <h1 className="font-heading text-4xl sm:text-5xl font-light uppercase tracking-wide text-[#5bb7ed]">
+              <h1 className="font-heading text-3xl sm:text-4xl font-light uppercase tracking-wide text-[#5bb7ed]">
                 ABOUT
               </h1>
               <p className="text-xs sm:text-sm font-semibold text-[#555555]">
@@ -46,7 +46,7 @@ export default function AboutDoctorPage() {
 
             {/* Center: Uncropped Doctor Portrait */}
             <div className="lg:col-span-4 flex justify-center">
-              <div className="relative w-56 sm:w-64 aspect-[926/1024] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
+              <div className="relative w-44 sm:w-52 aspect-[926/1024] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
                 <Image
                   src="/images/dr-noorul-qamar.jpg"
                   alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
@@ -54,7 +54,7 @@ export default function AboutDoctorPage() {
                   height={1024}
                   priority
                   className="w-full h-full object-cover object-[center_top]"
-                  sizes="260px"
+                  sizes="220px"
                 />
               </div>
             </div>
@@ -67,8 +67,8 @@ export default function AboutDoctorPage() {
         </section>
 
         {/* ================= 2. 2-COLUMN CONTENT + RIGHT SIDEBAR ================= */}
-        <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <section className="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT MAIN COLUMN (~66%) */}
             <div className="lg:col-span-8 space-y-10">
               {/* Rectangular Bordered Breadcrumb Box (Hogash Signature) */}
