@@ -116,7 +116,7 @@ export default function HomePage() {
 
               {/* Right Column: Official Portrait Card */}
               <div className="lg:col-span-5 flex justify-center">
-                <div className="w-full max-w-sm">
+                <div className="w-full max-w-[420px]">
                   <DoctorPortrait heroSideBadge={true} priority={true} />
                 </div>
               </div>

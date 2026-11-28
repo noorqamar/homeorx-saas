@@ -557,14 +557,14 @@ export default function LoginPage() {
             <div className="flex items-center gap-4 pt-1 max-w-xl">
               <div className="flex -space-x-2.5 overflow-hidden">
                 <img
-                  className="inline-block h-8 w-8 rounded-full ring-2 ring-blue-400/50 object-cover"
+                  className="inline-block h-10 w-10 rounded-full ring-2 ring-blue-400/50 object-cover object-top"
                   src="/images/dr-noorul-qamar.jpg"
                   alt="Doctor"
                 />
-                <div className="inline-flex h-8 w-8 rounded-full ring-2 ring-blue-400/50 bg-blue-600 items-center justify-center text-[10px] font-bold text-white">
+                <div className="inline-flex h-10 w-10 rounded-full ring-2 ring-blue-400/50 bg-blue-600 items-center justify-center text-[10px] font-bold text-white">
                   DR
                 </div>
-                <div className="inline-flex h-8 w-8 rounded-full ring-2 ring-blue-400/50 bg-indigo-600 items-center justify-center text-[10px] font-bold text-white">
+                <div className="inline-flex h-10 w-10 rounded-full ring-2 ring-blue-400/50 bg-indigo-600 items-center justify-center text-[10px] font-bold text-white">
                   HQ
                 </div>
               </div>
