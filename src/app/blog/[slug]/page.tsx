@@ -191,7 +191,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                 <div className="pt-6 border-t border-sage-200/80 flex items-center gap-4">
                   <div className="w-16 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0 shadow-xs">
                     <Image
-                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      src="/images/dr-noorul-qamar-studio.jpg"
                       alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P"
                       width={120}
                       height={133}
@@ -220,7 +220,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                 <div className="flex items-center gap-3.5">
                   <div className="w-16 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/60 bg-[#cbe3ff] shrink-0">
                     <Image
-                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      src="/images/dr-noorul-qamar-studio.jpg"
                       alt="Consultation with Dr. Noor ul Qamar"
                       width={120}
                       height={133}

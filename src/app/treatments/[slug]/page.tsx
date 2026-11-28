@@ -347,7 +347,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 <div className="flex items-center gap-3.5">
                   <div className="w-16 sm:w-20 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0 shadow-xs">
                     <Image
-                      src="/images/dr-noorul-qamar-portrait.jpg"
+                      src="/images/dr-noorul-qamar-studio.jpg"
                       alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P"
                       width={120}
                       height={133}

@@ -72,7 +72,7 @@ export default function HomePage() {
           <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-7 items-center">
               {/* Left Column: Thin Display Heading + Subtitle + Dual Flat Buttons */}
-              <div className="lg:col-span-6 space-y-2.5 sm:space-y-4 text-center lg:text-left">
+              <div className="lg:col-span-7 space-y-2.5 sm:space-y-4 text-center lg:text-left">
                 <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em] text-[#0195e5]">
                   <span className="sm:hidden">Lahore &amp; Online Homeopathic Care</span>
                   <span className="hidden sm:inline">Personalised Homeopathic Care in Lahore &amp; Online</span>
@@ -115,9 +115,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Column: Official Portrait Card (Wider, Compact Frame) */}
-              <div className="lg:col-span-6 flex justify-center lg:justify-end">
-                <div className="w-full max-w-[540px]">
+              {/* Right Column: Official Vertical Portrait Card (Same ~390px Height, Slimmer Width) */}
+              <div className="lg:col-span-5 flex justify-center lg:justify-end">
+                <div className="w-full max-w-[365px]">
                   <DoctorPortrait priority={true} />
                 </div>
               </div>
@@ -389,9 +389,9 @@ export default function HomePage() {
           <AppointmentForm variant="hogash-blue" />
 
           {/* Right Clinical Visual */}
-          <div className="relative aspect-[4/3] lg:aspect-auto lg:min-h-[300px] bg-[#cce4ff] overflow-hidden">
+          <div className="relative aspect-[4/3] lg:aspect-auto lg:min-h-[300px] bg-[#ecf6ff] overflow-hidden">
             <Image
-              src="/images/dr-noorul-qamar-portrait.jpg"
+              src="/images/dr-noorul-qamar-studio.jpg"
               alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
               fill
               className="object-contain lg:object-cover object-bottom lg:object-[center_top]"

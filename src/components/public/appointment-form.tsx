@@ -62,7 +62,7 @@ export function AppointmentForm({
         <div className="flex flex-col items-center mb-5 space-y-2">
           <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white shadow-sm bg-[#cbe3ff]">
             <Image
-              src="/images/dr-noorul-qamar-portrait.jpg"
+              src="/images/dr-noorul-qamar-studio.jpg"
               alt="Dr. Noor ul Qamar — Consultant Homeopath"
               width={96}
               height={106}
@@ -188,7 +188,7 @@ export function AppointmentForm({
         <div className="flex items-center gap-4 p-3.5 rounded-[3px] bg-[#f4f9fd] border border-[#dceefb] mb-5">
           <div className="w-16 sm:w-20 aspect-[926/1024] rounded-[3px] overflow-hidden border border-[#5bb7ed]/50 bg-[#cbe3ff] shrink-0">
             <Image
-              src="/images/dr-noorul-qamar-portrait.jpg"
+              src="/images/dr-noorul-qamar-studio.jpg"
               alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
               width={160}
               height={177}

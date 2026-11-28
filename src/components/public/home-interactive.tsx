@@ -241,7 +241,7 @@ export function AboutHeroQuickConsult() {
       <div className="bg-[#5bb7ed] text-white px-4 py-3 flex items-center gap-3">
         <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/90 bg-[#cbe3ff] shrink-0">
           <Image
-            src="/images/dr-noorul-qamar-portrait.jpg"
+            src="/images/dr-noorul-qamar-studio.jpg"
             alt="Dr. Noor ul Qamar"
             width={64}
             height={70}

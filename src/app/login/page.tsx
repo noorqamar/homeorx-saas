@@ -558,7 +558,7 @@ export default function LoginPage() {
               <div className="flex -space-x-2.5 overflow-hidden">
                 <img
                   className="inline-block h-10 w-10 rounded-full ring-2 ring-blue-400/50 object-cover object-top"
-                  src="/images/dr-noorul-qamar-portrait.jpg"
+                  src="/images/dr-noorul-qamar-studio.jpg"
                   alt="Doctor"
                 />
                 <div className="inline-flex h-10 w-10 rounded-full ring-2 ring-blue-400/50 bg-blue-600 items-center justify-center text-[10px] font-bold text-white">

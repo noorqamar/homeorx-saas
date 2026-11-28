@@ -192,7 +192,7 @@ export default function DiseaseKitsPage() {
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
             <div className="w-24 sm:w-28 aspect-[926/1024] rounded-[3px] overflow-hidden border-2 border-[#5bb7ed] bg-[#cbe3ff] shrink-0 shadow-md">
               <Image
-                src="/images/dr-noorul-qamar-portrait.jpg"
+                src="/images/dr-noorul-qamar-studio.jpg"
                 alt="Dr. Noor ul Qamar — Physician Consultation Required"
                 width={180}
                 height={199}

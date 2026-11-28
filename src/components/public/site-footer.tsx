@@ -19,6 +19,8 @@ export function SiteFooter() {
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+    document.documentElement.scrollTo({ top: 0, behavior: "smooth" });
+    document.body.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -198,9 +200,10 @@ export function SiteFooter() {
           <button
             type="button"
             onClick={scrollToTop}
-            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#354452] hover:bg-[#5bb7ed] text-white text-[10px] font-bold uppercase tracking-wider rounded-[2px] border border-[#5bb7ed]/30 transition-colors"
+            aria-label="Scroll back to top"
+            className="relative z-10 cursor-pointer inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 bg-[#354452] hover:bg-[#5bb7ed] text-white text-[11px] font-bold uppercase tracking-wider rounded-[2px] border border-[#5bb7ed]/30 transition-colors"
           >
-            <ArrowUp className="w-3 h-3" />
+            <ArrowUp className="w-3.5 h-3.5" />
             <span>Top</span>
           </button>
         </div>

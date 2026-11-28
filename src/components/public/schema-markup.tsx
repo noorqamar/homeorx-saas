@@ -78,8 +78,8 @@ export function SchemaMarkup({
       "Holistic",
       "ComplementaryAndAlternativeMedicine",
     ],
-    image: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
-    logo: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
+    image: "https://dr.noorulqamar.com/images/dr-noorul-qamar-studio.jpg",
+    logo: "https://dr.noorulqamar.com/images/dr-noorul-qamar-studio.jpg",
     address: {
       "@type": "PostalAddress",
       streetAddress: "Noor Street, LDA Avenue 1",
@@ -126,7 +126,7 @@ export function SchemaMarkup({
       description:
         "Registered Homeopathic Medical Practitioner (R.H.M.P) with 10 years of clinical experience specializing in women's health, PCOS, dermatology, chronic allergies, and constitutional healing.",
       telephone: CLINIC_INFO.phoneFormatted,
-      image: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
+      image: "https://dr.noorulqamar.com/images/dr-noorul-qamar-studio.jpg",
       worksFor: {
         "@id": "https://dr.noorulqamar.com/#clinic",
       },
@@ -214,7 +214,7 @@ export function SchemaMarkup({
         url: "https://dr.noorulqamar.com",
         logo: {
           "@type": "ImageObject",
-          url: "https://dr.noorulqamar.com/images/dr-noorul-qamar-portrait.jpg",
+          url: "https://dr.noorulqamar.com/images/dr-noorul-qamar-studio.jpg",
         },
       },
       mainEntityOfPage: {
