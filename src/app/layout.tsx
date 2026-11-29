@@ -41,6 +41,21 @@ export const metadata: Metadata = {
     default: "Doctor | Dr. Noor ul Qamar Homeopathy Care — Leading Homeopathic Doctor in Lahore & Online",
     template: "%s | Doctor Dr. Noor ul Qamar Homeopathy Care",
   },
+  icons: {
+    icon: [
+      { url: "/icon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [
+      { url: "/icon-180.png", sizes: "180x180", type: "image/png" },
+    ],
+    other: [
+      { rel: "icon", url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { rel: "icon", url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+  },
   description:
     "Consult Dr. Noor ul Qamar (D.H.M.S, R.H.M.P) with 10 years of experience. Thoughtful, individualised homeopathic care for women's health, PCOS, fertility, skin, hair loss, chronic allergies, and digestive wellness in Lahore and worldwide online.",
   applicationName: "Dr. Noor ul Qamar Homeopathy Care",
