@@ -2721,7 +2721,7 @@ export const TREATMENTS: Treatment[] = [
     ],
     metaDescription: "Supportive homeopathic care for tinnitus and ear ringing in Lahore and online with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P).",
     image: "/images/treatments/tinnitus-support-primary.webp",
-    imageAlt: "Audiology and ear checkup for tinnitus support",
+    imageAlt: "Person covering ears due to tinnitus ringing discomfort",
     imageCaption: "Reviewing audiology findings, stress triggers, and sleep hygiene",
     supportingImage: "/images/treatments/tinnitus-support-secondary.webp",
     supportingImageAlt: "Peaceful quiet forest relaxation for tinnitus stress relief",
