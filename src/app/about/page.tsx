@@ -44,20 +44,18 @@ export default function AboutDoctorPage() {
               </p>
             </div>
 
-            {/* Center: Crisp Vertical Uncropped Doctor Portrait */}
+            {/* Center: Crisp Seamless Vertical Doctor Portrait */}
             <div className="lg:col-span-4 flex justify-center">
-              <div className="relative w-full max-w-[270px] sm:max-w-[300px] aspect-[16/10] sm:aspect-[926/1024] bg-white border border-[#e5e5e5] p-1.5 shadow-sm">
-                <div className="w-full h-full bg-[#ecf6ff] overflow-hidden">
-                  <Image
-                    src="/images/dr-noorul-qamar-studio.jpg"
-                    alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
-                    width={926}
-                    height={1024}
-                    priority
-                    className="w-full h-full object-contain object-bottom sm:object-cover sm:object-[center_top]"
-                    sizes="(max-width: 640px) 270px, 300px"
-                  />
-                </div>
+              <div className="relative w-full max-w-[270px] sm:max-w-[300px] aspect-[16/10] sm:aspect-[926/1024] rounded-xl overflow-hidden bg-[#ecf6ff] border border-[#b9d9f6] shadow-[0_12px_28px_-8px_rgba(30,78,128,0.16)]">
+                <Image
+                  src="/images/dr-noorul-qamar-studio.jpg"
+                  alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
+                  width={926}
+                  height={1024}
+                  priority
+                  className="w-full h-full object-contain object-bottom sm:object-cover sm:object-[center_top]"
+                  sizes="(max-width: 640px) 270px, 300px"
+                />
               </div>
             </div>
 
