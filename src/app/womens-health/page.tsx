@@ -81,22 +81,22 @@ export default function WomensHealthPage() {
       <main className="flex-1">
         {/* ================= HERO BANNER ================= */}
         <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-3 px-3 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-7 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
-              <div className="space-y-1.5 sm:space-y-2 max-w-2xl text-center lg:text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-[#354452]/80 text-[#bce4fb] text-[10px] sm:text-[11px] font-bold border border-[#5bb7ed]/40">
-                  <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-[#77c2ef]" />
+          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#0d2340] via-[#123866] to-[#0184cc] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 shadow-md lg:min-h-[150px] flex flex-col justify-center">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-5">
+              <div className="space-y-1.5 flex-1 min-w-0 text-center lg:text-left">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-white/10 text-[#bce4fb] text-[10px] sm:text-[11px] font-bold border border-white/20">
+                  <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-[#5bb7ed]" />
                   <span>Dedicated Women’s Health & Fertility Wing</span>
                 </div>
 
-                <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight leading-tight">
+                <h1 className="font-heading text-lg sm:text-xl lg:text-[24px] font-bold tracking-tight leading-tight lg:whitespace-nowrap">
                   Thoughtful, Gentle Care for Women’s Health & Fertility
                 </h1>
 
-                <p className="text-xs sm:text-sm text-white/90 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
-                  Empowering your hormonal balance, reproductive vitality, and emotional peace with{" "}
+                <p className="text-xs sm:text-sm text-white/90 leading-snug">
+                  Hormonal balance, reproductive vitality &amp; peace with{" "}
                   <strong className="text-white font-semibold">Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)</strong>{" "}
-                  — 10 years of private clinical care in Lahore and online.
+                  — Lahore &amp; online.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-0.5 text-[10px] sm:text-[11px] text-white/80 pt-0.5">

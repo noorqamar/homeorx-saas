@@ -41,17 +41,17 @@ export default function DiseaseKitsPage() {
 
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
-        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-4 px-3 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-5 sm:px-8 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
-              <div className="space-y-1.5 sm:space-y-2 max-w-2xl text-center lg:text-left">
-                <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-[#354452]/80 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-[#5bb7ed]/40 inline-block">
+        <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-3 px-3 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#0d2340] via-[#123866] to-[#0184cc] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 shadow-md lg:min-h-[150px] flex flex-col justify-center">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-5">
+              <div className="space-y-1.5 flex-1 min-w-0 text-center lg:text-left">
+                <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-white/10 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-white/20 inline-block">
                   Curated Supportive Regimens
                 </span>
-                <h1 className="font-heading text-xl sm:text-3xl font-bold tracking-tight">
+                <h1 className="font-heading text-lg sm:text-xl lg:text-[24px] font-bold tracking-tight leading-tight lg:whitespace-nowrap">
                   Homeopathic Disease & Wellness Kits
                 </h1>
-                <p className="text-xs sm:text-sm text-white/90 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
+                <p className="text-xs sm:text-sm text-white/90 leading-snug line-clamp-2 lg:line-clamp-1">
                   Specially formulated multi-remedy supportive kits designed by Dr. Noor ul Qamar
                   (D.H.M.S, R.H.M.P) to support chronic conditions following clinical consultation.
                 </p>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Home, ChevronRight, Clock, MapPin, Phone, MessageCircle, Calendar } from "lucide-react";
+import { Home, ChevronRight, Clock, MapPin, Phone, MessageCircle, Calendar, Stethoscope } from "lucide-react";
 import { CLINIC_INFO } from "@/data/clinic-info";
 import { TREATMENT_CATEGORIES } from "@/data/treatments";
 import { SiteHeader } from "@/components/public/site-header";
@@ -31,22 +31,40 @@ export default function AboutDoctorPage() {
       <SiteHeader />
 
       <main className="flex-1">
-        {/* ================= 1. HOGASH ABOUT HERO BANNER ================= */}
-        <section className="bg-[#f2f3f4] border-b border-[#e5e5e5] py-3.5 sm:py-6 px-3 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-center">
-            {/* Left: Bold Uppercase Sky-Blue Title */}
-            <div className="lg:col-span-3 space-y-1 sm:space-y-2 text-center lg:text-left">
-              <h1 className="font-heading text-2xl sm:text-4xl font-light uppercase tracking-wide text-[#5bb7ed]">
-                ABOUT
+        {/* ================= 1. ABOUT HERO BANNER ================= */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#0d2340] via-[#0f3460] to-[#0195e5] border-b border-[#1a4a7a] py-6 sm:py-8 px-3 sm:px-6 lg:px-8">
+          {/* Decorative background circles */}
+          <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 rounded-full bg-[#5bb7ed]/10 translate-y-1/2 -translate-x-1/4 pointer-events-none" />
+
+          <div className="relative max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
+            {/* Left: Title + credential badge */}
+            <div className="lg:col-span-3 space-y-3 text-center lg:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#bce4fb] text-[11px] font-bold uppercase tracking-wider">
+                <Stethoscope className="w-3.5 h-3.5 text-[#5bb7ed]" />
+                <span>Homeopathy Care</span>
+              </div>
+              <h1 className="font-heading text-3xl sm:text-4xl font-bold text-white leading-tight">
+                About <span className="text-[#5bb7ed]">Dr. Noor<br className="hidden sm:block" /> ul Qamar</span>
               </h1>
-              <p className="text-xs sm:text-sm font-semibold text-[#555555]">
-                {CLINIC_INFO.doctorName} ({CLINIC_INFO.qualifications}) • 10 Yrs Exp
+              <p className="text-xs text-white/70 font-medium">
+                {CLINIC_INFO.qualifications} &nbsp;•&nbsp; 10 Yrs Clinical Experience
               </p>
+              <div className="flex items-center justify-center lg:justify-start gap-3 pt-1">
+                <div className="flex items-center gap-1 text-[11px] text-emerald-300 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                  Verified Homeopath
+                </div>
+                <div className="flex items-center gap-1 text-[11px] text-[#bce4fb] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#5bb7ed] inline-block" />
+                  Lahore &amp; Online
+                </div>
+              </div>
             </div>
 
-            {/* Center: Crisp Seamless Vertical Doctor Portrait */}
-            <div className="lg:col-span-4 flex justify-center">
-              <div className="relative w-full max-w-[270px] sm:max-w-[300px] aspect-[16/10] sm:aspect-[926/1024] rounded-xl overflow-hidden bg-[#ecf6ff] border border-[#b9d9f6] shadow-[0_12px_28px_-8px_rgba(30,78,128,0.16)]">
+            {/* Center: Doctor Portrait */}
+            <div className="lg:col-span-5 flex justify-center">
+              <div className="relative w-full max-w-[260px] sm:max-w-[300px] aspect-[926/1024] rounded-2xl overflow-hidden bg-[#ecf6ff] border-2 border-white/20 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.4)]">
                 <Image
                   src="/images/dr-noorul-qamar-studio.jpg"
                   alt="Dr. Noor ul Qamar, D.H.M.S, R.H.M.P — Homeopathic Physician in Lahore"
@@ -54,12 +72,17 @@ export default function AboutDoctorPage() {
                   height={1024}
                   priority
                   className="w-full h-full object-contain object-bottom sm:object-cover sm:object-[center_top]"
-                  sizes="(max-width: 640px) 270px, 300px"
+                  sizes="(max-width: 640px) 260px, 300px"
                 />
+                {/* Overlay badge */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#0d2340]/90 to-transparent px-3 pt-6 pb-3">
+                  <p className="text-white text-xs font-bold">Dr. Noor ul Qamar</p>
+                  <p className="text-[#bce4fb] text-[10px]">{CLINIC_INFO.qualifications}</p>
+                </div>
               </div>
             </div>
 
-            {/* Right: Overlaid Floating White Consultation Card with Sky-Blue Header */}
+            {/* Right: Consultation Card */}
             <div className="lg:col-span-4 flex justify-center lg:justify-end">
               <AboutHeroQuickConsult />
             </div>
