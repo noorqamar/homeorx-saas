@@ -33,7 +33,7 @@ export default function TreatmentsPage() {
         {/* Header Hero Banner */}
         {/* ================= HEADER BANNER ================= */}
         <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-3 px-3 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#0d2340] via-[#123866] to-[#0184cc] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 shadow-md lg:min-h-[150px] flex flex-col justify-center">
+          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#1b4d7e] via-[#1565a8] to-[#0294de] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 shadow-md lg:min-h-[150px] flex flex-col justify-center">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-5">
               <div className="space-y-1.5 flex-1 min-w-0 text-center lg:text-left">
                 <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-white/10 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-white/20 inline-block">

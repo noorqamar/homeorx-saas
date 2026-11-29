@@ -26,7 +26,7 @@ export function SiteFooter() {
   return (
     <footer className="bg-[#f4f7f9] border-t border-[#e5e5e5] py-3 sm:py-4 px-3 sm:px-6 lg:px-8 relative">
       {/* Main 4-Column Boxed Clinical Footer (Aligned with max-w-6xl Header Format) */}
-      <div className="max-w-6xl mx-auto rounded-[3px] bg-[#4f6070] bg-gradient-to-r from-[#4f6070] via-[#3b4c5b] to-[#006699] border-t-4 border-[#5bb7ed] text-white px-4 sm:px-8 pt-5 pb-16 lg:pb-6 shadow-sm">
+      <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#1b4d7e] via-[#1565a8] to-[#0294de] border-t-4 border-[#5bb7ed] text-white px-4 sm:px-8 pt-5 pb-16 lg:pb-6 shadow-md">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {/* Column 1: WHO WE ARE */}
           <div className="space-y-2.5">
@@ -145,14 +145,14 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="WhatsApp Consultation"
-                  className="w-8 h-8 rounded-full bg-[#354452] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-[#5bb7ed]/30"
+                  className="w-8 h-8 rounded-full bg-[#153e66]/80 hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-white/25"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                 </a>
                 <a
                   href={`tel:${CLINIC_INFO.phone}`}
                   aria-label="Call Clinic"
-                  className="w-8 h-8 rounded-full bg-[#354452] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-[#5bb7ed]/30"
+                  className="w-8 h-8 rounded-full bg-[#153e66]/80 hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-white/25"
                 >
                   <Phone className="w-3.5 h-3.5" />
                 </a>
@@ -161,7 +161,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Clinic Directions"
-                  className="w-8 h-8 rounded-full bg-[#354452] hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-[#5bb7ed]/30"
+                  className="w-8 h-8 rounded-full bg-[#153e66]/80 hover:bg-[#5bb7ed] text-white flex items-center justify-center transition-colors border border-white/25"
                 >
                   <MapPin className="w-3.5 h-3.5" />
                 </a>
@@ -182,7 +182,7 @@ export function SiteFooter() {
                   onChange={(e) => setQuickPhoneOrConcern(e.target.value)}
                   placeholder="Your concern or phone..."
                   aria-label="Enter concern or phone for WhatsApp consultation"
-                  className="flex-1 min-w-0 h-9 px-3 bg-[#354452] text-white placeholder-white/60 text-xs border border-[#5bb7ed]/30 focus:border-[#5bb7ed] focus:outline-hidden"
+                  className="flex-1 min-w-0 h-9 px-3 bg-[#153e66]/80 text-white placeholder-white/65 text-xs border border-white/25 focus:border-[#5bb7ed] focus:outline-hidden"
                 />
                 <button
                   type="submit"

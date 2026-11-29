@@ -54,7 +54,7 @@ export const FAQS: FAQItem[] = [
     id: "faq-how-to-contact",
     category: "Clinic Information",
     question: "How can I contact the clinic?",
-    answer: `You can reach Dr. Noor ul Qamar Homeopathy Care directly by calling ${CLINIC_INFO.phone} or messaging us on WhatsApp at +${CLINIC_INFO.whatsapp}. You can also use the appointment booking form on this website to send your case enquiry directly to our clinic WhatsApp number for prompt scheduling.`,
+    answer: `You can reach Dr. Noor ul Qamar Homeopathy Care directly using the Call Clinic or WhatsApp buttons on this website. You can also use the appointment booking form to send your case enquiry directly to our clinic WhatsApp desk for prompt scheduling.`,
   },
   {
     id: "faq-clinic-timings",

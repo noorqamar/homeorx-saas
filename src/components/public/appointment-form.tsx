@@ -217,8 +217,8 @@ export function AppointmentForm({
               WhatsApp Enquiry Prepared!
             </h4>
             <p className="text-xs sm:text-sm text-[#555555] max-w-md mx-auto">
-              If WhatsApp did not open automatically, click below to message{" "}
-              <strong>+{CLINIC_INFO.whatsapp}</strong>.
+              If WhatsApp did not open automatically, click below to send your enquiry to{" "}
+              <strong>Dr. Noor ul Qamar&apos;s Clinic Desk</strong>.
             </p>
             <div className="pt-1">
               <a

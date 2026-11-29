@@ -32,7 +32,7 @@ export default function AboutDoctorPage() {
 
       <main className="flex-1">
         {/* ================= 1. ABOUT HERO BANNER ================= */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-[#0d2340] via-[#0f3460] to-[#0195e5] border-b border-[#1a4a7a] py-6 sm:py-8 px-3 sm:px-6 lg:px-8">
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#1b4d7e] via-[#1565a8] to-[#0294de] border-b-4 border-[#5bb7ed] py-6 sm:py-8 px-3 sm:px-6 lg:px-8">
           {/* Decorative background circles */}
           <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-white/5 -translate-y-1/2 translate-x-1/3 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-48 h-48 rounded-full bg-[#5bb7ed]/10 translate-y-1/2 -translate-x-1/4 pointer-events-none" />

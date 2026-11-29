@@ -43,17 +43,39 @@ export default function BlogIndexPage() {
       <main className="flex-1">
         {/* ================= HERO HEADER ================= */}
         <section className="bg-[#f4f7f9] border-b border-[#e5e5e5] py-2.5 sm:py-3 px-3 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#0d2340] via-[#123866] to-[#0184cc] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 text-center space-y-1.5 shadow-md lg:min-h-[150px] flex flex-col justify-center items-center">
-            <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-white/10 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-white/20 inline-block">
-              Patient Education & Clinical Guidance
-            </span>
-            <h1 className="font-heading text-lg sm:text-xl lg:text-[24px] font-bold tracking-tight leading-tight lg:whitespace-nowrap">
-              Health & Homeopathy Blog
-            </h1>
-            <p className="text-xs sm:text-sm text-white/90 leading-snug max-w-3xl mx-auto line-clamp-2 lg:line-clamp-1">
-              Clear, responsible, and empowering health articles to help you understand your body,
-              manage daily lifestyle factors, and make informed choices.
-            </p>
+          <div className="max-w-6xl mx-auto rounded-lg bg-gradient-to-r from-[#1b4d7e] via-[#1565a8] to-[#0294de] border-b-4 border-[#5bb7ed] text-white py-3.5 px-4 sm:py-4 sm:px-7 shadow-md lg:min-h-[150px] flex flex-col justify-center">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-5">
+              <div className="space-y-1.5 flex-1 min-w-0 text-center lg:text-left">
+                <span className="text-[10px] sm:text-[11px] font-bold text-[#bce4fb] tracking-wider uppercase bg-white/10 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-white/20 inline-block">
+                  Patient Education & Clinical Guidance
+                </span>
+                <h1 className="font-heading text-lg sm:text-xl lg:text-[24px] font-bold tracking-tight leading-tight lg:whitespace-nowrap">
+                  Health & Homeopathy Blog
+                </h1>
+                <p className="text-xs sm:text-sm text-white/90 leading-snug line-clamp-2 lg:line-clamp-1">
+                  Clear, responsible, and empowering health articles to help you understand your body and make informed choices.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:flex-row lg:flex-col items-stretch justify-center gap-2 shrink-0">
+                <Link
+                  href="/contact#book"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider shadow-sm transition-all whitespace-nowrap"
+                >
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span>Book Consult</span>
+                </Link>
+                <a
+                  href={CLINIC_INFO.whatsappDefaultUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2 rounded-[2px] bg-[#153e66]/80 hover:bg-[#102f4f] text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider border border-white/25 transition-all whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400 shrink-0" />
+                  <span>WhatsApp Chat</span>
+                </a>
+              </div>
+            </div>
           </div>
         </section>
 
