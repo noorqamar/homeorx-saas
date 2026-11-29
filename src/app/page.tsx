@@ -66,7 +66,7 @@ export default function HomePage() {
 
       <SiteHeader />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* ================= 1. HOGASH MEDICAL CLINIC HERO ================= */}
         <section className="relative bg-gradient-to-r from-white via-[#f7fafd] to-[#eef8fe] border-b border-[#e5e5e5] py-3 sm:py-4 lg:py-5 overflow-hidden">
           <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
@@ -403,7 +403,7 @@ export default function HomePage() {
         {/* ================= 8. "WHAT WE DO BEST." 6-CARD FLOATING ICON GRID (DISEASE KITS) ================= */}
         <section className="py-7 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="text-center mb-10 sm:mb-12 space-y-1.5 sm:space-y-2">
-            <h2 className="font-heading text-2xl sm:text-3xl font-light text-[#9e9e9e]">
+            <h2 className="font-heading text-2xl sm:text-3xl font-light text-[#595959]">
               What we do best.
             </h2>
             <p className="text-xs sm:text-sm text-[#777777]">
@@ -580,7 +580,7 @@ export default function HomePage() {
               <div className="lg:col-span-4 p-7 space-y-5 border-b lg:border-b-0 lg:border-r border-[#eeeeee]">
                 <div>
                   <h3 className="font-heading text-2xl font-bold text-[#333333]">Lahore</h3>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#9e9e9e]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#595959]">
                     CLINIC &amp; ONLINE DESK
                   </span>
                 </div>
@@ -596,8 +596,8 @@ export default function HomePage() {
                   <p>Hours: {CLINIC_INFO.clinicTimings} (Mon – Sat)</p>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs font-bold text-[#66cc99]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#66cc99] inline-block" />
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
                   <span>ACCEPTING CONSULTATIONS</span>
                 </div>
 
@@ -613,7 +613,7 @@ export default function HomePage() {
 
               {/* Middle Services Checklist */}
               <div className="lg:col-span-4 p-7 space-y-4 border-b lg:border-b-0 lg:border-r border-[#eeeeee]">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9e9e9e]">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#595959]">
                   SERVICES AVAILABLE
                 </span>
                 <ul className="space-y-2 text-xs text-[#666666]">

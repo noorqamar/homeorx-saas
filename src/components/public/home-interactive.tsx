@@ -197,7 +197,7 @@ export function TabbedApproachBlock() {
             className={`py-2.5 text-sm font-semibold border-t-2 border-b-2 transition-colors ${
               tab === t.key
                 ? "border-t-[#5bb7ed] border-b-[#5bb7ed] text-[#444444]"
-                : "border-transparent text-[#888888] hover:text-[#444444]"
+                : "border-transparent text-[#595959] hover:text-[#444444]"
             }`}
           >
             {t.label}

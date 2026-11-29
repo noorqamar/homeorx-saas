@@ -47,7 +47,7 @@ export default function AboutDoctorPage() {
               <h1 className="font-heading text-3xl sm:text-4xl font-bold text-white leading-tight">
                 About <span className="text-[#5bb7ed]">Dr. Noor<br className="hidden sm:block" /> ul Qamar</span>
               </h1>
-              <p className="text-xs text-white/70 font-medium">
+              <p className="text-xs text-white/90 font-medium">
                 {CLINIC_INFO.qualifications} &nbsp;•&nbsp; 10 Yrs Clinical Experience
               </p>
               <div className="flex items-center justify-center lg:justify-start gap-3 pt-1">

@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Mulish, Open_Sans, DM_Serif_Display, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Mulish, Manrope, DM_Serif_Display, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 
-const openSans = Open_Sans({
+const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -158,7 +158,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full scroll-smooth ${openSans.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${notoNastaliqUrdu.variable}`}
+      className={`h-full scroll-smooth ${manrope.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${notoNastaliqUrdu.variable}`}
       suppressHydrationWarning
     >
       <body className="h-full bg-white text-[#444444] antialiased font-sans selection:bg-[#dff1fd] selection:text-[#006699]" suppressHydrationWarning>

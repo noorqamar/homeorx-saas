@@ -48,6 +48,9 @@ export function SiteHeader() {
 
   return (
     <header className="w-full z-40 relative">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {/* 1. TOP SKY-BLUE UTILITY BAR — Strictly Single-Line Across All Viewports */}
       <div className="bg-[#5bb7ed] text-white text-[11px] sm:text-xs py-1.5 px-3 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto flex flex-nowrap items-center justify-between gap-2">
@@ -114,7 +117,7 @@ export function SiteHeader() {
                 <span className="text-[#5bb7ed]">Dr. Noor</span>{" "}
                 <span className="text-[#777777]">ul Qamar</span>
               </span>
-              <span className="text-[10px] sm:text-[11px] font-medium text-[#888888] tracking-wide mt-0.5 truncate">
+              <span className="text-[10px] sm:text-[11px] font-medium text-[#595959] tracking-wide mt-0.5 truncate">
                 Homeopathy Care • D.H.M.S, R.H.M.P
               </span>
             </div>

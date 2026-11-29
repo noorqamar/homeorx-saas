@@ -21,11 +21,35 @@ html, body {
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: var(--font-sans), "Open Sans", Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans), "Manrope", Helvetica, Arial, sans-serif;
   font-size: 0.9375rem;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* WCAG 2.2 AA Keyboard Focus & Skip Link */
+:focus-visible {
+  outline: 2px solid #0195e5;
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: #1b4d7e;
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border-radius: 0 0 0.375rem 0;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
 }
 
 /* ================= MEDICAL HEALTH CLINIC UI UTILITIES ================= */

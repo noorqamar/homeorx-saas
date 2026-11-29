@@ -336,7 +336,7 @@ export function FloatingWhatsApp() {
                     )}
                   </div>
 
-                  <span className="text-[10px] text-[#888888] mt-0.5 px-1">
+                  <span className="text-[10px] text-[#595959] mt-0.5 px-1">
                     {msg.timestamp}
                   </span>
                 </div>
@@ -357,7 +357,7 @@ export function FloatingWhatsApp() {
                   <button
                     type="button"
                     onClick={() => setShowBookingWidget(false)}
-                    className="text-[11px] text-[#888888] hover:text-[#333333]"
+                    className="text-[11px] text-[#595959] hover:text-[#333333]"
                   >
                     Hide
                   </button>
