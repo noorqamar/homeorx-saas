@@ -302,10 +302,10 @@ export default function MensHealthPage() {
                 Hair Loss
               </Link>
               <Link
-                href="/treatments/uti-support"
+                href="/treatments/varicocele-support"
                 className="px-3 py-1.5 bg-white border border-[#dcdcdc] hover:border-[#5bb7ed] text-xs font-semibold text-[#444444] rounded-[2px] transition-colors"
               >
-                Urinary Comfort
+                Varicocele Support
               </Link>
               <Link
                 href="/treatments/diabetes-wellness-support"

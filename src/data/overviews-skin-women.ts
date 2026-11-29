@@ -409,37 +409,6 @@ export const OVERVIEWS_SKIN_WOMEN: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  leucorrhoea: {
-    whatIs:
-      "Leucorrhoea is a common clinical term describing noticeable white, yellowish, or clear vaginal discharge. Clear or mildly milky odorless discharge is normal and protective throughout the menstrual cycle, whereas changes in colour, smell, itching, or soreness often indicate infection or inflammation.",
-    causesSummary:
-      "Physiological hormonal changes explain normal discharge, whereas abnormal discharge typically stems from vaginal flora shifts or infections.",
-    causesAndRiskFactors: [
-      "Normal estrogen surges around ovulation, pregnancy, or premenstrual phase",
-      "Yeast overgrowth (vaginal candidiasis) or bacterial vaginosis disrupting healthy lactobacilli",
-      "Sexually transmitted infections (such as trichomoniasis or chlamydia)",
-      "Cervical ectropion, polyps, retained tampons, or irritating scented washes/douches",
-    ],
-    signsAndSymptoms: [
-      "Increased thick white curd-like, watery grey, or yellowish-green discharge",
-      "Fishy, stale, or foul odour",
-      "Vulval itching, burning during urination, or pelvic/back discomfort",
-    ],
-    urgentCareRedFlags: [
-      "Foul-smelling or blood-stained discharge accompanied by fever, chills, vomiting, or severe lower abdominal pain (suspected pelvic inflammatory disease requiring urgent antibiotics)",
-      "Any unexpected blood-tinted discharge after menopause or bleeding after intercourse — urgent medical evaluation is important to exclude cervical or uterine malignancy",
-      "Discharge with painful genital blisters or urinary retention",
-    ],
-    howAssessed:
-      "A healthcare professional takes a symptom history, performs a gentle speculum/pelvic examination where appropriate, and collects vaginal or cervical swabs for microscopy, pH, culture, or STI testing.",
-    treatmentAndCareOptions:
-      "Normal physiological discharge needs no medicine beyond gentle unperfumed washing. When swabs identify bacterial vaginosis, thrush, or another infection, targeted short-course antifungal or antibiotic treatment prescribed by a doctor clears the underlying organism effectively.",
-    references: [
-      { title: "Vaginal discharge", source: "NHS", url: "https://www.nhs.uk/conditions/vaginal-discharge/" },
-      { title: "Vaginal Bleeding & Reproductive Care", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/vaginalbleeding.html" },
-    ],
-    lastReviewed: LAST_MEDICALLY_REVIEWED,
-  },
   "uterine-fibroids": {
     whatIs:
       "Uterine fibroids (leiomyomas) are non-cancerous smooth-muscle growths that develop inside or along the wall of the uterus. Many small fibroids cause no symptoms and are discovered incidentally, whereas larger or cavity-distorting fibroids can trigger heavy periods and pelvic pressure.",
@@ -566,37 +535,6 @@ export const OVERVIEWS_SKIN_WOMEN: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  "low-amh-guidance": {
-    whatIs:
-      "Anti-Müllerian Hormone (AMH) is a blood marker reflecting the pool of small growing follicles remaining in the ovaries (ovarian reserve). A low AMH suggests a smaller egg reserve and potentially fewer eggs retrieved per IVF cycle, though it does not by itself mean natural pregnancy is impossible.",
-    causesSummary:
-      "Ovarian reserve declines naturally with age; earlier decline can stem from genetics, ovarian surgery, endometriosis, or unknown factors.",
-    causesAndRiskFactors: [
-      "Natural chronological ovarian ageing, especially from the mid-30s onward",
-      "Genetic predispositions or family history of early menopause",
-      "Prior ovarian cyst surgery, endometriosis (endometriomas), chemotherapy, or pelvic radiation",
-      "Smoking, or idiopathic premature ovarian insufficiency where no cause is found",
-    ],
-    signsAndSymptoms: [
-      "Low AMH result often found with no outward physical symptoms",
-      "Slightly shorter menstrual cycles in some women",
-      "Hot flushes, night sweats, or missed periods if approaching premature ovarian insufficiency",
-    ],
-    urgentCareRedFlags: [
-      "Missed periods before age 40 accompanied by hot flushes and fatigue (specialist endocrinology assessment needed to safeguard bone and heart health)",
-      "Positive pregnancy test with severe one-sided pelvic pain or spotting (emergency ectopic screening)",
-      "Sudden severe pelvic pain or unexplained heavy bleeding",
-    ],
-    howAssessed:
-      "A fertility specialist evaluates AMH alongside an antral follicle count (AFC) via transvaginal ultrasound, day-2/3 FSH and oestradiol blood levels, thyroid function, and the partner's semen analysis.",
-    treatmentAndCareOptions:
-      "Because ovarian egg count cannot be replenished once lost, clinical management depends closely on age and immediate family-building goals. Fertility specialists discuss timely natural conception, tailored ovarian stimulation protocols, IVF, or fertility preservation options without avoidable delay.",
-    references: [
-      { title: "Infertility", source: "NHS", url: "https://www.nhs.uk/conditions/infertility/" },
-      { title: "Female Infertility", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/femaleinfertility.html" },
-    ],
-    lastReviewed: LAST_MEDICALLY_REVIEWED,
-  },
   "unexplained-infertility-support": {
     whatIs:
       "Unexplained infertility is diagnosed when standard fertility investigations—confirming regular ovulation, open fallopian tubes, normal uterine anatomy, and normal semen parameters—reveal no identifiable barrier, yet conception has not occurred after at least 12 months.",
@@ -658,62 +596,476 @@ export const OVERVIEWS_SKIN_WOMEN: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  "homeopathy-support-during-ivf-iui": {
+  "warts": {
     whatIs:
-      "Assisted reproductive techniques such as IUI (intrauterine insemination) and IVF (in vitro fertilisation) are specialist medical procedures designed to help individuals and couples achieve pregnancy when natural conception faces barriers. Supportive care focuses on emotional calm, sleep, and general wellbeing alongside your fertility team's medical protocol.",
+      "Warts (verrucae) are benign, localised skin growths caused by infection of the top skin layer with human papillomavirus (HPV). They commonly appear on the hands, fingers, knees, and soles of the feet as rough, flesh-coloured, or grainy bumps.",
     causesSummary:
-      "Patients undertake IUI or IVF for tubal blockages, ovulatory disorders, male-factor subfertility, endometriosis, or unexplained infertility.",
+      "HPV enters through tiny breaks or softened areas in the skin barrier and stimulates excess keratin growth.",
     causesAndRiskFactors: [
-      "Blocked or damaged fallopian tubes or moderate-to-severe male sperm factors",
-      "Endometriosis, diminished ovarian reserve, or persistent anovulation",
-      "High procedural anxiety and hormone-medication bloating during treatment cycles",
+      "Direct skin-to-skin contact or shared surfaces such as damp locker-room floors and towels",
+      "Micro-cuts, nail biting, or dry cracked skin allowing viral entry",
+      "Reduced local cell-mediated immunity or high stress allowing persistent viral survival",
+      "Auto-inoculation from scratching or shaving over an existing wart",
     ],
     signsAndSymptoms: [
-      "Injection-site soreness, mild bloating, mood fluctuations, or sleep tension during stimulation",
-      "Heightened stress during embryo transfer and the two-week wait",
+      "Small, fleshy, grainy, or rough-surfaced bumps on hands, fingers, or feet",
+      "Pinpoint black dots inside the lesion representing clotted tiny blood vessels",
+      "Inward-growing thickened callus-like patches on the soles causing pain while standing",
+      "Clusters of smooth, flat-topped papules on the face or shins",
     ],
     urgentCareRedFlags: [
-      "Rapid abdominal swelling, severe belly pain, nausea/vomiting, reduced urine output, or shortness of breath — signs of Ovarian Hyperstimulation Syndrome (OHSS); contact your IVF unit or emergency room immediately",
-      "Fever, heavy bleeding, or sharp unilateral pelvic pain after egg retrieval or positive test",
-      "Severe dizziness, calf swelling, or chest pain",
+      "Rapidly bleeding, ulcerated, darkly pigmented, or irregularly changing skin growths",
+      "Warts in patients with diabetes, peripheral neuropathy, or poor foot circulation",
+      "Genital or perianal lesions requiring specialist STI/dermatological confirmation",
     ],
     howAssessed:
-      "Your reproductive endocrinologist monitors cycles precisely via baseline hormone assays, serial transvaginal follicle scans, endometrial thickness measurements, and embryology reports; any supportive practitioner must never alter your IVF clinic plan.",
+      "A clinician diagnoses warts primarily through visual inspection and dermoscopy, distinguishing plantar warts from corns or calluses and checking for atypical pigmented features that warrant biopsy.",
     treatmentAndCareOptions:
-      "IUI and IVF outcomes depend primarily on clinical embryology, age, and specialist protocol precision. Standard care includes close fertility specialist monitoring, evidence-based medication schedules, psychological counselling, and safe complementary wellbeing practices explicitly approved alongside your cycle.",
+      "Conventional options include salicylic acid preparations, liquid nitrogen cryotherapy, or minor procedural removal. Individualised homeopathic consultations with Dr. Noor ul Qamar aim to support systemic immune clearance alongside proper hygiene.",
     references: [
-      { title: "IVF (In vitro fertilisation)", source: "NHS", url: "https://www.nhs.uk/conditions/ivf/" },
-      { title: "Female Infertility", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/femaleinfertility.html" },
+      { title: "Warts and verrucas", source: "NHS", url: "https://www.nhs.uk/conditions/warts-and-verrucas/" },
+      { title: "Warts", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/warts.html" },
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  "uti-support": {
+  "fungal-infection-ringworm": {
     whatIs:
-      "A urinary tract infection (UTI) is a microbial infection affecting any part of the urinary system, most often the bladder (cystitis) or urethra. While uncomplicated lower UTIs are common—especially in women—untreated or ascending infections can reach the kidneys and cause serious illness.",
+      "Superficial fungal skin infections (dermatophytosis or tinea) occur when dermatophyte fungi grow in the outer keratin layer of the skin, scalp, or nails. On the body, this classically forms ring-shaped, scaly, itchy patches known as ringworm.",
     causesSummary:
-      "Most UTIs occur when bacteria from the digestive tract (typically E. coli) enter the urethra and multiply inside the bladder.",
+      "Fungal spores thrive in warm, moist skin folds and spread easily via direct contact or contaminated textiles.",
     causesAndRiskFactors: [
-      "Female urinary anatomy (shorter urethra), sexual activity, or menopause-related oestrogen reduction",
-      "Incomplete bladder emptying, dehydration, or holding urine for long periods",
-      "Kidney stones, urinary catheters, diabetes, or prostate enlargement in men",
+      "Warm, humid weather, heavy perspiration, and tight non-breathable synthetic clothing",
+      "Prior misuse of topical corticosteroid creams creating steroid-modified tinea",
+      "Sharing damp towels, footwear, razors, or gym mats",
+      "Elevated blood sugar or reduced skin barrier resilience",
     ],
     signsAndSymptoms: [
-      "Burning, stinging pain while urinating (dysuria)",
-      "Frequent, urgent need to pass small amounts of urine",
-      "Cloudy, dark, or strong-smelling urine and dull lower pelvic aching",
+      "Ring-shaped or annular red/brown patches with raised scaly active borders",
+      "Intense itching, burning, or stinging that worsens with heat and sweating",
+      "Peeling, cracking, or soggy white skin between the toes",
+      "Satellite bumps or spreading plaques when irritated by scratching",
     ],
     urgentCareRedFlags: [
-      "High fever, shaking chills, pain in the back or side under the ribs (flank pain), nausea, or vomiting — emergency signs of kidney infection (pyelonephritis) needing prompt medical antibiotics",
-      "Visible blood in the urine (pink, red, or cola-coloured urine) — urgent evaluation is essential to exclude stones or bladder/kidney cancer",
-      "UTIs during pregnancy, in men, or in young children, or acute confusion in older adults",
+      "Spreading warmth, pus, red streaks, or fever indicating secondary bacterial cellulitis",
+      "Deep boggy scalp swelling (kerion) or hair loss in children",
+      "Widespread fungal infection in immunocompromised or diabetic individuals",
     ],
     howAssessed:
-      "A clinician evaluates urinary symptoms, checks urine with a dipstick, and sends a midstream urine sample for microscopy and culture/sensitivity to identify exact bacteria and effective antibiotics. Recurrent cases may need renal ultrasound.",
+      "Clinicians evaluate the characteristic border and distribution of the rash, perform KOH skin scraping microscopy or fungal culture when atypical, and screen for diabetes in recurrent cases.",
     treatmentAndCareOptions:
-      "Treatment depends on severity, patient group, and culture sensitivity. Standard medical care for confirmed acute bacterial UTI relies promptly on targeted short-course antibiotics prescribed by a doctor, alongside generous hydration and addressing predisposing factors for recurrent episodes.",
+      "Standard medical care uses targeted topical or oral antifungal agents while strictly avoiding steroid creams. Individualised homeopathic consultations with Dr. Noor ul Qamar support skin recovery and address recurrent susceptibility.",
     references: [
-      { title: "Urinary tract infections (UTIs)", source: "NHS", url: "https://www.nhs.uk/conditions/urinary-tract-infections-utis/" },
-      { title: "Urinary Tract Infections", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/urinarytractinfections.html" },
+      { title: "Ringworm", source: "NHS", url: "https://www.nhs.uk/conditions/ringworm/" },
+      { title: "Fungal Infections", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/fungalinfections.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "urticaria-hives": {
+    whatIs:
+      "Urticaria (hives) is a vascular skin reaction characterised by raised, intensely itchy wheals caused by histamine release from mast cells in the upper dermis. Acute urticaria resolves within six weeks, whereas chronic urticaria persists beyond six weeks.",
+    causesSummary:
+      "Histamine and inflammatory mediators widen tiny skin blood vessels, causing fluid leakage and transient swelling.",
+    causesAndRiskFactors: [
+      "Food triggers, viral infections, insect stings, or medication reactions (acute hives)",
+      "Physical stimuli such as cold, heat, sunlight, exercise, or firm pressure (dermographism)",
+      "Autoimmune thyroid antibodies or spontaneous mast-cell activation in chronic cases",
+      "Acute psychological stress exacerbating neuro-immune histamine release",
+    ],
+    signsAndSymptoms: [
+      "Raised pink, red, or pale plaques (wheals) surrounded by flare redness",
+      "Intense itching or prickling sensation often worse in the evening",
+      "Individual welts fading within 24 hours without scarring while new ones appear elsewhere",
+      "Occasional deeper soft-tissue swelling around eyelids or lips (angioedema)",
+    ],
+    urgentCareRedFlags: [
+      "Swelling of the lips, tongue, eyelids, or throat (angioedema) with voice hoarseness",
+      "Difficulty breathing, wheezing, dizziness, or drop in blood pressure (anaphylaxis — call emergency services immediately)",
+      "Hives lasting over 24 hours in one fixed spot leaving bruising or fever",
+    ],
+    howAssessed:
+      "Assessment relies on wheal duration, trigger history, physical challenge tests when indicated, and targeted blood work (CBC, CRP, TSH) to rule out systemic autoimmune or infectious drivers.",
+    treatmentAndCareOptions:
+      "First-line medical care uses non-sedating antihistamines, trigger avoidance, and specialist biologic therapy for refractory chronic hives. Individualised homeopathic consultations with Dr. Noor ul Qamar complement trigger management safely.",
+    references: [
+      { title: "Hives (urticaria)", source: "NHS", url: "https://www.nhs.uk/conditions/hives/" },
+      { title: "Hives", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/hives.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "rosacea": {
+    whatIs:
+      "Rosacea is a chronic inflammatory facial skin condition causing recurrent flushing, persistent central facial redness, visible tiny blood vessels (telangiectasias), and sometimes small inflammatory bumps or ocular irritation.",
+    causesSummary:
+      "Neurovascular dysregulation, heightened innate immune reactivity, and skin barrier sensitivity combine with environmental triggers.",
+    causesAndRiskFactors: [
+      "Genetic predisposition and fair or vascular-reactive skin types",
+      "UV sun exposure, hot beverages, spicy foods, and extreme weather shifts",
+      "Microscopic Demodex mites triggering heightened inflammatory signalling",
+      "Past overuse of topical facial steroids causing rebound redness",
+    ],
+    signsAndSymptoms: [
+      "Easy blushing or prolonged redness across the central cheeks and nose",
+      "Small red papules or pustules without comedones (blackheads)",
+      "Fine spider-like visible blood vessels on cheeks or nasal bridge",
+      "Burning, stinging, or dry watery eyes in ocular subtypes",
+    ],
+    urgentCareRedFlags: [
+      "Eye pain, blurred vision, or severe light sensitivity suggesting corneal involvement",
+      "Sudden butterfly rash with fever, joint pain, or kidney symptoms requiring lupus exclusion",
+      "Rapidly worsening skin swelling or spreading pustular infection",
+    ],
+    howAssessed:
+      "A dermatologist diagnoses rosacea clinically by examining facial distribution, vascular reactivity, and ocular signs while ruling out seborrheic dermatitis, acne vulgaris, or systemic lupus.",
+    treatmentAndCareOptions:
+      "Medical management includes gentle skincare, broad-spectrum SPF, and prescription topical azelaic acid, metronidazole, or ivermectin. Individualised homeopathic consultations with Dr. Noor ul Qamar support vascular calm and trigger resilience.",
+    references: [
+      { title: "Rosacea", source: "NHS", url: "https://www.nhs.uk/conditions/rosacea/" },
+      { title: "Rosacea", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/rosacea.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "keloids": {
+    whatIs:
+      "A keloid is an overgrown, firm, smooth scar formed when the skin produces excess collagen during wound healing, extending well beyond the boundaries of the original injury, piercing, burn, or acne lesion.",
+    causesSummary:
+      "Overactive fibroblast signalling continues depositing dense collagen long after surface skin repair has finished.",
+    causesAndRiskFactors: [
+      "Genetic predisposition and family history of keloid scarring",
+      "Ear piercings, surgical incisions, burns, vaccinations, or deep chest/back acne",
+      "High skin tension over the sternum, upper back, shoulders, and jawline",
+      "Delayed wound healing or repeated local inflammation",
+    ],
+    signsAndSymptoms: [
+      "Firm, rubbery, shiny raised nodules extending past the original wound edges",
+      "Pink, red, or darker hyperpigmented coloration compared to surrounding skin",
+      "Persistent itching, tenderness, or burning sensation especially with friction",
+      "Gradual enlargement over months before stabilising",
+    ],
+    urgentCareRedFlags: [
+      "Rapidly ulcerating, bleeding, or painful lesion that does not match prior trauma",
+      "Signs of active wound infection including pus, spreading redness, or fever",
+      "Joint-crossing contracture restricting normal limb or neck movement",
+    ],
+    howAssessed:
+      "Clinicians diagnose keloids visually by observing scar extension beyond the original wound margin, distinguishing them from hypertrophic scars and ruling out rare neoplastic skin growths.",
+    treatmentAndCareOptions:
+      "Dermatological options include silicone gel sheets, intralesional corticosteroid injections, pressure dressings, or laser therapy. Individualised homeopathic consultations with Dr. Noor ul Qamar focus on symptom comfort and constitutional tendency.",
+    references: [
+      { title: "Keloid scars", source: "NHS", url: "https://www.nhs.uk/conditions/keloid-scars/" },
+      { title: "Keloids", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/000849.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "lipoma": {
+    whatIs:
+      "A lipoma is a slow-growing, benign, encapsulated cluster of fat cells located just beneath the skin between the dermis and underlying muscle layer. Most lipomas feel soft, rubbery, and easily movable under gentle finger pressure.",
+    causesSummary:
+      "The exact cause is unclear, though inherited genetic tendencies and minor blunt soft-tissue trauma may play a role.",
+    causesAndRiskFactors: [
+      "Genetic factors and familial multiple lipomatosis",
+      "Most commonly develops in adults aged 40 to 60",
+      "Associated inherited syndromes such as Dercum disease or Gardner syndrome in rare cases",
+    ],
+    signsAndSymptoms: [
+      "Soft, doughy, dome-shaped lump under the skin typically 1 to 5 cm wide",
+      "Moves slightly beneath the fingers when pressed gently",
+      "Usually painless unless pressing on nearby small nerves or joint creases",
+      "Stable or very slow growth over months to years",
+    ],
+    urgentCareRedFlags: [
+      "Hard, fixed, rapidly growing lump larger than 5 cm or deep beneath muscle fascia",
+      "Persistent throbbing pain, skin ulceration, or unexplained weight loss",
+      "Sudden inflammation, redness, or warmth suggesting an infected epidermoid cyst",
+    ],
+    howAssessed:
+      "A doctor performs physical palpation and orders high-resolution soft-tissue ultrasound (or MRI/biopsy if deep, firm, or >5 cm) to rule out liposarcoma or other soft-tissue masses.",
+    treatmentAndCareOptions:
+      "Harmless asymptomatic lipomas often only require monitoring, while symptomatic or large ones can be surgically excised. Individualised homeopathic consultations with Dr. Noor ul Qamar provide supportive follow-up alongside diagnostic monitoring.",
+    references: [
+      { title: "Lipoma", source: "NHS", url: "https://www.nhs.uk/conditions/lipoma/" },
+      { title: "Lipoma", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/003279.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "molluscum-contagiosum": {
+    whatIs:
+      "Molluscum contagiosum is a common, mild viral skin infection caused by a poxvirus, producing firm, smooth, pearly dome-shaped papules with a characteristic central dimple (umbilication). It occurs most frequently in children.",
+    causesSummary:
+      "The virus spreads via direct skin contact, scratching, or damp towels and swimming pool surfaces.",
+    causesAndRiskFactors: [
+      "Close skin-to-skin contact during play, sports, or bathing",
+      "Dry, eczema-prone skin weakening the protective epidermal barrier",
+      "Shared towels, bath sponges, clothing, or wrestling mats",
+    ],
+    signsAndSymptoms: [
+      "Small (2 to 5 mm) round, pearly, flesh-coloured or pink bumps",
+      "Distinct tiny central dimple or waxy core on the surface",
+      "Occasional mild itching or eczema-like redness around resolving bumps",
+      "Often clustered in warm creases such as armpits, behind knees, or torso",
+    ],
+    urgentCareRedFlags: [
+      "Redness, swelling, pus, or crusting indicating secondary bacterial infection",
+      "Lesions on or near the eyelids causing persistent red eye or blurred vision",
+      "Extensive giant lesions in immunocompromised individuals",
+    ],
+    howAssessed:
+      "A physician diagnoses molluscum clinically by its classic pearly umbilicated appearance, using dermoscopy if needed and checking for secondary eczema or bacterial impetigo.",
+    treatmentAndCareOptions:
+      "In healthy individuals molluscum often clears spontaneously over months; dermatologists advise gentle hygiene and avoiding squeezing. Individualised homeopathic consultations with Dr. Noor ul Qamar offer non-invasive pediatric support.",
+    references: [
+      { title: "Molluscum contagiosum", source: "NHS", url: "https://www.nhs.uk/conditions/molluscum-contagiosum/" },
+      { title: "Molluscum Contagiosum", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/molluscumcontagiosum.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "seborrheic-dermatitis": {
+    whatIs:
+      "Seborrheic dermatitis is a common chronic inflammatory skin condition affecting oil-rich areas such as the scalp, eyebrows, sides of the nose, ears, beard area, and central chest, causing redness and greasy or dry scales.",
+    causesSummary:
+      "An exaggerated local skin response to normal Malassezia yeast lipids, sebum composition, and stress drives recurring inflammation.",
+    causesAndRiskFactors: [
+      "Overgrowth or heightened immune sensitivity to skin-resident Malassezia yeast",
+      "Cold dry weather, fatigue, and psychological stress",
+      "Oily skin tendency or barrier irritation from harsh alcohol-based products",
+      "Genetic predisposition and neurological or immune health factors",
+    ],
+    signsAndSymptoms: [
+      "Red, irritated patches covered with greasy yellowish or white scales",
+      "Flaking along scalp margin, eyebrows, eyelashes, beard, and behind ears",
+      "Itching or mild burning that intensifies with sweat or stress",
+      "In infants, thick painless yellow-brown scalp crusting (cradle cap)",
+    ],
+    urgentCareRedFlags: [
+      "Oozing golden crusts, severe pain, or spreading facial swelling",
+      "Thick silvery plaques over elbows/knees suggesting psoriasis overlap",
+      "Severe refractory flare accompanied by systemic illness",
+    ],
+    howAssessed:
+      "Clinicians diagnose seborrheic dermatitis by its characteristic distribution across sebaceous areas, differentiating it from scalp psoriasis, atopic eczema, and tinea capitis.",
+    treatmentAndCareOptions:
+      "Standard dermatology care uses antifungal shampoos (ketoconazole, selenium sulphide, zinc pyrithione) and short-term mild anti-inflammatory lotions. Individualised homeopathic consultations with Dr. Noor ul Qamar support long-term flare control.",
+    references: [
+      { title: "Seborrhoeic dermatitis", source: "NHS", url: "https://www.nhs.uk/conditions/dandruff/" },
+      { title: "Seborrheic Dermatitis", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/seborrheicdermatitis.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "herpes-shingles-support": {
+    whatIs:
+      "Herpes simplex (commonly causing oral cold sores) and herpes zoster (shingles, caused by reactivation of the chickenpox varicella-zoster virus along a nerve path) are viral conditions characterised by painful blistering rashes and nerve sensitivity.",
+    causesSummary:
+      "Latent herpesviruses in nerve ganglia can reactivate when immunity dips due to illness, age, UV exposure, or stress.",
+    causesAndRiskFactors: [
+      "Prior chickenpox infection (for shingles) or HSV exposure (for cold sores)",
+      "Ageing, acute psychological stress, fatigue, or intercurrent febrile illness",
+      "Sunburn or lip trauma triggering recurrent cold sores",
+      "Immunosuppressive treatments or chronic systemic illness",
+    ],
+    signsAndSymptoms: [
+      "Tingling, burning, or heightened skin sensitivity preceding blister appearance",
+      "Painful fluid-filled blisters in a one-sided band on the torso/face (shingles) or lip margin (HSV)",
+      "Crusting and healing over 2 to 4 weeks",
+      "Persistent burning or shooting nerve ache (post-herpetic neuralgia) in some shingles cases",
+    ],
+    urgentCareRedFlags: [
+      "Blistering rash near the eye, forehead, or tip of the nose (urgent ophthalmology & antiviral care needed immediately)",
+      "New acute shingles rash within 72 hours (seek prompt physician evaluation for antiviral medicines)",
+      "High fever, severe headache, neck stiffness, or widespread lesions in immunocompromised patients",
+    ],
+    howAssessed:
+      "A doctor diagnoses shingles or HSV clinically by the characteristic grouped vesicles and dermatomal nerve pattern, using viral PCR swabs when uncertain and screening eyes urgently if facial nerves are involved.",
+    treatmentAndCareOptions:
+      "Prompt oral antiviral therapy (such as acyclovir or valacyclovir) within 72 hours is the medical standard for acute shingles, alongside nerve-pain medicines when needed. Individualised homeopathic consultations with Dr. Noor ul Qamar provide supportive recovery care.",
+    references: [
+      { title: "Shingles", source: "NHS", url: "https://www.nhs.uk/conditions/shingles/" },
+      { title: "Shingles", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/shingles.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "foot-corns-calluses": {
+    whatIs:
+      "Corns and calluses are localised thickenings of the outer skin layer that develop as a protective response against repeated friction or pressure. Calluses are broader diffuse patches, while corns have a harder central conical core that presses into deeper tissue.",
+    causesSummary:
+      "Repeated mechanical rubbing or uneven weight distribution stimulates protective hyperkeratosis.",
+    causesAndRiskFactors: [
+      "Tight, narrow, or hard-soled shoes and high heels",
+      "Walking barefoot on hard floors or standing for long shifts",
+      "Foot biomechanics such as bunions, hammertoes, or high arches",
+      "Socks bunching up or going sockless inside shoes",
+    ],
+    signsAndSymptoms: [
+      "Hard, raised circular bump with a dense central core over toe joints or soles (corn)",
+      "Broad, yellowish, rough thickened skin under the heel or ball of the foot (callus)",
+      "Sharp tenderness when pressing directly or walking in shoes",
+      "Dry, flaky, or cracked outer surface",
+    ],
+    urgentCareRedFlags: [
+      "Any foot corn, ulcer, or skin crack in a person with diabetes or poor circulation (see a podiatrist immediately)",
+      "Redness, pus, throbbing warmth, or bleeding around the thickened skin",
+      "Severe foot deformity causing inability to bear weight",
+    ],
+    howAssessed:
+      "A clinician or podiatrist inspects the location, central core, and skin lines, differentiating corns from plantar warts and checking foot pulses and sensation especially in diabetic patients.",
+    treatmentAndCareOptions:
+      "Safe care centres on properly fitted footwear, cushioned insoles, warm soaking, and professional podiatry debridement (never self-cutting at home). Individualised homeopathic consultations with Dr. Noor ul Qamar provide gentle supportive care.",
+    references: [
+      { title: "Corns and calluses", source: "NHS", url: "https://www.nhs.uk/conditions/corns-and-calluses/" },
+      { title: "Corns and Calluses", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001232.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "menopause-support": {
+    whatIs:
+      "Menopause is the natural biological transition marking 12 consecutive months without a menstrual period as ovarian oestrogen and progesterone levels gradually decline, typically between ages 45 and 55.",
+    causesSummary:
+      "Fluctuating and declining ovarian hormone levels affect thermoregulation, sleep architecture, mood neurotransmitters, and bone turnover.",
+    causesAndRiskFactors: [
+      "Natural age-related decline in ovarian follicle reserve (perimenopause into menopause)",
+      "Surgical menopause following bilateral oophorectomy",
+      "Chemotherapy, pelvic radiation, or premature ovarian insufficiency before age 40",
+    ],
+    signsAndSymptoms: [
+      "Hot flashes, facial warmth, and night sweats",
+      "Insomnia, early waking, and daytime fatigue",
+      "Mood swings, irritability, and difficulty concentrating",
+      "Vaginal dryness, urinary urgency, and joint/muscle aching",
+    ],
+    urgentCareRedFlags: [
+      "Any vaginal bleeding occurring 12 months or more after your final period (requires prompt gynaecological evaluation)",
+      "Soaking menstrual flooding during perimenopause causing dizziness or severe anaemia",
+      "Chest pain, palpitations, or shortness of breath",
+    ],
+    howAssessed:
+      "Clinicians evaluate age, menstrual history, and symptom pattern; FSH/oestradiol or thyroid labs are checked if menopause occurs early (<45) or symptoms overlap with thyroid disease, alongside bone density (DEXA) screening when indicated.",
+    treatmentAndCareOptions:
+      "Evidence-based options include lifestyle adjustments, Menopausal Hormone Therapy (HRT) when appropriate, or non-hormonal prescribed therapies. Individualised homeopathic consultations with Dr. Noor ul Qamar support symptom comfort alongside preventive bone/heart care.",
+    references: [
+      { title: "Menopause", source: "NHS", url: "https://www.nhs.uk/conditions/menopause/" },
+      { title: "Menopause", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/menopause.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "amenorrhea": {
+    whatIs:
+      "Amenorrhea is the absence of menstrual bleeding — classified as primary if periods have not started by age 15–16, or secondary when established periods stop for three or more consecutive months outside of pregnancy or menopause.",
+    causesSummary:
+      "Disruptions along the hypothalamus–pituitary–ovarian–uterine axis interrupt normal ovulation and endometrial shedding.",
+    causesAndRiskFactors: [
+      "Pregnancy, breastfeeding, or menopause (normal physiological causes)",
+      "Polycystic ovary syndrome (PCOS), thyroid disorders, or elevated prolactin",
+      "Functional hypothalamic amenorrhea from severe stress, intense exercise, or low body weight",
+      "Premature ovarian insufficiency or uterine scarring (Asherman syndrome)",
+    ],
+    signsAndSymptoms: [
+      "Absence of menstrual bleeding for 3+ months",
+      "Hot flashes, vaginal dryness, or night sweats if oestrogen is low",
+      "Acne, excess facial hair, or weight shift in PCOS-related cases",
+      "Headaches, milky breast discharge, or fatigue depending on the underlying cause",
+    ],
+    urgentCareRedFlags: [
+      "Possible pregnancy (always check a urine pregnancy test first for missed periods)",
+      "Sudden milky nipple discharge, severe headaches, or vision changes (possible pituitary prolactinoma)",
+      "Primary amenorrhea (no period by age 15–16) requiring specialist endocrinology/gynaecology workup",
+    ],
+    howAssessed:
+      "Assessment begins by ruling out pregnancy, followed by blood tests (TSH, prolactin, FSH, LH, oestradiol, androgens) and a pelvic ultrasound to evaluate ovarian follicles and uterine lining thickness.",
+    treatmentAndCareOptions:
+      "Medical treatment targets the confirmed cause—such as nutritional recovery, thyroid correction, or gynaecological hormone guidance to protect bone density. Individualised homeopathic consultations with Dr. Noor ul Qamar support cycle harmony alongside diagnostics.",
+    references: [
+      { title: "Stopped or missed periods", source: "NHS", url: "https://www.nhs.uk/conditions/stopped-or-missed-periods/" },
+      { title: "Amenorrhea", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/amenorrhea.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "ovarian-cyst-support": {
+    whatIs:
+      "An ovarian cyst is a fluid-filled sac developing on or inside an ovary. Most are benign functional cysts linked to the monthly ovulation cycle, while others include endometriomas, dermoid cysts, or cystadenomas.",
+    causesSummary:
+      "Functional cysts occur when a normal ovarian follicle fails to release its egg or reseals after ovulation and collects fluid.",
+    causesAndRiskFactors: [
+      "Normal ovulatory cycle fluctuations (follicular and corpus luteum cysts)",
+      "Hormonal imbalances or fertility medications",
+      "Endometriosis (endometriomas) or pelvic infections",
+      "Polycystic ovary syndrome (multiple tiny follicles)",
+    ],
+    signsAndSymptoms: [
+      "Often asymptomatic and discovered incidentally on ultrasound",
+      "Dull, heavy aching or pressure on one side of the lower pelvis",
+      "Bloating, pelvic fullness, or pain during menstruation or intercourse",
+      "Urinary frequency or bowel pressure if a cyst is large",
+    ],
+    urgentCareRedFlags: [
+      "Sudden, severe, stabbing lower abdominal pain with nausea, vomiting, or fever (possible ovarian torsion or rupture — go to Hospital ER immediately)",
+      "Dizziness, fainting, rapid pulse, or cold sweats suggesting internal bleeding",
+      "New ovarian cyst appearing after menopause (requires urgent gynaecological oncology screening)",
+    ],
+    howAssessed:
+      "Pelvic ultrasound (transabdominal or transvaginal) evaluates cyst size, fluid clarity, and walls; pregnancy testing rules out ectopic pregnancy, and CA-125 or MRI is ordered if complex or post-menopausal.",
+    treatmentAndCareOptions:
+      "Simple small cysts are often monitored with repeat ultrasound; persistent, large, or complex cysts may require laparoscopic surgery. Individualised homeopathic consultations with Dr. Noor ul Qamar support symptom comfort and hormonal rhythm.",
+    references: [
+      { title: "Ovarian cyst", source: "NHS", url: "https://www.nhs.uk/conditions/ovarian-cyst/" },
+      { title: "Ovarian Cysts", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ovariancysts.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "fibroadenoma-support": {
+    whatIs:
+      "A fibroadenoma is a common, benign (non-cancerous) solid breast lump made up of glandular and fibrous connective tissue. Most often seen in women aged 15 to 35, it typically feels smooth, firm, rubbery, and mobile beneath the skin.",
+    causesSummary:
+      "Fibroadenomas are sensitive to reproductive hormones, often fluctuating slightly with the menstrual cycle or pregnancy.",
+    causesAndRiskFactors: [
+      "Hormonal sensitivity to oestrogen during reproductive years",
+      "Commonly develops in teenagers and women in their 20s and 30s",
+      "May enlarge slightly during pregnancy or shrink after menopause",
+    ],
+    signsAndSymptoms: [
+      "Well-defined, round, rubbery, painless lump that moves easily when pressed",
+      "Mild aching or tenderness just before menstruation",
+      "Single or multiple nodules in one or both breasts",
+    ],
+    urgentCareRedFlags: [
+      "Any new undiagnosed breast lump (must first be evaluated via clinical breast exam, ultrasound/mammogram, or biopsy to rule out malignancy)",
+      "Skin dimpling, orange-peel texture, nipple inversion, or bloody nipple discharge",
+      "Rapidly enlarging, hard, fixed lump or swollen underarm lymph nodes",
+    ],
+    howAssessed:
+      "Evaluation requires the medical 'triple assessment': clinical breast examination, breast ultrasound (or mammography in women over 35–40), and core needle biopsy/FNAC when needed to confirm benign pathology.",
+    treatmentAndCareOptions:
+      "Confirmed small, stable fibroadenomas are commonly managed conservatively with periodic ultrasound checks, while large (>3–5 cm) or growing lumps may be excised. Individualised homeopathic consultations with Dr. Noor ul Qamar offer supportive hormonal comfort.",
+    references: [
+      { title: "Breast lumps", source: "NHS", url: "https://www.nhs.uk/conditions/breast-lump/" },
+      { title: "Fibroadenoma of the breast", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/007216.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "bartholin-cyst-support": {
+    whatIs:
+      "A Bartholin cyst forms when the small duct draining one of the paired Bartholin lubricating glands near the vaginal opening becomes blocked, causing fluid to back up into a smooth swelling.",
+    causesSummary:
+      "Duct narrowing from thick mucus, local friction, or minor inflammation traps gland secretions.",
+    causesAndRiskFactors: [
+      "Local duct narrowing or mechanical friction",
+      "Prior mild inflammation or bacterial contamination leading to duct blockage",
+      "Occasionally secondary infection converting a simple cyst into a painful abscess",
+    ],
+    signsAndSymptoms: [
+      "Soft, painless or mildly tender lump on one side of the lower vaginal entrance",
+      "Pressure or discomfort when sitting, walking, or during intercourse",
+      "Intense throbbing pain, heat, redness, and fever if infected (abscess)",
+    ],
+    urgentCareRedFlags: [
+      "Severe throbbing pain, hot swollen red lump, fever, or pus discharge (Bartholin abscess requiring prompt gynaecological drainage & antibiotics)",
+      "Any new Bartholin swelling in a woman over age 40 (needs specialist biopsy to rule out rare gland pathology)",
+      "Difficulty walking or urinating due to acute swelling",
+    ],
+    howAssessed:
+      "A gynaecologist inspects the swelling externally, checks for tenderness or abscess signs, swabs any discharge for infection/STIs, and recommends biopsy in women over 40.",
+    treatmentAndCareOptions:
+      "Small painless cysts often improve with warm sitz baths; larger or infected cysts require medical drainage, antibiotics, or marsupialisation. Individualised homeopathic consultations with Dr. Noor ul Qamar support comfort for mild recurrent cysts.",
+    references: [
+      { title: "Bartholin's cyst", source: "NHS", url: "https://www.nhs.uk/conditions/bartholins-cyst/" },
+      { title: "Bartholin gland cyst", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001487.htm" },
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },

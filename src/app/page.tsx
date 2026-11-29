@@ -142,7 +142,7 @@ export default function HomePage() {
               {
                 icon: BookOpen,
                 title: "Evidence-Based Guides",
-                desc: "66 structured condition overviews with clear red flags and medical references.",
+                desc: "101 structured condition overviews with clear red flags and medical references.",
               },
               {
                 icon: Globe,
@@ -232,7 +232,7 @@ export default function HomePage() {
                   href="/treatments"
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] shrink-0 transition-colors"
                 >
-                  <span>All 66+ Conditions</span>
+                  <span>All 101 Conditions</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
@@ -278,7 +278,7 @@ export default function HomePage() {
           <div className="max-w-6xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               { icon: Award, num: "10+", label: "Years Clinical Experience" },
-              { icon: Stethoscope, num: "66+", label: "Condition Guides" },
+              { icon: Stethoscope, num: "101", label: "Condition Guides" },
               { icon: Users, num: "6", label: "Supportive Disease Kits" },
               { icon: ShieldCheck, num: "100%", label: "Confidential Care" },
             ].map((stat) => {

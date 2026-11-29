@@ -99,7 +99,7 @@ export function SiteFooter() {
             <ul className="grid grid-cols-2 lg:grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-white/90">
               <li>
                 <Link href="/treatments" className="hover:text-[#77c2ef] transition-colors">
-                  All Conditions Directory (66)
+                  All Conditions Directory (101)
                 </Link>
               </li>
               <li>

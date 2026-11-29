@@ -254,7 +254,7 @@ export function SiteHeader() {
                         <div className="bg-white border border-[#e5e5e5] border-t-2 border-t-[#5bb7ed] shadow-lg p-3">
                           <div className="px-3 py-2 border-b border-[#eeeeee] mb-2">
                             <span className="text-[11px] font-bold text-[#444444] uppercase tracking-wider">
-                              Medical Categories (66 Conditions)
+                              Medical Categories (101 Conditions)
                             </span>
                           </div>
                           <div className="space-y-0.5">
@@ -274,7 +274,7 @@ export function SiteHeader() {
                               href="/treatments"
                               className="flex items-center justify-center gap-1.5 w-full py-2 px-3 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold rounded-[2px] transition-colors"
                             >
-                              <span>View All 66 Conditions</span>
+                              <span>View All 101 Conditions</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                           </div>

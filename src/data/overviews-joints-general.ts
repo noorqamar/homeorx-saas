@@ -527,36 +527,6 @@ export const OVERVIEWS_JOINTS_GENERAL: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  "eosinophilia-support": {
-    whatIs:
-      "Eosinophilia means having an elevated number of eosinophils—a specialised type of white blood cell—seen on a routine complete blood count (generally above 500 cells per microlitre). Rather than being a disease on its own, eosinophilia is a laboratory clue pointing toward allergic, parasitic, medication, or less commonly bone-marrow/autoimmune activity.",
-    causesSummary:
-      "Mild eosinophilia is most commonly triggered by allergies or intestinal parasites, while high persistent counts require targeted specialist investigation.",
-    causesAndRiskFactors: [
-      "Allergic conditions including asthma, allergic rhinitis, and atopic eczema",
-      "Parasitic worm infections (helminths)",
-      "Drug reactions to antibiotics, anticonvulsants, or supplements",
-      "Uncommon autoimmune or hypereosinophilic blood disorders",
-    ],
-    signsAndSymptoms: [
-      "Often discovered incidentally on blood tests without direct symptoms",
-      "When symptomatic, reflects the underlying driver: wheezing, dry cough, sneezing, itchy rashes, or tummy upset",
-    ],
-    urgentCareRedFlags: [
-      "Markedly elevated eosinophils (>1,500 cells/mcL) or rising counts paired with chest pain, breathlessness, leg swelling, or numbness/weakness — urgent specialist haematology/cardiology care required",
-      "Widespread skin rash, facial swelling, and high fever after starting a new medication (DRESS syndrome emergency)",
-      "Unexplained weight loss, drenching night sweats, or swollen lymph glands",
-    ],
-    howAssessed:
-      "A clinician repeats the complete blood count with peripheral smear, checks stool samples for parasites, reviews all current medicines/herbs, and arranges chest X-ray or haematology referral when counts are high or persistent.",
-    treatmentAndCareOptions:
-      "Management depends strictly on finding and treating the underlying trigger—such as targeted deworming medicines for parasites, stopping offending drugs, optimising allergy/asthma care, or specialist haematological treatment for hypereosinophilic disorders.",
-    references: [
-      { title: "Eosinophil count - absolute", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/003649.htm" },
-      { title: "Asthma & Allergy Overview", source: "NHS", url: "https://www.nhs.uk/conditions/allergic-rhinitis/" },
-    ],
-    lastReviewed: LAST_MEDICALLY_REVIEWED,
-  },
   "anaemia-support": {
     whatIs:
       "Anaemia occurs when the body lacks sufficient healthy red blood cells or haemoglobin to carry adequate oxygen to tissues, leading to tiredness and weakness. Iron deficiency is the most widespread cause globally—especially in menstruating women and children—though vitamin B12, folate, chronic disease, and inherited traits (like thalassaemia trait in Pakistan) are also major causes.",
@@ -708,6 +678,606 @@ export const OVERVIEWS_JOINTS_GENERAL: Record<string, ConditionOverview> = {
     references: [
       { title: "Prostate enlargement (BPH)", source: "NHS", url: "https://www.nhs.uk/conditions/prostate-enlargement/" },
       { title: "Enlarged Prostate (BPH)", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/enlargedprostatebph.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "varicocele-support": {
+    whatIs:
+      "A varicocele is an enlargement of the pampiniform plexus veins inside the scrotum (similar to varicose veins in the leg), most commonly occurring on the left side due to venous valve weakness and drainage anatomy.",
+    causesSummary:
+      "Faulty or absent venous valves allow blood to pool inside the scrotal veins, raising local venous pressure and warmth.",
+    causesAndRiskFactors: [
+      "Congenital weakness of spermatic vein valves (often appearing during adolescence)",
+      "Left-sided anatomical venous drainage angle",
+      "Prolonged standing or heavy straining raising abdominal venous pressure",
+    ],
+    signsAndSymptoms: [
+      "Dull, aching, or heavy dragging scrotal sensation that worsens by evening or standing",
+      "Visible or palpable 'bag of worms' coiled veins above the testicle when standing",
+      "Discomfort eased by lying flat",
+      "Occasionally associated with reduced sperm count or motility",
+    ],
+    urgentCareRedFlags: [
+      "Sudden, severe, acute testicular pain with swelling or nausea (possible testicular torsion — Hospital ER immediately!)",
+      "Sudden right-sided varicocele appearing in an older adult or a lump that does not flatten when lying down",
+      "Fever, chills, or acute hot tender scrotum (epididymo-orchitis)",
+    ],
+    howAssessed:
+      "A urologist examines the scrotum both standing and lying down and confirms vein diameter and reflux using a painless scrotal colour Doppler ultrasound, plus semen analysis if fertility is a concern.",
+    treatmentAndCareOptions:
+      "Mild painless varicoceles may only need supportive briefs and monitoring; significant pain, testicular shrinkage, or fertility impact may warrant urological varicocelectomy or embolisation. Homeopathic consultations with Dr. Noor ul Qamar provide supportive venous comfort.",
+    references: [
+      { title: "Varicocele", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001284.htm" },
+      { title: "Varicocele", source: "Mayo Clinic", url: "https://www.mayoclinic.org/diseases-conditions/varicocele/symptoms-causes/syc-35376618" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "low-sperm-count-support": {
+    whatIs:
+      "Oligospermia refers to a lower-than-reference sperm concentration in ejaculate (below 15–16 million sperm per millilitre on WHO semen analysis criteria), often evaluated alongside sperm motility and morphology.",
+    causesSummary:
+      "Pre-testicular hormonal signals, testicular heat/varicocele/oxidative stress, or partial tract blockages can lower sperm output.",
+    causesAndRiskFactors: [
+      "Varicocele raising scrotal temperature and oxidative stress",
+      "Smoking, excessive heat (laptops on lap, saunas), obesity, and chronic sleep debt",
+      "Past mumps orchitis, untreated genital infections, or environmental toxins",
+      "Endocrine imbalances (low gonadotropins, thyroid disorders, high prolactin)",
+    ],
+    signsAndSymptoms: [
+      "Usually no obvious outward symptoms other than difficulty achieving conception",
+      "Occasionally dull scrotal ache (if varicocele present) or low libido if testosterone is low",
+    ],
+    urgentCareRedFlags: [
+      "Sudden testicular pain, trauma, or swelling",
+      "Zero sperm (azoospermia) or severe hormonal deficiency requiring specialist reproductive urology and karyotyping",
+      "Urethral discharge, fever, or painful urination indicating acute infection",
+    ],
+    howAssessed:
+      "Workup includes two separate semen analyses (after 2–7 days abstinence), hormonal blood tests (FSH, LH, total testosterone, prolactin, TSH), and scrotal ultrasound.",
+    treatmentAndCareOptions:
+      "Standard care addresses reversible factors (quitting tobacco, cooling habits, treating infections, varicocele repair, hormonal therapy, or ART/IUI/IVF when indicated). Homeopathic consultations with Dr. Noor ul Qamar offer supportive constitutional and lifestyle guidance.",
+    references: [
+      { title: "Low sperm count", source: "NHS", url: "https://www.nhs.uk/conditions/low-sperm-count/" },
+      { title: "Male Infertility", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/maleinfertility.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "azoospermia-male-fertility-support": {
+    whatIs:
+      "Azoospermia is the complete absence of measurable spermatozoa in centrifuged semen analysis. It is broadly divided into obstructive azoospermia (a blockage in the reproductive tract) and non-obstructive azoospermia (impaired sperm production).",
+    causesSummary:
+      "Ejaculatory duct/vas deferens blockages or intrinsic testicular/hormonal production failure account for azoospermia.",
+    causesAndRiskFactors: [
+      "Obstructive causes: congenital absence of vas deferens, prior infection, or surgical scarring",
+      "Non-obstructive causes: genetic variations (Klinefelter, Y-microdeletions), prior chemotherapy, or severe testicular injury",
+      "Pre-testicular hormonal deficiency (hypogonadotropic hypogonadism)",
+    ],
+    signsAndSymptoms: [
+      "Absence of sperm on repeat semen analyses; ejaculate volume is often normal unless ducts are blocked",
+      "Possible low energy, reduced body hair, or small testes in endocrine/genetic causes",
+    ],
+    urgentCareRedFlags: [
+      "Acute testicular swelling, pain, or fever",
+      "Confirmed azoospermia must be evaluated by a reproductive urologist (hormones, genetics, micro-TESE options) — never rely solely on alternative care",
+    ],
+    howAssessed:
+      "A reproductive urologist performs repeat centrifuged semen analysis, hormone panel (FSH, LH, testosterone), genetic testing (karyotype, Y-chromosome microdeletion), and transrectal/scrotal ultrasound.",
+    treatmentAndCareOptions:
+      "Specialist treatment may include hormone replacement (for hypogonadism), microsurgical duct reconstruction, or surgical sperm retrieval (micro-TESE/PESA) paired with ICSI. Homeopathic consultations with Dr. Noor ul Qamar provide supportive stress and general vitality care.",
+    references: [
+      { title: "Male Infertility", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/maleinfertility.html" },
+      { title: "Infertility", source: "NHS", url: "https://www.nhs.uk/conditions/infertility/" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "vertigo-balance-support": {
+    whatIs:
+      "Vertigo is a false sensation that you or your surroundings are spinning or tilting, most often arising from the inner ear's vestibular balance organs or, less commonly, central brain pathways.",
+    causesSummary:
+      "Dislodged inner-ear calcium crystals, viral nerve inflammation, or inner-ear fluid pressure disrupt balance signals.",
+    causesAndRiskFactors: [
+      "Benign paroxysmal positional vertigo (BPPV) triggered by head position changes",
+      "Vestibular neuritis or labyrinthitis following viral illness",
+      "Meniere's disease or vestibular migraine",
+      "Neck strain, dehydration, or blood pressure drops (lightheadedness)",
+    ],
+    signsAndSymptoms: [
+      "Spinning or swaying sensation lasting seconds to hours",
+      "Nausea, vomiting, sweating, and involuntary eye movements (nystagmus)",
+      "Unsteadiness while walking or turning quickly",
+      "Ear ringing or fullness in Meniere's-type episodes",
+    ],
+    urgentCareRedFlags: [
+      "Sudden dizziness accompanied by slurred speech, facial droop, arm weakness, double vision, or inability to walk (possible stroke — Hospital ER immediately!)",
+      "Sudden vertigo with new severe headache, neck stiffness, or chest pain/fainting",
+      "Sudden unilateral hearing loss",
+    ],
+    howAssessed:
+      "A doctor performs a neurological exam, blood pressure checks, and Dix-Hallpike positional testing, ordering MRI or audiometry when central or hearing symptoms appear.",
+    treatmentAndCareOptions:
+      "BPPV responds rapidly to Epley canalith repositioning manoeuvres; acute episodes may use short-term vestibular suppressants. Homeopathic consultations with Dr. Noor ul Qamar support recurrent balance sensitivity alongside medical clearance.",
+    references: [
+      { title: "Vertigo", source: "NHS", url: "https://www.nhs.uk/conditions/vertigo/" },
+      { title: "Dizziness and Vertigo", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/dizzinessandvertigo.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "tinnitus-support": {
+    whatIs:
+      "Tinnitus is the perception of sound—such as ringing, buzzing, humming, or hissing—in one or both ears without an external acoustic source. It is a symptom rather than a standalone disease.",
+    causesSummary:
+      "Inner-ear hair cell wear, earwax blockage, jaw/neck tension, or auditory nerve hypersensitivity alter sound signalling.",
+    causesAndRiskFactors: [
+      "Age-related or noise-induced inner-ear hearing changes",
+      "Impacted earwax, middle-ear infection, or Eustachian tube dysfunction",
+      "Temporomandibular joint (TMJ) jaw tension, neck strain, or high stress",
+      "Certain ototoxic medicines or blood pressure fluctuations",
+    ],
+    signsAndSymptoms: [
+      "Ringing, buzzing, roaring, or hissing heard predominantly in quiet environments",
+      "Difficulty falling asleep or concentrating",
+      "Heightened anxiety or irritability during loud episodes",
+    ],
+    urgentCareRedFlags: [
+      "Tinnitus accompanied by sudden hearing loss in one ear within 24–72 hours (urgent ENT steroid evaluation needed)",
+      "Pulsatile whooshing tinnitus matching your heartbeat (requires vascular imaging)",
+      "Tinnitus with vertigo, facial weakness, or ear discharge",
+    ],
+    howAssessed:
+      "Evaluation includes otoscopic earwax inspection, pure-tone audiometry, and ENT MRI if tinnitus is one-sided, pulsatile, or paired with asymmetric hearing loss.",
+    treatmentAndCareOptions:
+      "Management includes earwax removal, hearing aids/sound masking, CBT relaxation, and treating jaw/neck tension. Individualised homeopathic consultations with Dr. Noor ul Qamar support sleep and stress resilience.",
+    references: [
+      { title: "Tinnitus", source: "NHS", url: "https://www.nhs.uk/conditions/tinnitus/" },
+      { title: "Tinnitus", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/tinnitus.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "chalazion-stye-support": {
+    whatIs:
+      "A stye (hordeolum) is an acute, tender red bump at the eyelash follicle caused by minor bacterial infection, whereas a chalazion is a typically painless, firmer lump deeper in the eyelid caused by a blocked meibomian oil gland.",
+    causesSummary:
+      "Thickened meibomian oil secretions or chronic eyelid margin inflammation (blepharitis) block normal gland drainage.",
+    causesAndRiskFactors: [
+      "Chronic blepharitis (flaky/oily eyelid margins) or rosacea",
+      "Blocked meibomian oil glands or rubbing eyes with unwashed hands",
+      "Expired eye makeup or poor contact lens hygiene",
+    ],
+    signsAndSymptoms: [
+      "Painful red swelling near the eyelashes with tearing (stye)",
+      "Smooth, painless pea-sized nodule inside the eyelid (chalazion)",
+      "Mild eyelid heaviness or grittiness",
+    ],
+    urgentCareRedFlags: [
+      "Spreading redness and swelling across the entire eyelid/cheek, fever, or painful eye movement (orbital cellulitis — Hospital ER immediately!)",
+      "Blurred vision, severe eye pain, or a lump bleeding/ulcerating on the eyelid margin",
+      "Chalazion persisting without shrinking beyond several months in older adults (ophthalmology check)",
+    ],
+    howAssessed:
+      "An eye doctor or physician inspects the everted eyelid under magnification to confirm gland blockage and rule out preseptal cellulitis or atypical eyelid lesions.",
+    treatmentAndCareOptions:
+      "First-line care relies on clean warm compresses (10 minutes, 3–4 times daily) and gentle lid-margin cleansing; persistent chalazia may need minor ophthalmology drainage. Homeopathic consultations with Dr. Noor ul Qamar support recurring tendencies.",
+    references: [
+      { title: "Stye", source: "NHS", url: "https://www.nhs.uk/conditions/stye/" },
+      { title: "Chalazion", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001006.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "conjunctivitis-support": {
+    whatIs:
+      "Conjunctivitis is inflammation of the conjunctiva—the thin, clear membrane lining the inner eyelids and covering the white of the eye—commonly caused by allergies, viruses, or bacteria.",
+    causesSummary:
+      "Airborne allergens, viral upper-respiratory spread, or bacterial contamination irritate conjunctival blood vessels.",
+    causesAndRiskFactors: [
+      "Seasonal pollen, house dust mites, and pet dander (allergic conjunctivitis)",
+      "Adenovirus or other contagious viral infections",
+      "Bacterial contamination from unwashed hands, towels, or contact lenses",
+    ],
+    signsAndSymptoms: [
+      "Pink or red whites of the eyes",
+      "Intense itching and clear tearing (allergic) or gritty sticky discharge (infective)",
+      "Mild eyelid puffiness without severe deep eye pain or vision loss",
+    ],
+    urgentCareRedFlags: [
+      "Moderate-to-severe eye pain, blurred vision, sensitivity to light (photophobia), or contact-lens-associated red eye (urgent ophthalmologist exam immediately!)",
+      "Thick yellow-green pus in a newborn baby's eyes (urgent emergency)",
+      "Chemical splash or foreign body trauma in the eye",
+    ],
+    howAssessed:
+      "A doctor or optometrist checks visual acuity, pupil response, and the cornea (slit lamp) to rule out keratitis, uveitis, or acute glaucoma before confirming simple conjunctivitis.",
+    treatmentAndCareOptions:
+      "Allergic conjunctivitis uses lubricating artificial tears, cold compresses, and antihistamine drops; bacterial cases may need prescribed antibiotic drops. Individualised homeopathic consultations with Dr. Noor ul Qamar support recurring allergic sensitivity.",
+    references: [
+      { title: "Conjunctivitis", source: "NHS", url: "https://www.nhs.uk/conditions/conjunctivitis/" },
+      { title: "Pink Eye (Conjunctivitis)", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/pinkeye.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "cervical-spondylosis": {
+    whatIs:
+      "Cervical spondylosis is age- and posture-related wear and tear affecting the spinal discs and facet joints of the neck (cervical spine), often causing localised neck stiffness or occasional nerve-root irritation.",
+    causesSummary:
+      "Gradual disc dehydration, bone-spur formation, and prolonged forward-head posture strain cervical muscles and joints.",
+    causesAndRiskFactors: [
+      "Natural ageing of cervical intervertebral discs and joints",
+      "Prolonged computer, smartphone ('tech neck'), or driving posture",
+      "Prior whiplash or neck strain injuries",
+    ],
+    signsAndSymptoms: [
+      "Neck pain and morning stiffness easing slightly with gentle movement",
+      "Pain radiating into the shoulder blades or base of the skull",
+      "Occasional tingling or numbness down an arm if a nerve root is irritated",
+    ],
+    urgentCareRedFlags: [
+      "Progressive arm/hand weakness, dropping objects, clumsy walking, or loss of bowel/bladder control (cervical myelopathy — urgent neurosurgical/ER assessment!)",
+      "Neck pain following a fall, road accident, or accompanied by fever",
+    ],
+    howAssessed:
+      "A physician assesses neck range of motion, arm reflexes, and strength, ordering cervical X-rays or MRI if radicular arm numbness or weakness is present.",
+    treatmentAndCareOptions:
+      "First-line care centres on physiotherapy, ergonomic workstation alignment, gentle heat, and short-term analgesics; surgery is reserved for severe nerve/cord compression. Homeopathic consultations with Dr. Noor ul Qamar support ongoing neck comfort.",
+    references: [
+      { title: "Cervical spondylosis", source: "NHS", url: "https://www.nhs.uk/conditions/cervical-spondylosis/" },
+      { title: "Cervical Spondylosis", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/000436.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "frozen-shoulder": {
+    whatIs:
+      "Frozen shoulder (adhesive capsulitis) is a condition in which the connective-tissue capsule surrounding the shoulder joint thickens and tightens, causing progressive stiffness and deep aching pain.",
+    causesSummary:
+      "Capsular inflammation leads to fibrous adhesions that restrict both active and passive shoulder rotation.",
+    causesAndRiskFactors: [
+      "Prolonged shoulder immobility after arm fracture, stroke, or surgery",
+      "Diabetes mellitus (significantly higher incidence) and thyroid disorders",
+      "Idiopathic capsular inflammation most common between ages 40 and 60",
+    ],
+    signsAndSymptoms: [
+      "Freezing stage: worsening deep shoulder ache, especially at night",
+      "Frozen stage: marked stiffness limiting overhead reach and external rotation",
+      "Thawing stage: gradual improvement in range of motion over months",
+    ],
+    urgentCareRedFlags: [
+      "Left shoulder pain accompanied by chest tightness, jaw pain, sweating, or shortness of breath (possible heart attack — call emergency services immediately!)",
+      "Sudden inability to lift the arm after a fall (possible rotator cuff tear or fracture)",
+      "Hot, red, swollen joint with fever (septic arthritis)",
+    ],
+    howAssessed:
+      "A doctor examines both active and passive shoulder rotation (loss of passive external rotation is classic) and orders X-ray or ultrasound to rule out arthritis or rotator cuff tears, plus glucose/thyroid screening.",
+    treatmentAndCareOptions:
+      "Treatment combines targeted physiotherapy, heat, analgesics, or intra-articular steroid injections for severe early pain. Homeopathic consultations with Dr. Noor ul Qamar support pain comfort and constitutional recovery.",
+    references: [
+      { title: "Frozen shoulder", source: "NHS", url: "https://www.nhs.uk/conditions/frozen-shoulder/" },
+      { title: "Frozen Shoulder", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/000455.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "plantar-fasciitis": {
+    whatIs:
+      "Plantar fasciitis is inflammation and micro-degeneration of the plantar fascia—the thick band of fibrous tissue running across the bottom of the foot connecting the heel bone to the toes.",
+    causesSummary:
+      "Repetitive tension overloads the fascia insertion at the heel, creating tiny micro-tears.",
+    causesAndRiskFactors: [
+      "Prolonged standing on hard floors or sudden increase in walking/running",
+      "Flat feet, high arches, or tight Achilles tendons and calf muscles",
+      "Unsupportive flat slippers or worn-out shoes, and excess body weight",
+    ],
+    signsAndSymptoms: [
+      "Stabbing pain under the inner heel on the first steps in the morning",
+      "Pain easing slightly after walking a few minutes, then aching after long standing",
+      "Tenderness when pressing the bottom of the heel",
+    ],
+    urgentCareRedFlags: [
+      "Sudden severe heel pain after a jump/fall with inability to bear weight",
+      "Numbness, burning tingling in the foot sole, or foot ulcer in a diabetic patient",
+      "Redness, warmth, and swelling over the back of the heel",
+    ],
+    howAssessed:
+      "Diagnosis is clinical via tenderness at the medial heel tubercle and arch stretch; X-rays or ultrasound are only ordered to exclude stress fractures or nerve entrapment.",
+    treatmentAndCareOptions:
+      "Cornerstone recovery includes cushioned arch-supportive footwear, daily calf/plantar stretching, ice massage, and weight offloading. Homeopathic consultations with Dr. Noor ul Qamar offer supportive heel comfort care.",
+    references: [
+      { title: "Plantar fasciitis", source: "NHS", url: "https://www.nhs.uk/conditions/plantar-fasciitis/" },
+      { title: "Plantar Fasciitis", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/007021.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "carpal-tunnel-syndrome": {
+    whatIs:
+      "Carpal tunnel syndrome occurs when the median nerve becomes compressed as it passes through the narrow carpal tunnel passageway on the palm side of the wrist, causing tingling, numbness, and hand weakness.",
+    causesSummary:
+      "Tissue swelling inside the rigid carpal tunnel squeezes the median nerve and reduces its blood supply.",
+    causesAndRiskFactors: [
+      "Repetitive wrist flexion, vibrating tools, or prolonged poor keyboard ergonomics",
+      "Fluid retention during pregnancy",
+      "Hypothyroidism, diabetes, or rheumatoid arthritis wrist inflammation",
+      "Prior wrist fracture narrowing the tunnel space",
+    ],
+    signsAndSymptoms: [
+      "Tingling, burning, or numbness in the thumb, index, middle, and half of the ring finger",
+      "Night-time waking with hand pain relieved by shaking the hand",
+      "Clumsiness or dropping small objects as grip weakens",
+    ],
+    urgentCareRedFlags: [
+      "Visible wasting (flattening) of the thumb-base muscle or constant loss of finger sensation (needs urgent nerve conduction study & surgical decompression evaluation)",
+      "Sudden hand weakness accompanied by slurred speech or facial droop (ER immediately)",
+    ],
+    howAssessed:
+      "A doctor tests sensation, Phalen's/Tinel's signs, and thumb strength, and may order nerve conduction studies (NCS/EMG) or wrist ultrasound and thyroid/glucose blood checks.",
+    treatmentAndCareOptions:
+      "Early cases often respond to neutral night-time wrist splints, ergonomic adjustments, and treating thyroid/fluid drivers; severe persistent compression benefits from carpal tunnel release surgery. Homeopathic consultations with Dr. Noor ul Qamar support symptom comfort.",
+    references: [
+      { title: "Carpal tunnel syndrome", source: "NHS", url: "https://www.nhs.uk/conditions/carpal-tunnel-syndrome/" },
+      { title: "Carpal Tunnel Syndrome", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/carpaltunnelsyndrome.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "tennis-elbow": {
+    whatIs:
+      "Tennis elbow (lateral epicondylitis) is an overuse tendon condition affecting the extensor tendon attachment on the outside bony prominence of the elbow, causing localised pain during gripping and wrist extension.",
+    causesSummary:
+      "Repetitive forearm muscle contractions create microscopic wear in the common extensor tendon.",
+    causesAndRiskFactors: [
+      "Repetitive gripping, lifting, typing, painting, or kitchen/manual work",
+      "Racquet sports with poor technique or heavy equipment",
+      "Sudden unaccustomed physical chores in adults aged 35–55",
+    ],
+    signsAndSymptoms: [
+      "Aching or burning pain over the outer elbow bone",
+      "Pain triggered by lifting a cup, turning a key, or shaking hands",
+      "Morning forearm stiffness and weakened grip",
+    ],
+    urgentCareRedFlags: [
+      "Inability to bend or straighten the elbow after a fall or visible joint deformity",
+      "Hot, red, markedly swollen elbow joint with fever",
+      "Numbness or tingling spreading into the fingers",
+    ],
+    howAssessed:
+      "Diagnosis is clinical by palpating the lateral epicondyle and testing resisted wrist/middle-finger extension; X-ray or ultrasound is occasionally used to exclude joint arthritis.",
+    treatmentAndCareOptions:
+      "Most cases improve over months with activity modification, physiotherapy eccentric loading, and counterforce bracing. Individualised homeopathic consultations with Dr. Noor ul Qamar support tendon comfort and recovery.",
+    references: [
+      { title: "Tennis elbow", source: "NHS", url: "https://www.nhs.uk/conditions/tennis-elbow/" },
+      { title: "Tennis Elbow", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/000449.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "fibromyalgia-support": {
+    whatIs:
+      "Fibromyalgia is a chronic central pain-processing condition characterised by widespread musculoskeletal pain, heightened tenderness, persistent fatigue, non-restorative sleep, and cognitive difficulty ('fibro-fog').",
+    causesSummary:
+      "Amplified pain signalling within the central nervous system lowers pain thresholds alongside sleep and stress dysregulation.",
+    causesAndRiskFactors: [
+      "Altered central pain amplification in brain and spinal cord pathways",
+      "Triggered or worsened by severe physical trauma, viral illness, or prolonged psychological stress",
+      "Genetic susceptibility and overlapping sleep disorders or IBS",
+    ],
+    signsAndSymptoms: [
+      "Widespread aching across upper and lower body lasting >3 months",
+      "Extreme fatigue and waking unrefreshed",
+      "Difficulty concentrating, memory lapses, headaches, and heightened sensory sensitivity",
+    ],
+    urgentCareRedFlags: [
+      "New severe joint swelling, morning stiffness >1 hour, or high fever (must rule out rheumatoid arthritis, lupus, or polymyalgia)",
+      "Severe unexplained weight loss or progressive muscle weakness",
+      "Severe depressive hopelessness or thoughts of self-harm",
+    ],
+    howAssessed:
+      "A doctor diagnoses fibromyalgia clinically using symptom-severity and widespread-pain criteria after blood tests (CBC, ESR/CRP, TSH, vitamin D) rule out inflammatory, endocrine, or autoimmune mimics.",
+    treatmentAndCareOptions:
+      "Multidisciplinary care combines gentle graded aerobic exercise, sleep hygiene, psychological/CBT support, and prescribed nerve-pain modulators when needed. Individualised homeopathic consultations with Dr. Noor ul Qamar provide calm constitutional support.",
+    references: [
+      { title: "Fibromyalgia", source: "NHS", url: "https://www.nhs.uk/conditions/fibromyalgia/" },
+      { title: "Fibromyalgia", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/fibromyalgia.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "bells-palsy-support": {
+    whatIs:
+      "Bell's palsy is a sudden, temporary weakness or paralysis of the muscles on one side of the face caused by acute inflammation and swelling of the 7th cranial (facial) nerve.",
+    causesSummary:
+      "Viral reactivation (commonly HSV-1) causes nerve swelling inside its narrow bony canal near the ear.",
+    causesAndRiskFactors: [
+      "Idiopathic facial nerve inflammation often linked to viral reactivation",
+      "Higher risk during pregnancy, diabetes, or following upper-respiratory viral illness",
+    ],
+    signsAndSymptoms: [
+      "Rapid weakness or drooping on one side of the face (including forehead)",
+      "Difficulty closing the affected eye, watering, or dry eye irritation",
+      "Drooling, altered taste, and ache behind the ear",
+    ],
+    urgentCareRedFlags: [
+      "Sudden facial droop WITH arm weakness, leg weakness, slurred speech, confusion, or inability to raise the forehead normally (possible stroke — Hospital ER immediately!)",
+      "Acute Bell's palsy onset within 72 hours (see a physician urgently for oral corticosteroids and eye protection drops!)",
+      "Vesicular rash inside the ear canal (Ramsay Hunt syndrome requiring urgent antivirals)",
+    ],
+    howAssessed:
+      "A doctor immediately differentiates peripheral Bell's palsy from central stroke (examining forehead movement, limbs, and speech), checks the ear for vesicles, and orders MRI/tests only if atypical.",
+    treatmentAndCareOptions:
+      "Prompt oral prednisolone within 72 hours plus strict lubricating eye drops/taping to protect the cornea are the medical standard. Individualised homeopathic consultations with Dr. Noor ul Qamar offer supportive recovery care alongside eye protection.",
+    references: [
+      { title: "Bell's palsy", source: "NHS", url: "https://www.nhs.uk/conditions/bells-palsy/" },
+      { title: "Bell's Palsy", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/bellspalsy.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "ganglion-cyst-support": {
+    whatIs:
+      "A ganglion cyst is a benign, non-cancerous, fluid-filled sac that forms along a tendon sheath or joint capsule—most commonly on the back or inner side of the wrist, or occasionally on the fingers or top of the foot.",
+    causesSummary:
+      "Thick jelly-like synovial lubricating fluid leaks out through a tiny weak spot in the joint capsule or tendon sheath.",
+    causesAndRiskFactors: [
+      "Minor repetitive wrist joint strain or tendon micro-irritation",
+      "Most common in women aged 20 to 40 and gymnasts/keyboard workers",
+      "Underlying finger joint wear (mucous cysts near fingernails in older adults)",
+    ],
+    signsAndSymptoms: [
+      "Visible smooth, firm-to-spongy round lump near a wrist joint",
+      "Size may fluctuate with activity or rest",
+      "Usually painless, though may ache or tingle if pressing on a nearby nerve",
+    ],
+    urgentCareRedFlags: [
+      "Hard, irregular, rapidly growing lump or pain radiating with finger numbness/coldness (needs orthopedic ultrasound/MRI)",
+      "Redness, heat, pus, or fever over the bump",
+    ],
+    howAssessed:
+      "A clinician diagnoses a ganglion cyst by physical exam and transillumination (shining a small penlight through the fluid), using ultrasound if deep or uncertain.",
+    treatmentAndCareOptions:
+      "Painless cysts can simply be observed safely; painful or movement-limiting cysts may be managed with wrist splinting, medical aspiration, or surgical excision. Homeopathic consultations with Dr. Noor ul Qamar provide supportive non-invasive care.",
+    references: [
+      { title: "Ganglion cyst", source: "NHS", url: "https://www.nhs.uk/conditions/ganglion/" },
+      { title: "Ganglion cyst", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001233.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "bedwetting-enuresis": {
+    whatIs:
+      "Nocturnal enuresis (bedwetting) is involuntary urination during sleep in children aged 5 years or older—a common developmental stage affecting roughly 15% of 5-year-olds and gradually resolving in most children.",
+    causesSummary:
+      "Deep sleep arousal thresholds, smaller functional nighttime bladder capacity, low nighttime antidiuretic hormone (ADH), or hidden constipation combine.",
+    causesAndRiskFactors: [
+      "Deep sleep preventing awakening when the bladder signals fullness",
+      "Genetic family history (common when a parent experienced childhood bedwetting)",
+      "Chronic hidden constipation pressing on the bladder",
+      "Lower nighttime vasopressin (ADH) output or secondary triggers (UTI, diabetes, stress)",
+    ],
+    signsAndSymptoms: [
+      "Involuntary wetting during night-time sleep without waking",
+      "Occasional daytime urgency if constipation or bladder overactivity coexists",
+    ],
+    urgentCareRedFlags: [
+      "Sudden return of bedwetting after 6+ dry months (secondary enuresis — check for UTI, diabetes, or constipation)",
+      "Excessive thirst, frequent daytime urination, weight loss, or lethargy (rule out Type 1 diabetes promptly)",
+      "Painful urination, daytime wetting/dribbling, or chronic constipation",
+    ],
+    howAssessed:
+      "A paediatrician takes a voiding and bowel history, performs a physical exam, and runs a urinalysis to rule out urinary tract infection or diabetes.",
+    treatmentAndCareOptions:
+      "First-line support uses supportive positive reinforcement, daytime hydration (tapering before bed), treating constipation, and enuresis alarms or prescribed desmopressin when needed. Homeopathic consultations with Dr. Noor ul Qamar offer gentle pediatric support.",
+    references: [
+      { title: "Bedwetting in children", source: "NHS", url: "https://www.nhs.uk/conditions/bedwetting/" },
+      { title: "Bedwetting", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001556.htm" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "adhd-focus-support": {
+    whatIs:
+      "Attention-Deficit/Hyperactivity Disorder (ADHD) is a neurodevelopmental condition characterised by persistent patterns of inattention, hyperactivity, and/or impulsivity across multiple settings (home and school) that interfere with daily functioning.",
+    causesSummary:
+      "Genetic neurodevelopmental wiring affecting prefrontal executive-function networks interacts with environmental factors.",
+    causesAndRiskFactors: [
+      "Strong inherited genetic predisposition affecting dopamine/norepinephrine pathways",
+      "Premature birth or early developmental vulnerabilities",
+      "Aggravating lifestyle factors such as sleep deprivation, excess screen stimulation, or iron deficiency",
+    ],
+    signsAndSymptoms: [
+      "Difficulty sustaining attention, losing items, or leaving tasks unfinished",
+      "Fidgeting, restlessness, or interrupting conversations",
+      "Emotional frustration and difficulty with time-management routines",
+    ],
+    urgentCareRedFlags: [
+      "Severe aggression, self-harm risk, or sudden acute behavioural regression",
+      "New staring spells or rhythmic jerking (rule out absence seizures)",
+      "Never stop prescribed ADHD medications without your child psychiatrist/paediatrician",
+    ],
+    howAssessed:
+      "A paediatrician, child psychiatrist, or clinical psychologist evaluates developmental history using standardised multi-setting rating scales (parent + teacher) and rules out hearing, vision, thyroid, sleep apnoea, or iron-deficiency mimics.",
+    treatmentAndCareOptions:
+      "Evidence-based care pairs parent behavioural training, school accommodations, and prescribed stimulant or non-stimulant medications when indicated. Individualised homeopathic consultations with Dr. Noor ul Qamar provide supportive calm and sleep-routine guidance.",
+    references: [
+      { title: "Attention deficit hyperactivity disorder (ADHD)", source: "NHS", url: "https://www.nhs.uk/conditions/attention-deficit-hyperactivity-disorder-adhd/" },
+      { title: "Attention Deficit Hyperactivity Disorder", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/attentiondeficithyperactivitydisorder.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "autism-spectrum-support": {
+    whatIs:
+      "Autism spectrum disorder (ASD) is a lifelong neurodevelopmental difference affecting how a person communicates, interacts socially, and experiences sensory input, often accompanied by focused interests and co-occurring sleep or gastrointestinal sensitivities.",
+    causesSummary:
+      "Complex genetic and early neurodevelopmental factors shape brain connectivity and sensory processing.",
+    causesAndRiskFactors: [
+      "Multifactorial genetic variations influencing early brain development",
+      "Co-occurring gastrointestinal motility, selective eating, or sleep-rhythm challenges",
+    ],
+    signsAndSymptoms: [
+      "Differences in verbal/non-verbal social communication and eye contact",
+      "Sensory sensitivities (sound, light, textures) and preference for predictable routines",
+      "Common co-occurring constipation, reflux, or fragmented sleep",
+    ],
+    urgentCareRedFlags: [
+      "Any sudden loss of previously acquired speech or motor skills, or suspected seizures (urgent paediatric neurology referral)",
+      "Severe self-injurious behaviour or acute distress",
+      "Beware of any practitioner promising to reverse or eliminate autism—autism is a lifelong neurodevelopmental profile",
+    ],
+    howAssessed:
+      "Diagnosis is performed by developmental paediatricians, child psychiatrists, or multidisciplinary autism teams using standardised developmental observations and hearing/medical screening.",
+    treatmentAndCareOptions:
+      "Core support centres on early speech-language therapy, occupational/sensory therapy, and tailored educational support. Individualised homeopathic consultations with Dr. Noor ul Qamar provide ethical supportive care for sleep and digestive comfort.",
+    references: [
+      { title: "Autism", source: "NHS", url: "https://www.nhs.uk/conditions/autism/" },
+      { title: "Autism Spectrum Disorder", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/autismspectrumdisorder.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "obesity-metabolic-wellness": {
+    whatIs:
+      "Obesity and metabolic syndrome involve excess body fat accumulation that increases strain on blood sugar regulation, blood pressure, liver fat, and weight-bearing joints, driven by interacting genetic, hormonal, dietary, and lifestyle factors.",
+    causesSummary:
+      "Sustained energy imbalance interacts with insulin resistance, sleep debt, stress cortisol, and endocrine slowdowns.",
+    causesAndRiskFactors: [
+      "Calorie-dense refined carbohydrates, sugary drinks, and sedentary work hours",
+      "Endocrine contributors including hypothyroidism, PCOS, or Cushing's",
+      "Chronic poor sleep (<6 hours) and stress-driven appetite hormones",
+      "Certain medications such as steroids or some antidepressants",
+    ],
+    signsAndSymptoms: [
+      "Elevated BMI or central abdominal waist circumference",
+      "Daytime fatigue, afternoon energy crashes, and exertional breathlessness",
+      "Associated knee/back ache, snoring, or fatty liver on ultrasound",
+    ],
+    urgentCareRedFlags: [
+      "Rapid unexplained swelling of legs/face or sudden shortness of breath",
+      "Severe snoring with daytime falling asleep (screen for sleep apnoea)",
+      "Avoid unregulated 'weight-loss' pills or hidden steroid/stimulant powders",
+    ],
+    howAssessed:
+      "Clinicians measure BMI, waist circumference, and blood pressure, and order fasting glucose/HbA1c, lipid profile, TSH, and liver function tests to assess metabolic risk.",
+    treatmentAndCareOptions:
+      "Evidence-based care centres on structured nutrition, regular physical activity, behavioural support, and medical/bariatric therapies when clinically indicated. Homeopathic consultations with Dr. Noor ul Qamar support metabolic habits and coexisting thyroid/digestive wellness.",
+    references: [
+      { title: "Obesity", source: "NHS", url: "https://www.nhs.uk/conditions/obesity/" },
+      { title: "Obesity", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/obesity.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "hyperthyroidism-support": {
+    whatIs:
+      "Hyperthyroidism (overactive thyroid) occurs when the thyroid gland produces excess thyroid hormones (T3 and T4), accelerating the body's metabolism and affecting heart rate, temperature regulation, weight, and mood.",
+    causesSummary:
+      "Autoimmune thyroid stimulation (Graves' disease) or autonomous thyroid nodules drive excess hormone output.",
+    causesAndRiskFactors: [
+      "Graves' disease (autoimmune antibodies stimulating the thyroid)",
+      "Toxic multinodular goitre or single hyperfunctioning thyroid nodule",
+      "Thyroiditis (temporary inflammation releasing stored thyroid hormone)",
+    ],
+    signsAndSymptoms: [
+      "Rapid or pounding heartbeat (palpitations) and fine hand tremors",
+      "Unexplained weight loss despite increased appetite",
+      "Heat intolerance, excessive sweating, anxiety, and insomnia",
+      "Neck swelling (goitre) or frequent bowel movements",
+    ],
+    urgentCareRedFlags: [
+      "Very rapid pounding heart (>120 bpm at rest), high fever, confusion, or severe agitation (thyroid storm — Hospital ER immediately!)",
+      "Never stop prescribed carbimazole, methimazole, PTU, or beta-blockers abruptly without your endocrinologist",
+      "Bulging eyes with vision changes or severe eye pain (Graves' ophthalmopathy)",
+    ],
+    howAssessed:
+      "Diagnosis relies on blood tests showing suppressed TSH with elevated Free T4/Free T3, thyroid receptor antibodies (TRAb), and thyroid ultrasound or radioiodine uptake scan.",
+    treatmentAndCareOptions:
+      "Standard endocrinology treatments include antithyroid drugs (carbimazole/methimazole), beta-blockers for heart-rate control, radioiodine, or thyroid surgery. Homeopathic consultations with Dr. Noor ul Qamar offer supportive anxiety and sleep care alongside prescribed therapy.",
+    references: [
+      { title: "Overactive thyroid (hyperthyroidism)", source: "NHS", url: "https://www.nhs.uk/conditions/overactive-thyroid-hyperthyroidism/" },
+      { title: "Hyperthyroidism", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/hyperthyroidism.html" },
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },

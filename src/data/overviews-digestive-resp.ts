@@ -94,37 +94,6 @@ export const OVERVIEWS_DIGESTIVE_RESP: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  gastritis: {
-    whatIs:
-      "Gastritis is inflammation or irritation of the protective inner lining of the stomach (gastric mucosa). It can start suddenly (acute gastritis) or develop gradually over time (chronic gastritis), potentially increasing ulcer risk if untreated.",
-    causesSummary:
-      "Most cases trace back to bacterial infection or medication irritation, though autoimmune and unknown contributors also exist.",
-    causesAndRiskFactors: [
-      "Helicobacter pylori (H. pylori) bacterial stomach infection",
-      "Frequent use of NSAID painkillers (such as ibuprofen, diclofenac, or aspirin)",
-      "Excessive alcohol consumption, severe physiological stress, or bile reflux",
-      "Autoimmune gastritis affecting intrinsic factor and vitamin B12 absorption",
-    ],
-    signsAndSymptoms: [
-      "Gnawing or burning ache in the upper central abdomen",
-      "Nausea, bloating, or feeling uncomfortably full quickly after eating",
-      "Belching or mild loss of appetite",
-    ],
-    urgentCareRedFlags: [
-      "Vomiting fresh red blood or dark coffee-ground material",
-      "Black, sticky, tar-like stools or unexplained dizziness and fainting",
-      "Sudden severe rigid stomach pain, persistent intractable vomiting, or unintentional weight loss (urgent cancer/perforation exclusion needed)",
-    ],
-    howAssessed:
-      "A physician checks medication history and arranges non-invasive H. pylori screening (stool antigen or urea breath test), complete blood count, and upper GI endoscopy with tissue biopsy where chronicity or alarm symptoms exist.",
-    treatmentAndCareOptions:
-      "Management depends on the root finding. Doctors treat H. pylori with targeted antibiotic eradication regimens, review and stop irritating NSAIDs where possible, and prescribe acid-suppressing medicines alongside dietary adjustments.",
-    references: [
-      { title: "Gastritis", source: "NHS", url: "https://www.nhs.uk/conditions/gastritis/" },
-      { title: "Gastritis & Gastropathy", source: "NIDDK (NIH)", url: "https://www.niddk.nih.gov/health-information/digestive-diseases/gastritis-gastropathy" },
-    ],
-    lastReviewed: LAST_MEDICALLY_REVIEWED,
-  },
   "peptic-ulcer": {
     whatIs:
       "A peptic ulcer is an open sore that develops in the lining of the stomach (gastric ulcer) or the first portion of the small intestine (duodenal ulcer) when protective mucus is eroded by stomach acid. Medical assessment and confirmed healing are vital because ulcers can bleed or perforate.",
@@ -153,37 +122,6 @@ export const OVERVIEWS_DIGESTIVE_RESP: Record<string, ConditionOverview> = {
     references: [
       { title: "Stomach ulcer", source: "NHS", url: "https://www.nhs.uk/conditions/stomach-ulcer/" },
       { title: "Peptic Ulcer", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/pepticulcer.html" },
-    ],
-    lastReviewed: LAST_MEDICALLY_REVIEWED,
-  },
-  "indigestion-dyspepsia": {
-    whatIs:
-      "Indigestion (dyspepsia) refers to recurring discomfort or fullness in the upper abdomen during or after eating. It is a symptom pattern rather than a single disease, and in many people tests reveal functional dyspepsia with sensitive stomach nerves rather than structural ulcers.",
-    causesSummary:
-      "Triggers range from eating habits and reflux to medication irritation; in functional dyspepsia, the exact cause is not fully understood.",
-    causesAndRiskFactors: [
-      "Eating too quickly, large rich meals, caffeine, or carbonated drinks",
-      "Acid reflux, gastritis, H. pylori infection, or gallbladder discomfort",
-      "Medicines such as NSAIDs, iron tablets, or certain antibiotics",
-      "Stress and heightened gut-brain nerve sensitivity",
-    ],
-    signsAndSymptoms: [
-      "Feeling uncomfortably full too early during a meal",
-      "Upper abdominal bloating, mild burning, or gassiness",
-      "Frequent belching or mild nausea",
-    ],
-    urgentCareRedFlags: [
-      "New persistent indigestion beginning at age 55 or older, or unexplained weight loss (urgent assessment to rule out upper GI malignancy)",
-      "Difficulty swallowing, persistent vomiting, or vomiting blood",
-      "Black stools, yellowing of skin/eyes, or chest pain radiating to jaw or arm",
-    ],
-    howAssessed:
-      "A doctor checks diet, medicines, and red-flag symptoms, tests for H. pylori where chronic, and refers for upper GI endoscopy or abdominal ultrasound if symptoms persist or warning signs appear.",
-    treatmentAndCareOptions:
-      "Management depends on whether an ulcer, reflux, or functional dyspepsia is found. Eating smaller slower meals, cutting trigger foods, reducing stress, H. pylori eradication, or short-course acid-reducing medicines are standard options.",
-    references: [
-      { title: "Indigestion", source: "NHS", url: "https://www.nhs.uk/conditions/indigestion/" },
-      { title: "Indigestion", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/indigestion.html" },
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
@@ -587,34 +525,245 @@ export const OVERVIEWS_DIGESTIVE_RESP: Record<string, ConditionOverview> = {
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },
-  "breathlessness-assessment-support": {
+  "ulcerative-colitis-support": {
     whatIs:
-      "Breathlessness (dyspnoea) is the uncomfortable sensation of being short of air, panting, or unable to draw a satisfying deep breath. While mild shortness of breath after intense exercise or during acute panic can be non-dangerous, new or unexplained breathlessness must always be checked promptly by a medical doctor.",
+      "Ulcerative colitis (UC) is a chronic inflammatory bowel disease (IBD) causing continuous mucosal inflammation and tiny ulcers along the inner lining of the colon and rectum, alternating between flares and remission.",
     causesSummary:
-      "Causes range from asthma, anaemia, and anxiety hyperventilation to serious heart, lung, or blood-clot emergencies.",
+      "An abnormal immune response to gut microbiota in genetically susceptible individuals drives chronic colonic inflammation.",
     causesAndRiskFactors: [
-      "Heart conditions (coronary heart disease, heart failure, arrhythmias)",
-      "Lung disorders (asthma, COPD, pneumonia, pulmonary embolism, pneumothorax)",
-      "Anaemia reducing oxygen-carrying capacity, obesity, or deconditioning",
-      "Panic attacks and anxiety-triggered hyperventilation once physical causes are excluded",
+      "Genetic susceptibility and dysregulated mucosal immune signalling",
+      "Gut microbiome alterations and prior gastrointestinal infections",
+      "Stress and NSAID painkillers triggering symptom flares",
     ],
     signsAndSymptoms: [
-      "Feeling out of breath climbing stairs or lying flat",
-      "Sensation of chest tightness or needing frequent deep sighs",
-      "Rapid shallow breathing during emotional stress or exertion",
+      "Recurring loose stools often containing blood or mucus",
+      "Urgent need to pass stool (tenesmus) and lower abdominal cramping",
+      "Fatigue, reduced appetite, unintended weight loss, and iron-deficiency anaemia",
     ],
     urgentCareRedFlags: [
-      "Sudden or rapidly worsening shortness of breath at rest — call emergency services or go to hospital ER immediately",
-      "Breathlessness paired with chest pain, pressure radiating to arm/jaw, cold sweats, or coughing up blood",
-      "One-sided calf swelling/pain with sudden breathlessness (pulmonary embolism warning), blue lips, fainting, or sudden weakness",
+      "More than 6 bloody stools per day, high fever, rapid heart rate, or severe abdominal distension (severe acute colitis — go to Hospital ER immediately!)",
+      "Never stop prescribed mesalamine, biologics, or steroids without your gastroenterologist's supervision",
+      "Signs of severe dehydration, fainting, or persistent rectal bleeding",
     ],
     howAssessed:
-      "Medical evaluation is essential first: vital signs and pulse oximetry, ECG, chest X-ray, complete blood count, D-dimer or troponin where indicated, echocardiogram, and spirometry to safely rule out cardiopulmonary causes.",
+      "Gastroenterologists confirm UC using colonoscopy with mucosal biopsies, stool calprotectin, blood inflammatory markers (CRP/ESR), CBC for anaemia, and stool cultures to exclude infections.",
     treatmentAndCareOptions:
-      "Treatment targets the confirmed medical cause—whether inhaler therapy for asthma, iron replacement for anaemia, cardiology care for heart disease, or breathing retraining and psychological support once urgent illness is ruled out.",
+      "Standard medical therapy (5-ASAs/mesalamine, corticosteroids for flares, immunomodulators, or biologics) controls mucosal inflammation. Homeopathic consultations with Dr. Noor ul Qamar offer supportive symptom and stress care alongside specialist treatment.",
     references: [
-      { title: "Shortness of breath", source: "NHS", url: "https://www.nhs.uk/conditions/shortness-of-breath/" },
-      { title: "Breathing Problems", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/breathingproblems.html" },
+      { title: "Ulcerative colitis", source: "NHS", url: "https://www.nhs.uk/conditions/ulcerative-colitis/" },
+      { title: "Ulcerative Colitis", source: "NIDDK (NIH)", url: "https://www.niddk.nih.gov/health-information/digestive-diseases/ulcerative-colitis" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "celiac-disease-support": {
+    whatIs:
+      "Celiac disease is an autoimmune digestive disorder in which eating gluten (a protein found in wheat, barley, and rye) triggers an immune attack that damages the tiny absorptive villi lining the small intestine.",
+    causesSummary:
+      "Gluten peptides provoke an autoimmune reaction in genetically predisposed people carrying HLA-DQ2 or HLA-DQ8 genes.",
+    causesAndRiskFactors: [
+      "Autoimmune response to dietary gluten in wheat, barley, and rye",
+      "Family history of celiac disease or Type 1 diabetes / autoimmune thyroiditis",
+    ],
+    signsAndSymptoms: [
+      "Chronic diarrhoea, pale foul-smelling stools, abdominal bloating, and gas",
+      "Fatigue, iron-deficiency anaemia, and vitamin D/B12 deficiencies",
+      "Poor growth or delayed puberty in children",
+      "Itchy blistering rash (dermatitis herpetiformis) in some individuals",
+    ],
+    urgentCareRedFlags: [
+      "Severe refractory diarrhoea, marked weight loss, or persistent vomiting",
+      "Do NOT reintroduce wheat/gluten — strict lifelong gluten avoidance is the only proven protection against intestinal villous damage",
+      "Severe anaemia, bone fractures, or growth faltering in children",
+    ],
+    howAssessed:
+      "Diagnosis requires serological blood tests (tTG-IgA, total IgA) while consuming gluten, often confirmed by upper endoscopy with duodenal biopsy.",
+    treatmentAndCareOptions:
+      "A strict, lifelong 100% gluten-free diet is the cornerstone treatment allowing intestinal villi to heal. Individualised homeopathic consultations with Dr. Noor ul Qamar support residual digestive sensitivity and nutritional vitality.",
+    references: [
+      { title: "Coeliac disease", source: "NHS", url: "https://www.nhs.uk/conditions/coeliac-disease/" },
+      { title: "Celiac Disease", source: "NIDDK (NIH)", url: "https://www.niddk.nih.gov/health-information/digestive-diseases/celiac-disease" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "mouth-ulcers": {
+    whatIs:
+      "Aphthous mouth ulcers (canker sores) are small, shallow, painful round or oval sores that develop on the soft tissues inside the mouth—such as the inner cheeks, lips, gums, or tongue—and are not contagious.",
+    causesSummary:
+      "Minor mucosal injury, local immune overreaction, nutritional deficits, and stress trigger transient tissue breakdown.",
+    causesAndRiskFactors: [
+      "Accidental cheek biting, sharp tooth edges, or braces irritation",
+      "Deficiencies in vitamin B12, iron, folic acid, or zinc",
+      "Stress, sleep deprivation, and acidic/spicy foods",
+      "Sodium lauryl sulphate (SLS) in toothpastes or underlying celiac/IBD",
+    ],
+    signsAndSymptoms: [
+      "Round or oval white/yellow-centred sores with a bright red border",
+      "Tingling or burning sensation before the sore opens",
+      "Sharp stinging pain when speaking, chewing, or drinking acidic liquids",
+    ],
+    urgentCareRedFlags: [
+      "Any single mouth ulcer lasting longer than 3 weeks without healing (urgent dental/ENT check required to rule out oral cancer)",
+      "High fever, widespread blistering across lips/eyes/genitals, or inability to swallow fluids",
+      "Recurrent deep ulcers paired with genital ulcers or eye inflammation (possible Behcet's disease)",
+    ],
+    howAssessed:
+      "A doctor or dentist inspects the ulcer margins and healing timeline, ordering CBC, ferritin, B12, and folate tests for chronic recurrence and biopsying any sore persisting beyond 3 weeks.",
+    treatmentAndCareOptions:
+      "Most minor ulcers heal in 7–14 days with salt-water rinses, SLS-free toothpaste, and soothing topical gels. Individualised homeopathic consultations with Dr. Noor ul Qamar address recurrence and digestive/nutritional balance.",
+    references: [
+      { title: "Mouth ulcers", source: "NHS", url: "https://www.nhs.uk/conditions/mouth-ulcers/" },
+      { title: "Canker Sores", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/cankersores.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "diverticulitis-support": {
+    whatIs:
+      "Diverticulosis is the presence of small bulging pouches (diverticula) in the muscular wall of the large intestine; diverticulitis occurs when one or more of these pouches become inflamed or infected.",
+    causesSummary:
+      "Chronic high colonic pressure from low-fibre diets and constipation contributes to pouch formation and bacterial trapping.",
+    causesAndRiskFactors: [
+      "Low dietary fibre, chronic constipation, and ageing",
+      "Sedentary lifestyle, obesity, and smoking",
+      "Frequent NSAID or steroid use increasing complication risk",
+    ],
+    signsAndSymptoms: [
+      "Persistent pain usually in the lower left side of the abdomen",
+      "Fever, nausea, bloating, and sudden change in bowel habits (constipation or diarrhoea)",
+      "Mild tenderness and cramping in uncomplicated diverticular disease",
+    ],
+    urgentCareRedFlags: [
+      "Sudden severe left lower abdominal pain with fever, chills, vomiting, or rigid abdomen (acute diverticulitis/perforation — Hospital ER immediately!)",
+      "Bright red rectal bleeding or inability to pass gas or stool",
+    ],
+    howAssessed:
+      "Clinicians evaluate acute pain with blood counts (WBC/CRP) and abdominal CT scan; colonoscopy is performed several weeks after recovery to rule out other colonic pathology.",
+    treatmentAndCareOptions:
+      "Acute diverticulitis requires physician-guided bowel rest, clear liquids, and antibiotics when indicated, followed by high-fibre nutrition in remission. Individualised homeopathic consultations with Dr. Noor ul Qamar support bowel comfort in remission.",
+    references: [
+      { title: "Diverticular disease and diverticulitis", source: "NHS", url: "https://www.nhs.uk/conditions/diverticular-disease-and-diverticulitis/" },
+      { title: "Diverticular Disease", source: "NIDDK (NIH)", url: "https://www.niddk.nih.gov/health-information/digestive-diseases/diverticular-disease" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "adenoids-support": {
+    whatIs:
+      "Adenoids are a patch of lymphatic immune tissue high behind the nose and roof of the mouth. In children, frequent infections or allergies can cause them to swell (adenoid hypertrophy), partially blocking nasal airflow and Eustachian tube drainage.",
+    causesSummary:
+      "Repeated viral or bacterial upper-respiratory exposure and allergic inflammation enlarge adenoid lymphoid tissue.",
+    causesAndRiskFactors: [
+      "Recurrent childhood colds, sinus infections, and throat infections",
+      "Allergic rhinitis and environmental dust/smoke exposure",
+      "Normal early-childhood immune hypertrophy (peaking ages 3–7 before shrinking)",
+    ],
+    signsAndSymptoms: [
+      "Chronic nasal blockage forcing habitual mouth breathing",
+      "Noisy breathing, snoring, or dry cracked lips upon waking",
+      "Hyponasal ('blocked-nose') voice quality",
+      "Recurrent ear infections or muffled hearing from Eustachian tube blockage",
+    ],
+    urgentCareRedFlags: [
+      "Pauses in breathing during sleep (obstructive sleep apnoea), gasping, or daytime extreme sleepiness",
+      "Failure to thrive, severe swallowing difficulty, or recurrent ear infections threatening hearing",
+      "High fever with neck stiffness or severe breathing distress",
+    ],
+    howAssessed:
+      "An ENT specialist or paediatrician checks nasal airflow, throat, and eardrums, sometimes using lateral neck X-ray or flexible nasendoscopy and sleep assessment if apnoea is suspected.",
+    treatmentAndCareOptions:
+      "Medical management includes nasal saline, intranasal corticosteroid sprays, treating allergies, or adenoidectomy when sleep apnoea or chronic glue ear persists. Homeopathic consultations with Dr. Noor ul Qamar support upper-respiratory resilience.",
+    references: [
+      { title: "Adenoids and adenoidectomy", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/003011.htm" },
+      { title: "Enlarged adenoids", source: "Mayo Clinic", url: "https://www.mayoclinic.org/diseases-conditions/enlarged-adenoids/symptoms-causes/syc-20350592" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "nasal-polyps-support": {
+    whatIs:
+      "Nasal polyps are soft, painless, benign teardrops of swollen mucous membrane lining the nasal passages and paranasal sinuses, most often linked to chronic eosinophilic or allergic sinus inflammation.",
+    causesSummary:
+      "Long-standing mucosal inflammation causes fluid accumulation and painless tissue outgrowths inside the sinuses.",
+    causesAndRiskFactors: [
+      "Chronic rhinosinusitis, asthma, and allergic fungal sinus sensitivity",
+      "Aspirin-exacerbated respiratory disease (AERD)",
+      "Genetic susceptibility and environmental irritant exposure",
+    ],
+    signsAndSymptoms: [
+      "Persistent nasal stuffiness and mouth breathing",
+      "Diminished or absent sense of smell and dull taste",
+      "Runny nose, thick post-nasal drip, and facial/forehead pressure",
+      "Snoring and sleep disturbance",
+    ],
+    urgentCareRedFlags: [
+      "One-sided nasal blockage with blood-stained discharge, facial numbness, or double vision (requires urgent ENT endoscopy/CT)",
+      "Severe sudden headache, high fever, or swelling around an eye",
+      "Asthma attacks triggered by aspirin/NSAIDs (Samter's triad — avoid NSAIDs and alert your physician)",
+    ],
+    howAssessed:
+      "An ENT specialist diagnoses nasal polyps via anterior rhinoscopy or nasal endoscopy and orders a sinus CT scan to map sinus involvement and exclude unilateral masses.",
+    treatmentAndCareOptions:
+      "First-line medical care uses saline nasal rinses, intranasal corticosteroid sprays, short oral steroid courses, or targeted biologics/endoscopic surgery. Homeopathic consultations with Dr. Noor ul Qamar support mucosal allergy balance.",
+    references: [
+      { title: "Nasal polyps", source: "NHS", url: "https://www.nhs.uk/conditions/nasal-polyps/" },
+      { title: "Nasal Polyps", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/nasalpolyps.html" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "deviated-nasal-septum-support": {
+    whatIs:
+      "A deviated nasal septum occurs when the thin wall of cartilage and bone separating the left and right nostrils is shifted off-centre, narrowing one nasal passage and sometimes predisposing to turbinate swelling and sinus congestion.",
+    causesSummary:
+      "Septal deviation may be present from birth or follow a childhood or adult nasal impact.",
+    causesAndRiskFactors: [
+      "Congenital developmental asymmetry",
+      "Prior nose injury from sports, falls, or accidents",
+      "Overlapping allergic rhinitis swelling the nasal turbinates and worsening blockage",
+    ],
+    signsAndSymptoms: [
+      "Narrowed airflow through one nostril, worse during colds or allergies",
+      "Noisy breathing during sleep, snoring, or dry morning throat",
+      "Recurrent sinus pressure or occasional crusting and minor nosebleeds",
+    ],
+    urgentCareRedFlags: [
+      "Severe facial trauma, sudden bridge deformity, or septal haematoma after injury",
+      "Frequent heavy unexplained nosebleeds or unilateral foul/bloody discharge",
+      "Severe obstructive sleep apnoea",
+    ],
+    howAssessed:
+      "An ENT clinician inspects the internal nasal septum with a speculum or endoscope to separate fixed structural deviation from reversible mucosal swelling.",
+    treatmentAndCareOptions:
+      "Mild symptoms are managed by treating mucosal swelling (saline rinses, allergy control); severe fixed obstruction is corrected surgically via septoplasty. Homeopathic consultations with Dr. Noor ul Qamar address coexisting allergic congestion.",
+    references: [
+      { title: "Deviated septum", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/001600.htm" },
+      { title: "Deviated septum", source: "Mayo Clinic", url: "https://www.mayoclinic.org/diseases-conditions/deviated-septum/symptoms-causes/syc-20351710" },
+    ],
+    lastReviewed: LAST_MEDICALLY_REVIEWED,
+  },
+  "allergic-pharyngitis-throat-care": {
+    whatIs:
+      "Allergic pharyngitis is chronic irritation and inflammation of the back of the throat (pharynx) triggered by inhaled allergens or post-nasal mucus drip rather than an acute bacterial infection.",
+    causesSummary:
+      "Airborne dust, pollen, cold dry air, or silent acid reflux repeatedly irritate delicate throat mucosa.",
+    causesAndRiskFactors: [
+      "Allergic rhinitis causing chronic post-nasal drip down the throat",
+      "Dust mites, smoke, air-conditioning dryness, and seasonal pollen",
+      "Laryngopharyngeal acid reflux (silent reflux) or voice strain",
+    ],
+    signsAndSymptoms: [
+      "Scratchy, dry, or tickling sensation in the throat",
+      "Frequent throat clearing and dry hacking cough worse in the morning or night",
+      "Mild soreness without high fever or swollen pus-covered tonsils",
+    ],
+    urgentCareRedFlags: [
+      "High fever, white pus spots on tonsils, swollen tender neck glands, or severe pain swallowing (needs strep throat evaluation)",
+      "Drooling, muffled 'hot-potato' voice, or difficulty breathing/opening the mouth (peritonsillar abscess/epiglottitis — ER immediately!)",
+      "Hoarseness lasting longer than 3 weeks in an adult",
+    ],
+    howAssessed:
+      "A clinician examines the throat and nasal passages to check for post-nasal cobblestoning and rule out bacterial strep pharyngitis (using rapid strep/culture if fever or exudates are present).",
+    treatmentAndCareOptions:
+      "Care targets the underlying nasal drip or reflux trigger with saline rinses, allergen reduction, warm gargles, and antihistamines when needed. Homeopathic consultations with Dr. Noor ul Qamar support upper-airway allergy resilience.",
+    references: [
+      { title: "Sore throat", source: "NHS", url: "https://www.nhs.uk/conditions/sore-throat/" },
+      { title: "Pharyngitis - sore throat", source: "MedlinePlus (NIH)", url: "https://medlineplus.gov/ency/article/000655.htm" },
     ],
     lastReviewed: LAST_MEDICALLY_REVIEWED,
   },

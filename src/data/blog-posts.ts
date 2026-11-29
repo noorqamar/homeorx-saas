@@ -129,7 +129,7 @@ export const BLOG_POSTS: BlogPost[] = [
     coverImageAlt: "Calm consultation about gut health and digestive comfort",
     excerpt:
       "Bloating, acidity, and irregular bowel habits are common, but they should not be your everyday normal. Learn how to differentiate functional digestive distress from serious medical red flags.",
-    relatedTreatmentSlugs: ["acidity-gerd", "ibs", "constipation", "gastritis"],
+    relatedTreatmentSlugs: ["acidity-gerd", "ibs", "constipation", "ulcerative-colitis-support"],
     keyTakeaways: [
       "The gut-brain axis is a two-way superhighway influenced heavily by emotional tension.",
       "Relying on daily over-the-counter antacids or harsh laxatives can create long-term dependence.",

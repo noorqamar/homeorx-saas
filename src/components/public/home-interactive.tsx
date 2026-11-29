@@ -19,7 +19,7 @@ export function HeroSidebarAccordion() {
       image: "/images/doctor-consultation.jpg",
     },
     {
-      title: "66+ Evidence-Based Guides",
+      title: "101+ Evidence-Based Guides",
       desc: "Explore clear medical overviews, red-flag warnings, diagnostic assessments, and references across every specialty.",
       href: "/treatments",
       bg: "bg-[#4d5fcb]",

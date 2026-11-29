@@ -20,7 +20,7 @@ export default function NotFound() {
           </h1>
 
           <p className="text-sm text-[#595959] leading-relaxed">
-            The page you requested may have moved or the link may be misspelled. Explore our 66
+            The page you requested may have moved or the link may be misspelled. Explore our 101
             evidence-informed treatment guides or schedule a private consultation with Dr. Noor ul Qamar.
           </p>
 
