@@ -13,7 +13,7 @@
 - **Primary Canonical Domain**: `https://dr.noorulqamar.com`
 - **Total Tracked Directories**: 20+
 - **Total Tracked Files**: 45+
-- **Last Synchronized**: 2026-11-29 (Compact `max-w-6xl` single-view layout, single-line mobile utility bar, clean light-sky vertical studio portrait `dr-noorul-qamar-studio.jpg`, added dedicated `/mens-health` wing & navigation tab)
+- **Last Synchronized**: 2026-11-30 (Audited and replaced 10 mismatched/duplicate treatment primary images across all 101 conditions; standardized 30-minute consultation slots `CONSULTATION_SLOTS` across clinic booking forms)
 
 ---
 
@@ -38,7 +38,7 @@
 | File Path | Description | Role |
 | :--- | :--- | :--- |
 | `public/images/dr-noorul-qamar-studio.jpg` | Official Doctor Portrait | High-resolution studio portrait of Dr. Noor ul Qamar (926x1024) in medical coat & stethoscope with clean soft light ice-blue backdrop |
-| `public/images/treatments/` | 132 Unique Clinical Visuals | 66 unique primary clinical pathology photographs (`{slug}-primary.webp`) + 66 unique secondary diagnostic/consultation visuals (`{slug}-secondary.webp`) — strict gender alignment & zero duplication |
+| `public/images/treatments/` | 202+ Clinical Visuals | Disease-specific primary photographs (`{slug}-primary.webp`) and supporting diagnostic/consultation visuals (`{slug}-secondary.webp`) for all 101 conditions |
 | `CLINICAL_IMAGE_AUDIT_REPORT.md` | Master Clinical Image Audit Report | Audit verification ledger covering all 148 active site visuals with MD5 uniqueness validation (`0` duplicates) |
 | `public/images/kits/` | 6 Unique Disease Kit Visuals | Condition-specific clinical visuals (`{slug}.webp`) for Hair Care, Skin Wellness, PCOS, Digestive, Respiratory, and Joint kits |
 | `public/images/blog/` | 5 Unique Health Blog Visuals | Unique clinical cover visuals (`{slug}.webp`) matching the 5 active articles in `src/data/blog-posts.ts` |
