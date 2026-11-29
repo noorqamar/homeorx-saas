@@ -54,6 +54,48 @@ export default function HomePage() {
   const featuredBlogs = BLOG_POSTS.slice(0, 3);
   const coreFaqs = FAQS.slice(0, 8);
 
+  const pickBySlugs = (slugs: string[]) =>
+    slugs
+      .map((s) => TREATMENTS.find((t) => t.slug === s))
+      .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  const homepageWings = [
+    {
+      title: "Women's Health & Fertility",
+      subtitle: "Hormonal balance, cysts, cycles & menopause",
+      href: "/womens-health",
+      linkText: "Explore Women's Health",
+      accent: "border-t-[#0195e5]",
+      items: pickBySlugs(["pcos", "menopause-support", "ovarian-cyst-support", "amenorrhea"]),
+    },
+    {
+      title: "Men's Health & Vitality",
+      subtitle: "Private urological, stamina & fertility support",
+      href: "/mens-health",
+      linkText: "Explore Men's Health",
+      accent: "border-t-[#4d5fcb]",
+      items: pickBySlugs([
+        "erectile-dysfunction-mens-wellness",
+        "varicocele-support",
+        "low-sperm-count-support",
+        "prostate-enlargement-support",
+      ]),
+    },
+    {
+      title: "Child Health & Care",
+      subtitle: "Gentle pediatric immunity, sleep & development",
+      href: "/treatments?category=Child+Health",
+      linkText: "Explore Child Health",
+      accent: "border-t-[#1565a8]",
+      items: pickBySlugs([
+        "child-health",
+        "bedwetting-enuresis",
+        "adhd-focus-support",
+        "adenoids-support",
+      ]),
+    },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#444444]">
       <SchemaMarkup
@@ -268,6 +310,85 @@ export default function HomePage() {
               </div>
             </div>
           )}
+
+          {/* Dedicated Female, Male & Child Health Homepage Spotlight */}
+          <div className="mt-10 pt-10 border-t border-[#eeeeee] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h2 className="font-heading text-2xl font-bold text-[#444444]">
+                  Dedicated Care for Women, Men &amp; Children
+                </h2>
+                <p className="text-xs sm:text-sm text-[#595959]">
+                  Key clinical conditions highlighted on our home desk — browse all 101 conditions in the Treatments directory.
+                </p>
+              </div>
+              <Link
+                href="/treatments"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1565a8] hover:bg-[#1b4d7e] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] shrink-0 transition-colors"
+              >
+                <span>View All Treatments</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {homepageWings.map((wing) => (
+                <div
+                  key={wing.title}
+                  className={`border border-[#e5e5e5] border-t-4 ${wing.accent} bg-white rounded-[3px] p-5 flex flex-col justify-between space-y-4 shadow-2xs`}
+                >
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-heading text-lg font-bold text-[#333333]">
+                        {wing.title}
+                      </h3>
+                      <p className="text-xs text-[#595959] mt-0.5">{wing.subtitle}</p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {wing.items.map((item) => (
+                        <Link
+                          key={item.slug}
+                          href={`/treatments/${item.slug}`}
+                          className="flex items-center gap-3 p-2.5 rounded-[2px] border border-[#eeeeee] hover:border-[#5bb7ed] hover:bg-[#f8fbfe] transition-colors group"
+                        >
+                          <div className="relative w-14 h-11 shrink-0 overflow-hidden bg-[#f6f6f6] border border-[#e5e5e5] rounded-[2px]">
+                            <Image
+                              src={`/images/treatments/${item.slug}-primary.webp`}
+                              alt={item.title}
+                              width={84}
+                              height={66}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="font-heading text-xs sm:text-sm font-bold text-[#333333] group-hover:text-[#0195e5] block truncate">
+                              {item.title}
+                            </span>
+                            <span className="text-[11px] text-[#595959] line-clamp-1">
+                              {item.shortDescription}
+                            </span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-[#595959] group-hover:text-[#0195e5] shrink-0" />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#eeeeee]">
+                    <Link
+                      href={wing.href}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0195e5] hover:text-[#4d5fcb] transition-colors"
+                    >
+                      <span>{wing.linkText}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* ================= 4. 50/50 SPLIT PATIENT EXPERIENCE SLIDER ================= */}
