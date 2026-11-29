@@ -48,7 +48,7 @@ flowchart TD
         DiseaseKits[/disease-kits]
         BlogEngine[/blog & /blog/:slug]
         ContactPage[/contact with Google Map]
-        WhatsAppEngine[WhatsApp Appointment Generator]
+        WhatsAppEngine[Interactive Clinic Chatbot & WhatsApp Engine]
         SchemaEngine[JSON-LD Schema Markup]
     end
 

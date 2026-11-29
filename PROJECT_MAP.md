@@ -54,7 +54,8 @@
 | `src/app/blog/page.tsx` | Health Blog Index | Featured articles on hair fall, PCOS, stress, digestive wellness, and category filters |
 | `src/app/blog/[slug]/page.tsx` | Blog Reading Page | Full clinical articles with takeaways, related treatments, and booking CTAs |
 | `src/app/contact/page.tsx` | Contact & Map Page | Noor Street, LDA Avenue 1, Lahore address, interactive Google Maps embed, phone, WhatsApp, timings |
-| `src/components/public/floating-whatsapp.tsx` | Floating WhatsApp Button | Present across all pages linking directly to `wa.me/923004627881` |
+| `src/components/public/floating-whatsapp.tsx` | Interactive Clinic Chatbot | Bilingual (English & Roman Urdu) interactive clinical assistant widget with 66-condition matcher, safety triage, inline booking widget, and WhatsApp handoff |
+| `src/lib/clinic-chatbot.ts` | Chatbot Engine | Intent matching, 66-condition/symptom aliases, red-flag emergency shield, kit & FAQ knowledge base |
 | `src/components/public/appointment-form.tsx` | Appointment Booking Engine | Interactive form generating formatted WhatsApp appointment message |
 | `src/components/public/schema-markup.tsx` | SEO JSON-LD Schema | LocalBusiness, Physician, MedicalClinic, FAQPage, and BlogPosting schemas |
 | `src/data/clinic-info.ts` | Clinic Source of Truth | Contact details, coordinates, timings, WhatsApp booking URL generator |
