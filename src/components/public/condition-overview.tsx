@@ -191,7 +191,7 @@ export function ConditionOverviewSections({
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-[2px] bg-[#5bb7ed] hover:bg-[#0195e5] text-white font-bold text-xs sm:text-sm transition-colors"
             >
               <Phone className="w-4 h-4" />
-              <span>Call {CLINIC_INFO.phone}</span>
+              <span>Call Clinic</span>
             </a>
           </div>
         </section>

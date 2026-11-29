@@ -93,7 +93,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p>
               If you have any questions regarding your medical data or wish to update your records,
-              please reach out directly to Dr. Noor ul Qamar at {CLINIC_INFO.phone} or visit our
+              please reach out directly to Dr. Noor ul Qamar via our contact page or visit our
               clinic at {CLINIC_INFO.address}.
             </p>
           </section>

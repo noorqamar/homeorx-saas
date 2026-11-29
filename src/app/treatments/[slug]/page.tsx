@@ -376,7 +376,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                   </div>
                   <div className="flex items-center gap-2">
                     <Phone className="w-3.5 h-3.5 text-gold-500 shrink-0" />
-                    <span>Call: {CLINIC_INFO.phone}</span>
+                    <span>Call Clinic</span>
                   </div>
                 </div>
 

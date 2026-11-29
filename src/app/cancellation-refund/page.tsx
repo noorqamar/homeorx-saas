@@ -41,7 +41,7 @@ export default function CancellationRefundPage() {
             <p>
               We understand that personal schedules and health emergencies can arise unexpectedly.
               Patients may reschedule or cancel their confirmed consultation without penalty by
-              notifying our clinic desk via phone ({CLINIC_INFO.phone}) or WhatsApp (+923004627881)
+              notifying our clinic desk via phone or WhatsApp
               at least <strong>4 hours prior</strong> to the scheduled consultation time.
             </p>
           </section>

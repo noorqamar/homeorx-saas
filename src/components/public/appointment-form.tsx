@@ -203,7 +203,7 @@ export function AppointmentForm({
               {CLINIC_INFO.qualifications} • 10 Years Clinical Experience
             </p>
             <p className="text-xs text-[#666666] leading-snug pt-0.5">
-              Share your symptoms below to send a private pre-filled WhatsApp enquiry ({CLINIC_INFO.phone}).
+              Share your symptoms below to send a private pre-filled WhatsApp enquiry.
             </p>
           </div>
         </div>
@@ -372,7 +372,7 @@ export function AppointmentForm({
               className="inline-flex items-center gap-1.5 font-bold text-[#0195e5] hover:text-[#4d5fcb]"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>Call: {CLINIC_INFO.phone}</span>
+              <span>Call Clinic</span>
             </a>
             <span className="text-[#dcdcdc]">•</span>
             <span className="inline-flex items-center gap-1.5">

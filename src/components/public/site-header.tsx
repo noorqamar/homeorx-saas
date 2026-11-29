@@ -153,7 +153,7 @@ export function SiteHeader() {
               <div className="text-xs leading-tight">
                 <span className="block font-bold text-[#444444]">Call Today:</span>
                 <span className="block text-[#777777] font-medium">
-                  {CLINIC_INFO.phone}; +{CLINIC_INFO.whatsapp}
+                  Tap to call or WhatsApp
                 </span>
               </div>
             </a>

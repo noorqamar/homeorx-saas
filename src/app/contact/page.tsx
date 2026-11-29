@@ -78,7 +78,7 @@ export default function ContactPage() {
                   Call our clinic desk directly during practice hours for appointment enquiries and
                   general information.
                 </p>
-                <p className="text-base font-bold text-forest-950">{CLINIC_INFO.phone}</p>
+                <p className="text-base font-bold text-forest-950">Tap below to call directly</p>
               </div>
 
               <div className="pt-4 mt-2 border-t border-sage-100">
@@ -87,7 +87,7 @@ export default function ContactPage() {
                   className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold transition-colors shadow-2xs"
                 >
                   <Phone className="w-3.5 h-3.5" />
-                  <span>Call {CLINIC_INFO.phone}</span>
+                  <span>Call Clinic</span>
                 </a>
               </div>
             </div>

@@ -590,7 +590,7 @@ export default function HomePage() {
                   <p>
                     Phone:{" "}
                     <a href={`tel:${CLINIC_INFO.phone}`} className="text-[#0195e5] font-bold">
-                      {CLINIC_INFO.phone}
+                      Call Clinic
                     </a>
                   </p>
                   <p>Hours: {CLINIC_INFO.clinicTimings} (Mon – Sat)</p>

@@ -127,7 +127,7 @@ export function SiteFooter() {
                   href={`tel:${CLINIC_INFO.phone}`}
                   className="hover:text-[#77c2ef] transition-colors"
                 >
-                  Emergency &amp; Call: {CLINIC_INFO.phone}
+                  Emergency &amp; Call Clinic
                 </a>
               </li>
             </ul>
@@ -173,7 +173,7 @@ export function SiteFooter() {
                 QUICK CONSULTATION ENQUIRY
               </h4>
               <p className="text-[11px] text-white/80 leading-snug">
-                Enter your concern for private WhatsApp care ({CLINIC_INFO.phone}).
+                Enter your concern for a private WhatsApp consultation.
               </p>
               <form onSubmit={handleQuickEnquiry} className="flex items-stretch">
                 <input

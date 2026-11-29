@@ -219,7 +219,7 @@ export default function AboutDoctorPage() {
                     className="inline-flex items-center gap-2 px-6 py-3 bg-[#5bb7ed] hover:bg-[#0195e5] text-white text-xs font-bold uppercase tracking-wider rounded-[2px] transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
-                    <span>WhatsApp: {CLINIC_INFO.phone}</span>
+                    <span>WhatsApp Clinic</span>
                   </a>
                 </div>
               </div>
@@ -279,7 +279,7 @@ export default function AboutDoctorPage() {
                 <p className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#0195e5] shrink-0" />
                   <a href={`tel:${CLINIC_INFO.phone}`} className="font-bold text-[#0195e5] hover:underline">
-                    {CLINIC_INFO.phone}
+                    Call Clinic
                   </a>
                 </p>
               </div>

@@ -281,7 +281,7 @@ export function AboutHeroQuickConsult() {
             href={`tel:${CLINIC_INFO.phone}`}
             className="text-xs text-[#777777] hover:text-[#0195e5]"
           >
-            Or call {CLINIC_INFO.phone}
+            Or call clinic
           </a>
           <button
             type="submit"
