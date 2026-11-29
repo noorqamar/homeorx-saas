@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Send,
 } from "lucide-react";
-import { CLINIC_INFO, getWhatsAppBookingUrl } from "@/data/clinic-info";
+import { CLINIC_INFO, CONSULTATION_SLOTS, getWhatsAppBookingUrl } from "@/data/clinic-info";
 
 interface AppointmentFormProps {
   defaultConcern?: string;
@@ -32,7 +32,7 @@ export function AppointmentForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [concern, setConcern] = useState(defaultConcern);
-  const [preferredTime, setPreferredTime] = useState("6:00 PM - 7:00 PM");
+  const [preferredTime, setPreferredTime] = useState<string>(CONSULTATION_SLOTS[0].value);
   const [consultationType, setConsultationType] = useState<string>(defaultType);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -125,10 +125,11 @@ export function AppointmentForm({
                 onChange={(e) => setPreferredTime(e.target.value)}
                 className="w-full bg-[#5bb7ed] border-b border-white/70 focus:border-white text-white py-2 text-sm focus:outline-hidden"
               >
-                <option value="6:00 PM - 7:00 PM">6:00 PM – 7:00 PM</option>
-                <option value="7:00 PM - 8:00 PM">7:00 PM – 8:00 PM</option>
-                <option value="8:00 PM - 9:00 PM">8:00 PM – 9:00 PM</option>
-                <option value="9:00 PM - 10:00 PM">9:00 PM – 10:00 PM</option>
+                {CONSULTATION_SLOTS.map((slot) => (
+                  <option key={slot.value} value={slot.value}>
+                    {slot.label}
+                  </option>
+                ))}
               </select>
               <select
                 aria-label="Consultation Mode"
@@ -329,10 +330,11 @@ export function AppointmentForm({
                   onChange={(e) => setPreferredTime(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-[2px] border border-[#dcdcdc] text-sm focus:outline-hidden focus:border-[#0195e5] bg-white"
                 >
-                  <option value="6:00 PM - 7:00 PM">6:00 PM – 7:00 PM</option>
-                  <option value="7:00 PM - 8:00 PM">7:00 PM – 8:00 PM</option>
-                  <option value="8:00 PM - 9:00 PM">8:00 PM – 9:00 PM</option>
-                  <option value="9:00 PM - 10:00 PM">9:00 PM – 10:00 PM</option>
+                  {CONSULTATION_SLOTS.map((slot) => (
+                    <option key={slot.value} value={slot.value}>
+                      {slot.label}
+                    </option>
+                  ))}
                   <option value="Earliest Available">Earliest Available Slot</option>
                 </select>
                 <Clock className="w-4 h-4 text-[#9e9e9e] absolute right-3 top-3 pointer-events-none" />

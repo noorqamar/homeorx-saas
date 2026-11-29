@@ -47,6 +47,17 @@ export const CLINIC_INFO: ClinicInfo = {
     "https://www.google.com/maps/search/?api=1&query=Noor+Street+LDA+Avenue+1+Lahore+Pakistan",
 };
 
+export const CONSULTATION_SLOTS = [
+  { value: "6:00 PM - 6:30 PM", label: "6:00 PM – 6:30 PM" },
+  { value: "6:30 PM - 7:00 PM", label: "6:30 PM – 7:00 PM" },
+  { value: "7:00 PM - 7:30 PM", label: "7:00 PM – 7:30 PM" },
+  { value: "7:30 PM - 8:00 PM", label: "7:30 PM – 8:00 PM" },
+  { value: "8:00 PM - 8:30 PM", label: "8:00 PM – 8:30 PM" },
+  { value: "8:30 PM - 9:00 PM", label: "8:30 PM – 9:00 PM" },
+  { value: "9:00 PM - 9:30 PM", label: "9:00 PM – 9:30 PM" },
+  { value: "9:30 PM - 10:00 PM", label: "9:30 PM – 10:00 PM" },
+] as const;
+
 export function getWhatsAppBookingUrl(details?: {
   name?: string;
   phone?: string;

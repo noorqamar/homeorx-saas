@@ -17,7 +17,7 @@ import {
   Clock,
   Sparkles,
 } from "lucide-react";
-import { CLINIC_INFO, getWhatsAppBookingUrl } from "@/data/clinic-info";
+import { CLINIC_INFO, CONSULTATION_SLOTS, getWhatsAppBookingUrl } from "@/data/clinic-info";
 import {
   ChatMessage,
   generateBotReply,
@@ -40,7 +40,7 @@ export function FloatingWhatsApp() {
   const [bookMode, setBookMode] = useState<"Online Consultation" | "In-Clinic Visit (Lahore)">(
     "Online Consultation"
   );
-  const [bookSlot, setBookSlot] = useState("6:00 PM - 7:00 PM");
+  const [bookSlot, setBookSlot] = useState<string>(CONSULTATION_SLOTS[0].value);
   const [bookName, setBookName] = useState("");
   const [bookPhone, setBookPhone] = useState("");
   const [bookConcern, setBookConcern] = useState("");
@@ -392,10 +392,11 @@ export function FloatingWhatsApp() {
                     onChange={(e) => setBookSlot(e.target.value)}
                     className="flex-1 text-xs border border-[#dcdcdc] rounded-[2px] px-2 py-1.5 bg-white text-[#333333] focus:outline-hidden focus:border-[#5bb7ed]"
                   >
-                    <option value="6:00 PM - 7:00 PM">6:00 PM – 7:00 PM (PKT)</option>
-                    <option value="7:00 PM - 8:00 PM">7:00 PM – 8:00 PM (PKT)</option>
-                    <option value="8:00 PM - 9:00 PM">8:00 PM – 9:00 PM (PKT)</option>
-                    <option value="9:00 PM - 10:00 PM">9:00 PM – 10:00 PM (PKT)</option>
+                    {CONSULTATION_SLOTS.map((slot) => (
+                      <option key={slot.value} value={slot.value}>
+                        {slot.label} (PKT)
+                      </option>
+                    ))}
                   </select>
                 </div>
 
