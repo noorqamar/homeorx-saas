@@ -49,8 +49,39 @@ const KIT_ICONS = [Sparkles, ShieldCheck, Heart, Activity, Wind, Bone];
 
 export default function HomePage() {
   const featuredTreatments = TREATMENTS.filter((t) => t.featured);
-  const topThreeFeatured = featuredTreatments.slice(0, 3);
-  const moreFeatured = featuredTreatments.slice(3, 11);
+  const moreFeatured = featuredTreatments.slice(0, 8);
+  const topThreeDomains = [
+    {
+      tag: "Women's Health Wing",
+      title: "Women’s Health & Fertility",
+      description:
+        "Private, individualised care for PCOS, irregular cycles, ovarian cysts, menopause, uterine fibroids, and fertility.",
+      image: "/images/treatments/pcos-primary.webp",
+      imageAlt: "Women's Health & Fertility Consultation - Dr. Noor ul Qamar",
+      href: "/womens-health",
+      cta: "Explore Women's Health",
+    },
+    {
+      tag: "Confidential Urology Wing",
+      title: "Men’s Health & Vitality",
+      description:
+        "Discreet constitutional care for erectile dysfunction, premature ejaculation, varicocele, low sperm count, and BPH.",
+      image: "/images/treatments/erectile-dysfunction-mens-wellness-primary.webp",
+      imageAlt: "Confidential Men's Health & Vitality Consultation - Dr. Noor ul Qamar",
+      href: "/mens-health",
+      cta: "Explore Men's Health",
+    },
+    {
+      tag: "Pediatric Care Wing",
+      title: "Child Health & Care",
+      description:
+        "Gentle, child-friendly homeopathic support for recurring colds, adenoids, bedwetting, ADHD focus, and immunity.",
+      image: "/images/treatments/child-health-primary.webp",
+      imageAlt: "Child Health & Pediatric Homeopathic Care - Dr. Noor ul Qamar",
+      href: "/treatments?category=Child+Health",
+      cta: "Explore Child Health",
+    },
+  ];
   const featuredBlogs = BLOG_POSTS.slice(0, 3);
   const coreFaqs = FAQS.slice(0, 8);
 
@@ -211,19 +242,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 3. TOP 3 FEATURED CARDS + SIDEBAR ACCORDION (HOGASH ROW) ================= */}
+        {/* ================= 3. TOP 3 SPECIALIST DOMAINS + SIDEBAR ACCORDION (HOGASH ROW) ================= */}
         <section className="py-7 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {topThreeFeatured.map((treatment) => (
+            {topThreeDomains.map((domain) => (
               <div
-                key={treatment.slug}
+                key={domain.href}
                 className="border border-[#e5e5e5] bg-white flex flex-col justify-between group hover:border-[#5bb7ed] transition-colors"
               >
                 <div>
                   <div className="relative aspect-[16/10] bg-[#f6f6f6] border-b border-[#eeeeee] overflow-hidden">
                     <Image
-                      src={`/images/treatments/${treatment.slug}-primary.webp`}
-                      alt={`Clinical visual for ${treatment.title} - Dr. Noor ul Qamar`}
+                      src={domain.image}
+                      alt={domain.imageAlt}
                       width={400}
                       height={250}
                       loading="lazy"
@@ -233,22 +264,22 @@ export default function HomePage() {
                   </div>
                   <div className="p-5 space-y-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#0195e5]">
-                      {treatment.category}
+                      {domain.tag}
                     </span>
                     <h3 className="font-heading text-lg font-bold text-[#444444] group-hover:text-[#0195e5] transition-colors">
-                      {treatment.title}
+                      {domain.title}
                     </h3>
-                    <p className="text-xs text-[#777777] line-clamp-3 leading-relaxed">
-                      {treatment.shortDescription}
+                    <p className="text-xs text-[#595959] line-clamp-3 leading-relaxed">
+                      {domain.description}
                     </p>
                   </div>
                 </div>
                 <div className="px-5 pb-5">
                   <Link
-                    href={`/treatments/${treatment.slug}`}
+                    href={domain.href}
                     className="inline-flex items-center justify-center px-4 py-1.5 border border-[#dcdcdc] text-xs font-semibold text-[#555555] hover:border-[#0195e5] hover:text-[#0195e5] transition-colors"
                   >
-                    Read more
+                    {domain.cta}
                   </Link>
                 </div>
               </div>
