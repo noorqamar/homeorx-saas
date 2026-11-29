@@ -45,7 +45,6 @@ flowchart TD
         WomensHealth[/womens-health]
         MensHealth[/mens-health]
         TreatmentsDir[/treatments & /treatments/:slug]
-        DiseaseKits[/disease-kits]
         BlogEngine[/blog & /blog/:slug]
         ContactPage[/contact with Google Map]
         WhatsAppEngine[Interactive Clinic Chatbot & WhatsApp Engine]
@@ -83,7 +82,7 @@ flowchart TD
 ## 3. Core Architectural Invariants
 
 1. **Strict Public vs. Protected Route Boundary**:
-   - The public clinic website routes (`/`, `/about`, `/womens-health`, `/treatments/**`, `/disease-kits`, `/blog/**`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`) are entirely public and must never require authentication cookies.
+   - The public clinic website routes (`/`, `/about`, `/womens-health`, `/treatments/**`, `/blog/**`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`) are entirely public and must never require authentication cookies.
    - Protected clinical SaaS routes (`/dashboard`, `/patients/**`, `/prescriptions/**`, `/medicines/**`, `/repertory/**`, `/clinic/**`, `/admin/**`, `/settings/**`) are protected by `src/middleware.ts` and require a valid `homeorx_session_token`.
 
 2. **Responsible Medical Language & Ethics Invariant**:

@@ -21,10 +21,10 @@
 
 | Directory Path | Role / Domain | Key Contents |
 | :--- | :--- | :--- |
-| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/disease-kits`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
+| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
 | `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/repertory`, `/clinic`, `/admin`, `/settings` |
 | `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx`, `home-interactive.tsx` |
-| `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (66 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `disease-kits.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |
+| `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (101 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |
 | `src/components/dashboard/` | Doctor Dashboard UI | Behance-inspired clean clinical health dashboard view (`behance-dashboard-view.tsx`) |
 | `src/components/layout/` | Workspace Layout Components | Sidebar navigation (`sidebar.tsx`), topbar (`topbar.tsx`), shell (`dashboard-shell.tsx`) |
 | `src/components/prescription-templates/` | Prescription Print Engine | Single-Page A4 PDF letterhead generator (`prescription-renderer.tsx`, `medicine-bottle.tsx`) |
@@ -50,7 +50,6 @@
 | `src/app/treatments/page.tsx` | Treatments Directory | Searchable, filterable 60+ conditions directory with category tabs |
 | `src/app/treatments/[slug]/page.tsx` | Individual Condition Guides | Evidence-based Condition Overview (1–8), medical references, review date, symptoms, urgent red flags, consultation steps, and FAQs for 66 conditions |
 | `src/components/public/condition-overview.tsx` | Condition Overview UI | Renders structured medical overview (What Is, Causes, Symptoms, Red Flags, Assessment, Care Options, Consultation Notice, Booking CTA, and Medical References) |
-| `src/app/disease-kits/page.tsx` | Homeopathic Disease Kits | Hair, Skin, PCOS, Digestive, Respiratory, and Joint kits with WhatsApp enquiry |
 | `src/app/blog/page.tsx` | Health Blog Index | Featured articles on hair fall, PCOS, stress, digestive wellness, and category filters |
 | `src/app/blog/[slug]/page.tsx` | Blog Reading Page | Full clinical articles with takeaways, related treatments, and booking CTAs |
 | `src/app/contact/page.tsx` | Contact & Map Page | Noor Street, LDA Avenue 1, Lahore address, interactive Google Maps embed, phone, WhatsApp, timings |

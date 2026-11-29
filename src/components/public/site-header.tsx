@@ -41,7 +41,6 @@ export function SiteHeader() {
     { name: "Women’s Health", href: "/womens-health" },
     { name: "Men’s Health", href: "/mens-health" },
     { name: "Treatments", href: "/treatments", isDropdown: true },
-    { name: "Disease Kits", href: "/disease-kits" },
     { name: "Blog", href: "/blog" },
     { name: "Contact", href: "/contact" },
   ];

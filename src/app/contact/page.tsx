@@ -123,7 +123,7 @@ export default function ContactPage() {
                 <h3 className="font-sans text-lg font-semibold text-forest-950">WhatsApp Consultation</h3>
                 <p className="text-xs text-sage-600 leading-relaxed">
                   Fastest way to book an appointment, share medical reports, or enquire about
-                  homeopathic disease kits.
+                  individualised homeopathic treatment.
                 </p>
                 <p className="text-base font-bold text-forest-950">Tap below to message directly</p>
               </div>

@@ -8,22 +8,16 @@ import {
   MapPin,
   ShieldCheck,
   Award,
-  Sparkles,
   Heart,
   ArrowRight,
   ChevronRight,
-  Activity,
   Stethoscope,
   Globe,
   BookOpen,
-  Wind,
-  Bone,
   CheckCircle2,
-  Users,
 } from "lucide-react";
 import { CLINIC_INFO } from "@/data/clinic-info";
 import { TREATMENTS, TREATMENT_CATEGORIES } from "@/data/treatments";
-import { DISEASE_KITS } from "@/data/disease-kits";
 import { BLOG_POSTS } from "@/data/blog-posts";
 import { FAQS } from "@/data/faqs";
 import { PATIENT_REVIEWS, TESTIMONIALS_DISCLAIMER } from "@/data/reviews";
@@ -45,11 +39,7 @@ export const metadata = {
     "Consult Doctor Dr. Noor ul Qamar (D.H.M.S, R.H.M.P) with 10 years of clinical experience. Top-rated homeopathic clinic in Lahore & private online consultations for women's health, PCOS, hair, skin, allergies, and chronic wellness.",
 };
 
-const KIT_ICONS = [Sparkles, ShieldCheck, Heart, Activity, Wind, Bone];
-
 export default function HomePage() {
-  const featuredTreatments = TREATMENTS.filter((t) => t.featured);
-  const moreFeatured = featuredTreatments.slice(0, 8);
   const topThreeDomains = [
     {
       tag: "Women's Health Wing",
@@ -289,59 +279,6 @@ export default function HomePage() {
             <HeroSidebarAccordion />
           </div>
 
-          {/* Remaining Featured Conditions Compact Grid */}
-          {moreFeatured.length > 0 && (
-            <div className="mt-10 pt-10 border-t border-[#eeeeee] space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                  <h2 className="font-heading text-2xl font-bold text-[#444444]">
-                    Additional Clinical Specialisations
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#777777]">
-                    Explore patient overviews, warning signs, and assessment guidance across key conditions.
-                  </p>
-                </div>
-                <Link
-                  href="/treatments"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white font-bold text-xs uppercase tracking-wider rounded-[2px] shrink-0 transition-colors"
-                >
-                  <span>All 101 Conditions</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {moreFeatured.map((treatment) => (
-                  <Link
-                    key={treatment.slug}
-                    href={`/treatments/${treatment.slug}`}
-                    className="border border-[#e5e5e5] bg-white p-4 flex items-center gap-3.5 hover:border-[#5bb7ed] transition-colors group"
-                  >
-                    <div className="relative w-16 h-14 shrink-0 overflow-hidden bg-[#f6f6f6] border border-[#eeeeee]">
-                      <Image
-                        src={`/images/treatments/${treatment.slug}-primary.webp`}
-                        alt={treatment.title}
-                        width={96}
-                        height={84}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-bold uppercase text-[#0195e5] truncate">
-                        {treatment.category}
-                      </span>
-                      <h3 className="font-heading text-sm font-bold text-[#444444] group-hover:text-[#0195e5] leading-snug">
-                        {treatment.title}
-                      </h3>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#9e9e9e] group-hover:text-[#0195e5] shrink-0" />
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Dedicated Female, Male & Child Health Homepage Spotlight */}
           <div className="mt-10 pt-10 border-t border-[#eeeeee] space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -431,7 +368,7 @@ export default function HomePage() {
             {[
               { icon: Award, num: "10+", label: "Years Clinical Experience" },
               { icon: Stethoscope, num: "101", label: "Condition Guides" },
-              { icon: Users, num: "6", label: "Supportive Disease Kits" },
+              { icon: Globe, num: "Global", label: "Online Consultations" },
               { icon: ShieldCheck, num: "100%", label: "Confidential Care" },
             ].map((stat) => {
               const Icon = stat.icon;
@@ -452,11 +389,11 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 6. 3-COLUMN SERVICES / WOMEN'S WING / TABBED APPROACH ================= */}
+        {/* ================= 6. 2-COLUMN CLINICAL SERVICES & TABBED APPROACH ================= */}
         <section className="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Column 1: Vertical Categories List */}
-            <div className="lg:col-span-4 space-y-3">
+            <div className="lg:col-span-5 space-y-3">
               <h2 className="font-heading text-xl font-bold text-[#444444]">
                 Clinical Services
               </h2>
@@ -474,33 +411,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Column 2: Women's Health & Fertility Feature Image */}
-            <div className="lg:col-span-4 space-y-3">
-              <Link href="/womens-health" className="block group">
-                <div className="relative aspect-[16/11] bg-[#f6f6f6] border border-[#e5e5e5] overflow-hidden">
-                  <Image
-                    src="/images/womens-health/hero.webp"
-                    alt="Women's Health & Fertility Wing - Dr. Noor ul Qamar"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                    sizes="400px"
-                  />
-                </div>
-              </Link>
-              <h3 className="font-heading text-base font-bold text-[#444444]">
-                Dedicated Women’s Health &amp; Fertility Wing
-              </h3>
-              <p className="text-xs text-[#777777] leading-relaxed">
-                Private, compassionate guidance for PCOS, cycle irregularities, thyroid balance,
-                low AMH, and fertility support.{" "}
-                <Link href="/womens-health" className="text-[#0195e5] font-semibold hover:underline">
-                  Explore Women’s Wing →
-                </Link>
-              </p>
-            </div>
-
-            {/* Column 3: Interactive Tabbed Clinical Approach */}
-            <div className="lg:col-span-4">
+            {/* Column 2: Interactive Tabbed Clinical Approach */}
+            <div className="lg:col-span-7">
               <TabbedApproachBlock />
             </div>
           </div>
@@ -552,74 +464,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 8. "WHAT WE DO BEST." 6-CARD FLOATING ICON GRID (DISEASE KITS) ================= */}
-        <section className="py-7 sm:py-10 px-3 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-          <div className="text-center mb-10 sm:mb-12 space-y-1.5 sm:space-y-2">
-            <h2 className="font-heading text-2xl sm:text-3xl font-light text-[#595959]">
-              What we do best.
-            </h2>
-            <p className="text-xs sm:text-sm text-[#777777]">
-              Structured supportive disease regimens reviewed individually before dispensing.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
-            {DISEASE_KITS.map((kit, idx) => {
-              const Icon = KIT_ICONS[idx % KIT_ICONS.length];
-              return (
-                <div
-                  key={kit.id}
-                  className="relative border border-[#e5e5e5] bg-white pt-12 pb-6 px-6 text-center flex flex-col justify-between hover:border-[#5bb7ed] transition-colors"
-                >
-                  {/* Floating Sky-Blue Circular Icon Badge Overlapping Top Card Border */}
-                  <div className="absolute -top-7 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full bg-[#5bb7ed] text-white flex items-center justify-center shadow-sm">
-                    <Icon className="w-6 h-6" />
-                  </div>
-
-                  <div className="space-y-3">
-                    <h3 className="font-heading text-lg font-bold text-[#444444]">
-                      {kit.title}
-                    </h3>
-                    {/* Short Centered Indigo Accent Dash */}
-                    <div className="w-6 h-0.5 bg-[#4d5fcb] mx-auto" />
-                    <div className="relative aspect-[16/9] border border-[#eeeeee] overflow-hidden bg-[#f6f6f6] my-3">
-                      <Image
-                        src={`/images/kits/${kit.slug}.webp`}
-                        alt={kit.imageAlt}
-                        width={400}
-                        height={225}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
-                        sizes="350px"
-                      />
-                    </div>
-                    <p className="text-xs text-[#777777] leading-relaxed">{kit.description}</p>
-                  </div>
-
-                  <div className="pt-5 mt-4 border-t border-[#eeeeee] flex items-center justify-center gap-3">
-                    <Link
-                      href="/disease-kits"
-                      className="text-xs font-bold text-[#4d5fcb] hover:underline"
-                    >
-                      View Details
-                    </Link>
-                    <span className="text-[#dcdcdc]">|</span>
-                    <a
-                      href={`https://wa.me/${CLINIC_INFO.whatsapp}?text=Hello%20Dr.%20Noor%20ul%20Qamar%2C%20I%20would%20like%20to%20enquire%20about%20the%20${encodeURIComponent(kit.title)}.`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-bold text-[#0195e5] hover:underline"
-                    >
-                      WhatsApp Enquiry
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ================= 9. HEALTH BLOG & PATIENT FAQS ================= */}
+        {/* ================= 8. HEALTH BLOG & PATIENT FAQS ================= */}
         <section className="bg-[#f8f9fa] border-t border-[#e5e5e5] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto space-y-10">
             {/* Blog Articles */}
@@ -745,7 +590,6 @@ export default function HomePage() {
                       Call Clinic
                     </a>
                   </p>
-                  <p>Hours: {CLINIC_INFO.clinicTimings} (Mon – Sat)</p>
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-700">

@@ -1,7 +1,6 @@
 import { CLINIC_INFO, getWhatsAppBookingUrl } from "@/data/clinic-info";
 import { TREATMENTS, Treatment } from "@/data/treatments";
 import { CONDITION_OVERVIEWS } from "@/data/condition-overviews";
-import { DISEASE_KITS } from "@/data/disease-kits";
 import { FAQS } from "@/data/faqs";
 
 export interface ChatCard {
@@ -198,7 +197,7 @@ export function getInitialBotMessage(pathname: string): ChatMessage {
     "Women's Health & PCOS",
     "Men's Health (Confidential)",
     "Hair & Skin Care",
-    "Disease Kits",
+    "Browse 101 Conditions",
   ];
 
   return {
@@ -368,57 +367,16 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
         bullets: [
           "Hair Loss, Alopecia Areata & Dandruff",
           "Acne, Eczema, Psoriasis, Melasma & Vitiligo",
-          "Hair Care & Skin Wellness Supportive Kits",
+          "Individualised Constitutional Care",
         ],
         linkHref: "/treatments?category=Skin+%26+Hair",
         linkLabel: "View Skin & Hair Directory",
       },
-      quickReplies: ["Hair Loss", "Acne / Pimples", "Disease Kits", "Book Appointment"],
+      quickReplies: ["Hair Loss", "Acne / Pimples", "Book Appointment"],
     };
   }
 
-  // 5. Disease Kits
-  if (lower.includes("kit") || lower.includes("kits") || lower.includes("package")) {
-    const matchedKit = DISEASE_KITS.find((k) =>
-      lower.includes(k.title.split(" ")[0].toLowerCase()) || lower.includes(k.slug)
-    );
-    if (matchedKit) {
-      return {
-        id: makeMsgId("kit"),
-        role: "bot",
-        text: `${matchedKit.title}: ${matchedKit.description}\n\n${matchedKit.consultationNote}`,
-        timestamp,
-        card: {
-          title: matchedKit.title,
-          badge: matchedKit.badge,
-          subtitle: matchedKit.subtitle,
-          bullets: matchedKit.designedToSupport.slice(0, 3),
-          linkHref: "/disease-kits",
-          linkLabel: "View All 6 Disease Kits",
-        },
-        whatsappUrl: `https://wa.me/${CLINIC_INFO.whatsapp}?text=${encodeURIComponent(`Hello Dr. Noor ul Qamar, I would like to enquire about the ${matchedKit.title}.`)}`,
-        whatsappLabel: `Enquire About ${matchedKit.title}`,
-        quickReplies: ["Book Appointment", "All Disease Kits", "Shipping & Delivery"],
-      };
-    }
-
-    return {
-      id: makeMsgId("kits"),
-      role: "bot",
-      text: "We offer 6 specialized supportive disease kits (Hair Care, Skin Wellness, PCOS Wellness, Digestive Wellness, Respiratory Care, and Joint Care). Every kit requires a brief physician review before dispensing.",
-      timestamp,
-      card: {
-        title: "6 Physician-Guided Disease Kits",
-        badge: "Consultation Required",
-        bullets: DISEASE_KITS.map((k) => `${k.title} — ${k.subtitle}`).slice(0, 4),
-        linkHref: "/disease-kits",
-        linkLabel: "Explore All 6 Disease Kits",
-      },
-      quickReplies: ["Hair Care Kit", "PCOS Kit", "Skin Wellness Kit", "Book Appointment"],
-    };
-  }
-
-  // 6. Specific Condition & Symptom Matching (66 Conditions + Roman Urdu)
+  // 5. Specific Condition & Symptom Matching (101 Conditions + Roman Urdu)
   const matchedTreatments = findMatchingTreatments(lower);
   if (matchedTreatments.length > 0) {
     const primary = matchedTreatments[0];
