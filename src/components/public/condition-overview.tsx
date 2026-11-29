@@ -10,9 +10,12 @@ import {
   MessageCircle,
   Phone,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
+  Utensils,
 } from "lucide-react";
 import type { ConditionOverview } from "@/data/condition-overviews";
+import type { ConditionRemedyGuide } from "@/data/condition-remedy-guides";
 import {
   BOOK_CONSULTATION_CTA,
   HOMEOPATHIC_CONSULTATION_NOTE,
@@ -22,11 +25,13 @@ import { CLINIC_INFO } from "@/data/clinic-info";
 interface ConditionOverviewProps {
   conditionTitle: string;
   overview: ConditionOverview;
+  remedyGuide?: ConditionRemedyGuide;
 }
 
 export function ConditionOverviewSections({
   conditionTitle,
   overview,
+  remedyGuide,
 }: ConditionOverviewProps) {
   return (
     <div className="space-y-6" aria-label={`Condition Overview for ${conditionTitle}`}>
@@ -155,7 +160,88 @@ export function ConditionOverviewSections({
         </section>
       </div>
 
-      {/* 7. Homeopathic Consultation & 8. Book a Consultation */}
+      {/* 7. Key Homeopathic Remedies, Individualised Treatment, Lifestyle & Diet, Conclusion */}
+      {remedyGuide && (
+        <div className="space-y-6">
+          {/* Key Homeopathic Remedies */}
+          <section className="border border-[#e5e5e5] rounded-[3px] bg-white p-6 sm:p-8 space-y-4">
+            <div className="flex items-center gap-2 text-[#333333] pb-2 border-b border-[#eeeeee]">
+              <Sparkles className="w-5 h-5 text-[#0195e5] shrink-0" />
+              <h2 className="font-heading text-xl sm:text-2xl font-bold">
+                Key Homeopathic Remedies for {conditionTitle}
+              </h2>
+            </div>
+            <p className="text-xs sm:text-sm text-[#595959] leading-relaxed">
+              During a constitutional evaluation, Dr. Noor ul Qamar (D.H.M.S, R.H.M.P) matches the patient&apos;s totality of symptoms against classical homeopathic materia medica. Remedies commonly considered include:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {remedyGuide.keyRemedies.map((rem, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-[3px] bg-[#f8fbfe] border border-[#dceefb] space-y-1.5"
+                >
+                  <h3 className="font-heading text-sm sm:text-base font-bold text-[#1565a8]">
+                    {rem.name}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#444444] leading-relaxed">
+                    {rem.indication}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-[#595959] italic">
+              Note: Remedy selection, potency, and repetition are strictly individualised by Dr. Noor ul Qamar after case evaluation — avoid self-prescribing.
+            </p>
+          </section>
+
+          {/* Individualised Constitutional Treatment & Lifestyle/Diet */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section className="border border-[#e5e5e5] rounded-[3px] p-6 bg-white space-y-3">
+              <div className="flex items-center gap-2 text-[#333333] pb-2 border-b border-[#eeeeee]">
+                <HeartHandshake className="w-5 h-5 text-[#0195e5] shrink-0" />
+                <h2 className="font-heading text-lg sm:text-xl font-bold">
+                  Individualised Treatment
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-[#555555] leading-relaxed">
+                {remedyGuide.individualisedApproach}
+              </p>
+            </section>
+
+            <section className="border border-[#e5e5e5] rounded-[3px] p-6 bg-white space-y-3">
+              <div className="flex items-center gap-2 text-[#333333] pb-2 border-b border-[#eeeeee]">
+                <Utensils className="w-5 h-5 text-[#0195e5] shrink-0" />
+                <h2 className="font-heading text-lg sm:text-xl font-bold">
+                  Lifestyle &amp; Dietary Modifications
+                </h2>
+              </div>
+              <ul className="space-y-2">
+                {remedyGuide.lifestyleAndDiet.map((tip, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs sm:text-sm text-[#444444] leading-relaxed"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#0195e5] shrink-0 mt-0.5" />
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          {/* Conclusion */}
+          <section className="border border-[#e5e5e5] rounded-[3px] p-6 sm:p-7 bg-[#f8f9fa] space-y-2.5">
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#333333]">
+              Conclusion
+            </h2>
+            <p className="text-xs sm:text-sm text-[#555555] leading-relaxed">
+              {remedyGuide.conclusion}
+            </p>
+          </section>
+        </div>
+      )}
+
+      {/* 8. Homeopathic Consultation & Book a Consultation */}
       <div className="border border-[#bce4fb] rounded-[3px] p-6 sm:p-8 bg-[#eef8fe]/60 space-y-6">
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-[#333333]">

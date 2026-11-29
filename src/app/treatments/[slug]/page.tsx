@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { TREATMENTS, getTreatmentBySlug } from "@/data/treatments";
 import { getConditionOverview } from "@/data/condition-overviews";
+import { getConditionRemedyGuide } from "@/data/condition-remedy-guides";
 import { CLINIC_INFO } from "@/data/clinic-info";
 import {
   ConditionOverviewSections,
@@ -77,6 +78,7 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
   }
 
   const overview = getConditionOverview(treatment.slug);
+  const remedyGuide = getConditionRemedyGuide(treatment.slug);
   const relatedTreatments = TREATMENTS.filter(
     (t) => t.category === treatment.category && t.slug !== treatment.slug
   ).slice(0, 4);
@@ -221,11 +223,12 @@ export default async function TreatmentDetailPage({ params }: PageProps) {
                 </div>
               </div>
 
-              {/* Evidence-Based Condition Overview (Sections 1-8) */}
+              {/* Evidence-Based Condition Overview + Homeopathic Remedy & Lifestyle Sections */}
               {overview && (
                 <ConditionOverviewSections
                   conditionTitle={treatment.title}
                   overview={overview}
+                  remedyGuide={remedyGuide}
                 />
               )}
 
