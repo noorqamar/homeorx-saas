@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,10 +18,151 @@ import {
 import { CLINIC_INFO } from "@/data/clinic-info";
 import { TREATMENT_CATEGORIES } from "@/data/treatments";
 
+interface MegaMenuLink {
+  label: string;
+  href: string;
+}
+
+interface MegaMenuCard {
+  title: string;
+  href: string;
+  image: string;
+  alt: string;
+}
+
+interface NavItem {
+  name: string;
+  href: string;
+  megaMenu?: {
+    heading: string;
+    links: MegaMenuLink[];
+    viewAllLabel: string;
+    viewAllHref: string;
+    cards: MegaMenuCard[];
+  };
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { name: "Home", href: "/" },
+  { name: "About", href: "/about" },
+  {
+    name: "Women’s Health",
+    href: "/womens-health",
+    megaMenu: {
+      heading: "Women’s Health",
+      links: [
+        { label: "PCOS (Polycystic Ovary Syndrome)", href: "/treatments/pcos" },
+        { label: "Irregular Periods", href: "/treatments/irregular-periods" },
+        { label: "Uterine Fibroids", href: "/treatments/uterine-fibroids" },
+        { label: "Endometriosis Support", href: "/treatments/endometriosis-support" },
+        { label: "Female Infertility Support", href: "/treatments/female-infertility-support" },
+        { label: "Menopause Support", href: "/treatments/menopause-support" },
+        { label: "Ovarian Cyst Support", href: "/treatments/ovarian-cyst-support" },
+      ],
+      viewAllLabel: "Women’s Health Clinic",
+      viewAllHref: "/womens-health",
+      cards: [
+        {
+          title: "PCOS & Hormonal Care",
+          href: "/treatments/pcos",
+          image: "/images/treatments/pcos-primary.webp",
+          alt: "PCOS and hormonal balance care",
+        },
+        {
+          title: "Fertility & Thyroid",
+          href: "/treatments/thyroid-fertility-support",
+          image: "/images/treatments/thyroid-fertility-support-primary.webp",
+          alt: "Thyroid and fertility wellness consultation",
+        },
+        {
+          title: "Uterine Fibroids",
+          href: "/treatments/uterine-fibroids",
+          image: "/images/treatments/uterine-fibroids-primary.webp",
+          alt: "Uterine fibroids diagnostic evaluation",
+        },
+      ],
+    },
+  },
+  {
+    name: "Men’s Health",
+    href: "/mens-health",
+    megaMenu: {
+      heading: "Men’s Health",
+      links: [
+        { label: "Erectile Dysfunction & Wellness", href: "/treatments/erectile-dysfunction-mens-wellness" },
+        { label: "Premature Ejaculation Support", href: "/treatments/premature-ejaculation-support" },
+        { label: "Prostate Enlargement (BPH)", href: "/treatments/prostate-enlargement-support" },
+        { label: "Varicocele Support", href: "/treatments/varicocele-support" },
+        { label: "Low Sperm Count Support", href: "/treatments/low-sperm-count-support" },
+        { label: "Azoospermia & Fertility", href: "/treatments/azoospermia-male-fertility-support" },
+      ],
+      viewAllLabel: "Men’s Health Wing",
+      viewAllHref: "/mens-health",
+      cards: [
+        {
+          title: "Men’s Vitality & ED Care",
+          href: "/treatments/erectile-dysfunction-mens-wellness",
+          image: "/images/treatments/erectile-dysfunction-mens-wellness-primary.webp",
+          alt: "Confidential men's vitality consultation",
+        },
+        {
+          title: "Prostate Wellness (BPH)",
+          href: "/treatments/prostate-enlargement-support",
+          image: "/images/treatments/prostate-enlargement-support-primary.webp",
+          alt: "Prostate enlargement and urinary comfort care",
+        },
+        {
+          title: "Male Fertility Support",
+          href: "/treatments/low-sperm-count-support",
+          image: "/images/treatments/low-sperm-count-support-primary.webp",
+          alt: "Male fertility and sperm health support",
+        },
+      ],
+    },
+  },
+  {
+    name: "Treatments",
+    href: "/treatments",
+    megaMenu: {
+      heading: "Treatments",
+      links: TREATMENT_CATEGORIES.map((cat) => ({
+        label: cat.name,
+        href: `/treatments?category=${encodeURIComponent(cat.name)}`,
+      })),
+      viewAllLabel: "View All 101 Conditions",
+      viewAllHref: "/treatments",
+      cards: [
+        {
+          title: "Skin & Hair Treatments",
+          href: `/treatments?category=${encodeURIComponent("Skin & Hair")}`,
+          image: "/images/treatments/hair-loss-primary.webp",
+          alt: "Skin and hair homeopathic treatments",
+        },
+        {
+          title: "Digestive & Gut Care",
+          href: `/treatments?category=${encodeURIComponent("Digestive Health")}`,
+          image: "/images/treatments/acidity-gerd-primary.webp",
+          alt: "Digestive and gastrointestinal care",
+        },
+        {
+          title: "Child & Pediatric Care",
+          href: `/treatments?category=${encodeURIComponent("Child Health")}`,
+          image: "/images/treatments/child-health-primary.webp",
+          alt: "Gentle pediatric and child wellness care",
+        },
+      ],
+    },
+  },
+  { name: "Blog", href: "/blog" },
+  { name: "Contact", href: "/contact" },
+];
+
 export function SiteHeader() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isTreatmentsOpen, setIsTreatmentsOpen] = useState(false);
+  const [openMobileSubmenu, setOpenMobileSubmenu] = useState<string | null>(null);
+  const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -32,18 +173,32 @@ export function SiteHeader() {
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
-    setIsTreatmentsOpen(false);
+    setOpenMobileSubmenu(null);
+    setActiveMegaMenu(null);
   }, [pathname]);
 
-  const navLinks = [
-    { name: "Home", href: "/" },
-    { name: "About", href: "/about" },
-    { name: "Women’s Health", href: "/womens-health" },
-    { name: "Men’s Health", href: "/mens-health" },
-    { name: "Treatments", href: "/treatments", isDropdown: true },
-    { name: "Blog", href: "/blog" },
-    { name: "Contact", href: "/contact" },
-  ];
+  useEffect(() => {
+    return () => {
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    };
+  }, []);
+
+  const handleMenuEnter = (name: string) => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setActiveMegaMenu(name);
+  };
+
+  const handleMenuLeave = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = setTimeout(() => {
+      setActiveMegaMenu(null);
+    }, 120);
+  };
+
+  const activeNavItem = NAV_ITEMS.find((item) => item.name === activeMegaMenu && item.megaMenu);
 
   return (
     <header className="w-full z-40 relative">
@@ -178,20 +333,59 @@ export function SiteHeader() {
         {isMobileMenuOpen && (
           <div className="lg:hidden border-t border-[#e5e5e5] bg-white mt-2 pt-2 pb-4 space-y-3">
             <div className="space-y-0.5">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  className={`min-h-[44px] flex items-center px-3 py-2 text-sm font-semibold border-b border-[#f3f3f3] ${
-                    pathname === link.href ||
-                    (link.isDropdown && pathname.startsWith("/treatments"))
-                      ? "text-[#0195e5] bg-[#eef8fe]"
-                      : "text-[#444444] hover:text-[#0195e5]"
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              ))}
+              {NAV_ITEMS.map((link) => {
+                const isActive =
+                  pathname === link.href ||
+                  (link.href === "/treatments" && pathname.startsWith("/treatments"));
+                const isSubOpen = openMobileSubmenu === link.name;
+
+                return (
+                  <div key={link.name} className="border-b border-[#f3f3f3]">
+                    <div className="flex items-center justify-between">
+                      <Link
+                        href={link.href}
+                        className={`flex-1 min-h-[44px] flex items-center px-3 py-2 text-sm font-semibold ${
+                          isActive
+                            ? "text-[#0195e5] bg-[#eef8fe]"
+                            : "text-[#444444] hover:text-[#0195e5]"
+                        }`}
+                      >
+                        {link.name}
+                      </Link>
+                      {link.megaMenu && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMobileSubmenu(isSubOpen ? null : link.name)
+                          }
+                          aria-label={`Toggle ${link.name} submenu`}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#555555] hover:text-[#0195e5]"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              isSubOpen ? "rotate-180 text-[#0195e5]" : ""
+                            }`}
+                          />
+                        </button>
+                      )}
+                    </div>
+
+                    {link.megaMenu && isSubOpen && (
+                      <div className="bg-[#f9fbfd] px-4 py-2 space-y-1 border-t border-[#eef2f6]">
+                        {link.megaMenu.links.map((sub) => (
+                          <Link
+                            key={sub.href + sub.label}
+                            href={sub.href}
+                            className="block py-1.5 text-xs font-medium text-[#555555] hover:text-[#0195e5]"
+                          >
+                            {sub.label}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="pt-1 grid grid-cols-2 gap-2">
@@ -218,117 +412,155 @@ export function SiteHeader() {
         className={`hidden lg:block w-full bg-white border-b border-[#e5e5e5] transition-shadow duration-200 ${
           isScrolled ? "fixed top-0 left-0 right-0 z-50 shadow-md" : "relative"
         }`}
+        onMouseLeave={handleMenuLeave}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-3">
-          {/* Desktop Navigation Links */}
-          <div className="flex items-center gap-3.5 xl:gap-5">
-            {navLinks.map((link) => {
-              if (link.isDropdown) {
-                const isTreatActive = pathname.startsWith("/treatments");
-                return (
-                  <div
-                    key={link.name}
-                    className="relative"
-                    onMouseEnter={() => setIsTreatmentsOpen(true)}
-                    onMouseLeave={() => setIsTreatmentsOpen(false)}
-                  >
-                    <Link
-                      href={link.href}
-                      className={`inline-flex items-center gap-1 py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
-                        isTreatActive
-                          ? "text-[#0195e5] font-semibold"
-                          : "text-[#444444] hover:text-[#0195e5]"
-                      }`}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <div className="h-11 flex items-center justify-between gap-3">
+            {/* Desktop Navigation Links */}
+            <div className="flex items-center gap-3.5 xl:gap-5">
+              {NAV_ITEMS.map((link) => {
+                const isOpen = activeMegaMenu === link.name;
+                const isActive =
+                  pathname === link.href ||
+                  (link.href === "/treatments" && pathname.startsWith("/treatments"));
+
+                if (link.megaMenu) {
+                  return (
+                    <div
+                      key={link.name}
+                      onMouseEnter={() => handleMenuEnter(link.name)}
                     >
-                      <span>{link.name}</span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isTreatmentsOpen ? "rotate-180 text-[#0195e5]" : "text-[#888888]"
+                      <Link
+                        href={link.href}
+                        onClick={() => setActiveMegaMenu(null)}
+                        aria-expanded={isOpen}
+                        className={`inline-flex items-center gap-1 py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
+                          isActive || isOpen
+                            ? "text-[#0195e5] font-semibold"
+                            : "text-[#444444] hover:text-[#0195e5]"
                         }`}
-                      />
-                    </Link>
+                      >
+                        <span>{link.name}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            isOpen ? "rotate-180 text-[#0195e5]" : "text-[#888888]"
+                          }`}
+                        />
+                      </Link>
+                    </div>
+                  );
+                }
 
-                    {isTreatmentsOpen && (
-                      <div className="absolute top-full left-0 w-80 pt-0 z-50">
-                        <div className="bg-white border border-[#e5e5e5] border-t-2 border-t-[#5bb7ed] shadow-lg p-3">
-                          <div className="px-3 py-2 border-b border-[#eeeeee] mb-2">
-                            <span className="text-[11px] font-bold text-[#444444] uppercase tracking-wider">
-                              Medical Categories (101 Conditions)
-                            </span>
-                          </div>
-                          <div className="space-y-0.5">
-                            {TREATMENT_CATEGORIES.map((cat) => (
-                              <Link
-                                key={cat.slug}
-                                href={`/treatments?category=${encodeURIComponent(cat.name)}`}
-                                className="flex items-center justify-between px-3 py-2 text-xs font-medium text-[#555555] hover:bg-[#eef8fe] hover:text-[#0195e5] transition-colors"
-                              >
-                                <span>{cat.name}</span>
-                                <ArrowRight className="w-3.5 h-3.5 text-[#9e9e9e]" />
-                              </Link>
-                            ))}
-                          </div>
-                          <div className="mt-2 pt-2 border-t border-[#eeeeee]">
-                            <Link
-                              href="/treatments"
-                              className="flex items-center justify-center gap-1.5 w-full py-2 px-3 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold rounded-[2px] transition-colors"
-                            >
-                              <span>View All 101 Conditions</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </Link>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onMouseEnter={() => setActiveMegaMenu(null)}
+                    className={`py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? "text-[#0195e5] font-semibold"
+                        : "text-[#444444] hover:text-[#0195e5]"
+                    }`}
+                  >
+                    {link.name}
+                  </Link>
                 );
-              }
+              })}
+            </div>
 
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  className={`py-2.5 text-[13px] xl:text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? "text-[#0195e5] font-semibold"
-                      : "text-[#444444] hover:text-[#0195e5]"
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              );
-            })}
+            {/* Right Quick Utilities (Desktop) */}
+            <div className="flex items-center gap-2.5 xl:gap-4 ml-auto shrink-0">
+              <a
+                href={CLINIC_INFO.whatsappDefaultUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-[2px] border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
+
+              <Link
+                href="/treatments"
+                aria-label="Search treatments directory"
+                className="p-1.5 xl:p-2 text-[#444444] hover:text-[#0195e5] transition-colors"
+              >
+                <Search className="w-4 h-4" />
+              </Link>
+
+              <Link
+                href="/contact#book"
+                className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-1.5 xl:py-2 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+              >
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>Book Consultation</span>
+              </Link>
+            </div>
           </div>
 
-          {/* Right Quick Utilities (Desktop) */}
-          <div className="flex items-center gap-2.5 xl:gap-4 ml-auto shrink-0">
-            <a
-              href={CLINIC_INFO.whatsappDefaultUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-[2px] border border-[#25D366]/40 text-[#128C7E] hover:bg-[#25D366] hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
+          {/* FULL-WIDTH MEDLIFE-STYLE MEGA MENU PANEL */}
+          {activeNavItem?.megaMenu && (
+            <div
+              onMouseEnter={() => handleMenuEnter(activeNavItem.name)}
+              onMouseLeave={handleMenuLeave}
+              className="absolute left-4 right-4 sm:left-6 sm:right-6 lg:left-8 lg:right-8 top-full z-50 bg-white border border-[#e5e5e5] border-t-2 border-t-[#5bb7ed] shadow-xl p-6 lg:p-7"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
-            </a>
+              <div className="grid grid-cols-12 gap-6 items-start">
+                {/* Left Column: Submenu List */}
+                <div className="col-span-4 xl:col-span-3 border-r border-[#f0f0f0] pr-4">
+                  <h3 className="font-heading text-sm font-bold text-[#333333] mb-3">
+                    {activeNavItem.megaMenu.heading}
+                  </h3>
+                  <ul className="space-y-2">
+                    {activeNavItem.megaMenu.links.map((sub) => (
+                      <li key={sub.href + sub.label}>
+                        <Link
+                          href={sub.href}
+                          onClick={() => setActiveMegaMenu(null)}
+                          className="block text-[13px] text-[#666666] hover:text-[#0195e5] transition-colors leading-snug"
+                        >
+                          {sub.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-4 pt-3 border-t border-[#f0f0f0]">
+                    <Link
+                      href={activeNavItem.megaMenu.viewAllHref}
+                      onClick={() => setActiveMegaMenu(null)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0195e5] hover:text-[#4d5fcb] transition-colors"
+                    >
+                      <span>{activeNavItem.megaMenu.viewAllLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
 
-            <Link
-              href="/treatments"
-              aria-label="Search treatments directory"
-              className="p-1.5 xl:p-2 text-[#444444] hover:text-[#0195e5] transition-colors"
-            >
-              <Search className="w-4 h-4" />
-            </Link>
-
-            <Link
-              href="/contact#book"
-              className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-1.5 xl:py-2 rounded-[2px] bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
-            >
-              <Stethoscope className="w-3.5 h-3.5" />
-              <span>Book Consultation</span>
-            </Link>
-          </div>
+                {/* Right 3 Columns: Featured Visual Cards */}
+                <div className="col-span-8 xl:col-span-9 grid grid-cols-3 gap-5">
+                  {activeNavItem.megaMenu.cards.map((card) => (
+                    <Link
+                      key={card.href + card.title}
+                      href={card.href}
+                      onClick={() => setActiveMegaMenu(null)}
+                      className="group block"
+                    >
+                      <h4 className="font-heading text-sm font-bold text-[#333333] group-hover:text-[#0195e5] transition-colors mb-2.5 truncate">
+                        {card.title}
+                      </h4>
+                      <div className="aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[#eaeaea] bg-[#f7f9fb]">
+                        <img
+                          src={card.image}
+                          alt={card.alt}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </nav>
     </header>
