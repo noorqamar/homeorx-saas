@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { AccountStatus } from "./account-lifecycle";
+import { resolveDoctorSubscriptionState } from "./subscription";
 
 export const DEMO_DAILY_PRESCRIPTION_LIMIT = 5;
 
@@ -14,10 +15,74 @@ export interface FeatureAccess {
 }
 
 /**
- * Returns feature access permissions based on account status
+ * Returns feature access permissions based on account status and optional subscription state.
  */
-export function getFeatureAccess(status: string | null | undefined): FeatureAccess {
+export function getFeatureAccess(
+  status: string | null | undefined,
+  subscriptionInput?: {
+    planCode?: string | null;
+    planType?: string | null;
+    subscriptionStatus?: string | null;
+    subscriptionExpiryAt?: Date | string | null;
+    paidFeaturesRestricted?: boolean | null;
+  }
+): FeatureAccess {
   const accountStatus = (status || "demo") as AccountStatus;
+
+  if (accountStatus === "rejected") {
+    return {
+      canCreatePrescription: false,
+      canPrintCleanLetterhead: false,
+      canUseQrVerification: false,
+      canSelectCustomThemes: false,
+      canAccessRepertory: false,
+      dailyPrescriptionLimit: 0,
+      reason: "یہ اکاؤنٹ ریجیکٹ ہو چکا ہے۔ براہ کرم نئی تفصیلات کے ساتھ دوبارہ اپلائی کریں۔",
+    };
+  }
+
+  if (accountStatus === "suspended") {
+    return {
+      canCreatePrescription: false,
+      canPrintCleanLetterhead: false,
+      canUseQrVerification: false,
+      canSelectCustomThemes: false,
+      canAccessRepertory: false,
+      dailyPrescriptionLimit: 0,
+      reason: "اکاؤنٹ معطل ہے۔ براہ کرم سپر ایڈمن سے رابطہ کریں۔",
+    };
+  }
+
+  if (accountStatus === "active" && subscriptionInput) {
+    const resolved = resolveDoctorSubscriptionState({
+      accountStatus,
+      active: true,
+      ...subscriptionInput,
+    });
+    if (resolved.hasPaidEntitlements) {
+      return {
+        canCreatePrescription: true,
+        canPrintCleanLetterhead: resolved.features.cleanLetterhead,
+        canUseQrVerification: resolved.features.qrVerification,
+        canSelectCustomThemes: resolved.features.customThemes,
+        canAccessRepertory: resolved.features.repertoryAccess,
+        dailyPrescriptionLimit: resolved.dailyPrescriptionLimit,
+      };
+    }
+    if (resolved.isExpired || resolved.paidFeaturesRestricted) {
+      return {
+        canCreatePrescription: true,
+        canPrintCleanLetterhead: false,
+        canUseQrVerification: false,
+        canSelectCustomThemes: false,
+        canAccessRepertory: true,
+        dailyPrescriptionLimit: resolved.dailyPrescriptionLimit ?? DEMO_DAILY_PRESCRIPTION_LIMIT,
+        reason: resolved.paidFeaturesRestricted
+          ? "Paid features are currently restricted by Super Admin."
+          : "Subscription expired: reverted to Free plan (5 prescriptions/day).",
+      };
+    }
+  }
 
   switch (accountStatus) {
     case "active":
@@ -42,6 +107,7 @@ export function getFeatureAccess(status: string | null | undefined): FeatureAcce
       };
 
     case "demo":
+    default:
       return {
         canCreatePrescription: true,
         canPrintCleanLetterhead: false, // Watermarked
@@ -51,49 +117,45 @@ export function getFeatureAccess(status: string | null | undefined): FeatureAcce
         dailyPrescriptionLimit: DEMO_DAILY_PRESCRIPTION_LIMIT,
         reason: "ڈیمو ٹرائل اکاؤنٹ: روزانہ 5 نسخے، ٹرائل واٹر مارک اور ڈیفالٹ تھیم۔",
       };
-
-    case "rejected":
-      return {
-        canCreatePrescription: false,
-        canPrintCleanLetterhead: false,
-        canUseQrVerification: false,
-        canSelectCustomThemes: false,
-        canAccessRepertory: false,
-        dailyPrescriptionLimit: 0,
-        reason: "یہ اکاؤنٹ ریجیکٹ ہو چکا ہے۔ براہ کرم نئی تفصیلات کے ساتھ دوبارہ اپلائی کریں۔",
-      };
-
-    case "suspended":
-    default:
-      return {
-        canCreatePrescription: false,
-        canPrintCleanLetterhead: false,
-        canUseQrVerification: false,
-        canSelectCustomThemes: false,
-        canAccessRepertory: false,
-        dailyPrescriptionLimit: 0,
-        reason: "اکاؤنٹ معطل ہے۔ براہ کرم سپر ایڈمن سے رابطہ کریں۔",
-      };
   }
 }
 
 /**
- * Server-side check for daily prescription creation quota
+ * Server-side check for daily prescription creation quota & subscription entitlements.
  */
-export async function verifyPrescriptionCreationQuota(tenantId: string): Promise<{
+export async function verifyPrescriptionCreationQuota(
+  tenantId: string,
+  doctorId?: string
+): Promise<{
   allowed: boolean;
   remainingToday: number | null;
   limit: number | null;
   isDemo: boolean;
   error?: string;
 }> {
-  const tenant = await db.tenant.findUnique({
-    where: { id: tenantId },
-    select: { accountStatus: true },
-  });
+  const [tenant, doctor] = await Promise.all([
+    db.tenant.findUnique({
+      where: { id: tenantId },
+      select: { accountStatus: true },
+    }),
+    doctorId
+      ? db.doctor.findUnique({
+          where: { id: doctorId },
+          select: {
+            accountStatus: true,
+            active: true,
+            planCode: true,
+            planType: true,
+            subscriptionStatus: true,
+            subscriptionExpiryAt: true,
+            paidFeaturesRestricted: true,
+          },
+        })
+      : Promise.resolve(null),
+  ]);
 
-  const status = (tenant?.accountStatus || "demo") as AccountStatus;
-  const access = getFeatureAccess(status);
+  const status = (doctor?.accountStatus || tenant?.accountStatus || "demo") as AccountStatus;
+  const access = getFeatureAccess(status, doctor || undefined);
 
   if (!access.canCreatePrescription) {
     return {
@@ -105,8 +167,8 @@ export async function verifyPrescriptionCreationQuota(tenantId: string): Promise
     };
   }
 
-  // Active accounts have unlimited creation
-  if (status === "active") {
+  // Unlimited when dailyPrescriptionLimit is null (active non-restricted / legacy active)
+  if (access.dailyPrescriptionLimit === null) {
     return {
       allowed: true,
       remainingToday: null,

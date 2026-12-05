@@ -9,13 +9,19 @@ import {
   syncDoctorLifecycleToFirestore,
 } from "@/lib/firebase-admin";
 import { AccountStatus } from "@/lib/account-lifecycle";
+import {
+  reconcileExpiredSubscriptions,
+  resolveDoctorSubscriptionState,
+} from "@/lib/subscription";
 import { revalidatePath } from "next/cache";
 
 export async function getAllDoctorsAndClinics() {
   await ensureDbSchema();
   await requireSuperAdmin();
 
-  const [doctors, patientCounts, rxCounts] = await Promise.all([
+  await reconcileExpiredSubscriptions().catch(() => {});
+
+  const [doctors, patientCounts, rxCounts, latestRxByDoctor] = await Promise.all([
     db.doctor.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -32,6 +38,10 @@ export async function getAllDoctorsAndClinics() {
       by: ["doctorId"],
       _count: { _all: true },
     }),
+    db.prescription.groupBy({
+      by: ["doctorId"],
+      _max: { createdAt: true },
+    }),
   ]);
 
   const patientCountByDoctor = new Map(
@@ -40,34 +50,58 @@ export async function getAllDoctorsAndClinics() {
   const rxCountByDoctor = new Map(
     rxCounts.map((row) => [row.doctorId, row._count._all])
   );
+  const latestRxDateByDoctor = new Map(
+    latestRxByDoctor.map((row) => [row.doctorId, row._max.createdAt || null])
+  );
 
-  return doctors.map((doc) => ({
-    id: doc.id,
-    firebaseUid: doc.firebaseUid,
-    name: doc.name,
-    email: doc.email,
-    googleEmail: doc.googleEmail || doc.registrationRequest?.googleEmail || null,
-    emailVerified: doc.emailVerified,
-    phone: doc.phone,
-    qualification: doc.qualification,
-    registrationNumber: doc.registrationNumber,
-    clinicAddress: doc.clinicAddress || doc.tenant?.address || "",
-    country: doc.country || doc.tenant?.country || "",
-    role: doc.role,
-    status: doc.status,
-    accountStatus: doc.accountStatus as AccountStatus,
-    rejectionReason: doc.rejectionReason || doc.registrationRequest?.rejectionReason,
-    reviewedBy: doc.registrationRequest?.reviewedBy || doc.accountStatusUpdatedBy,
-    reviewedAt: doc.registrationRequest?.reviewedAt || doc.accountStatusUpdatedAt,
-    submittedAt: doc.registrationRequest?.submittedAt || doc.createdAt,
-    active: doc.active,
-    createdAt: doc.createdAt,
-    lastLoginAt: doc.lastLoginAt,
-    clinicId: doc.tenant?.id || doc.tenantId,
-    clinicName: doc.tenant?.clinicName || doc.tenant?.name || "Clinic",
-    totalPatients: patientCountByDoctor.get(doc.id) || 0,
-    totalPrescriptions: rxCountByDoctor.get(doc.id) || 0,
-  }));
+  const now = new Date();
+
+  return doctors.map((doc) => {
+    const sub = resolveDoctorSubscriptionState(doc, now);
+    const rxLast = latestRxDateByDoctor.get(doc.id);
+    const lastActivityAt =
+      rxLast && (!doc.lastLoginAt || rxLast > doc.lastLoginAt)
+        ? rxLast
+        : doc.lastLoginAt;
+
+    return {
+      id: doc.id,
+      firebaseUid: doc.firebaseUid,
+      name: doc.name,
+      email: doc.email,
+      googleEmail: doc.googleEmail || doc.registrationRequest?.googleEmail || null,
+      emailVerified: doc.emailVerified,
+      phone: doc.phone,
+      qualification: doc.qualification,
+      registrationNumber: doc.registrationNumber,
+      clinicAddress: doc.clinicAddress || doc.tenant?.address || "",
+      country: doc.country || doc.tenant?.country || "",
+      role: doc.role,
+      status: doc.status,
+      accountStatus: doc.accountStatus as AccountStatus,
+      rejectionReason: doc.rejectionReason || doc.registrationRequest?.rejectionReason,
+      reviewedBy: doc.registrationRequest?.reviewedBy || doc.accountStatusUpdatedBy,
+      reviewedAt: doc.registrationRequest?.reviewedAt || doc.accountStatusUpdatedAt,
+      submittedAt: doc.registrationRequest?.submittedAt || doc.createdAt,
+      active: doc.active,
+      createdAt: doc.createdAt,
+      lastLoginAt: doc.lastLoginAt,
+      lastActivityAt,
+      clinicId: doc.tenant?.id || doc.tenantId,
+      clinicName: doc.tenant?.clinicName || doc.tenant?.name || "Clinic",
+      totalPatients: patientCountByDoctor.get(doc.id) || 0,
+      totalPrescriptions: rxCountByDoctor.get(doc.id) || 0,
+      planCode: sub.planCode,
+      planName: sub.planName,
+      planType: sub.planType,
+      subscriptionStatus: sub.effectiveStatus,
+      subscriptionExpiryAt: sub.expiryAt,
+      daysRemaining: sub.daysRemaining,
+      isExpiringSoon: sub.isExpiringSoon,
+      paidFeaturesRestricted: sub.paidFeaturesRestricted,
+      loginDisabledUntil: doc.loginDisabledUntil,
+    };
+  });
 }
 
 /**
@@ -597,8 +631,10 @@ export async function getAdminMetrics() {
   await ensureDbSchema();
   await requireSuperAdmin();
 
+  await reconcileExpiredSubscriptions().catch(() => {});
+
   const [
-    totalDoctors,
+    allDoctors,
     pendingRequests,
     rejectedDoctors,
     suspendedDoctors,
@@ -607,7 +643,18 @@ export async function getAdminMetrics() {
     totalPrescriptions,
     totalPatients,
   ] = await Promise.all([
-    db.doctor.count(),
+    db.doctor.findMany({
+      select: {
+        accountStatus: true,
+        active: true,
+        planCode: true,
+        planType: true,
+        subscriptionStatus: true,
+        subscriptionStartAt: true,
+        subscriptionExpiryAt: true,
+        paidFeaturesRestricted: true,
+      },
+    }),
     db.doctor.count({
       where: {
         role: { not: "SUPER_ADMIN" },
@@ -622,12 +669,30 @@ export async function getAdminMetrics() {
     db.patient.count(),
   ]);
 
+  const now = new Date();
+  let freePlanDoctors = 0;
+  let paidPlanDoctors = 0;
+  let expiringSoonSubscriptions = 0;
+  let expiredSubscriptions = 0;
+
+  for (const d of allDoctors) {
+    const sub = resolveDoctorSubscriptionState(d, now);
+    if (sub.planType === "PAID") paidPlanDoctors++;
+    else freePlanDoctors++;
+    if (sub.isExpiringSoon) expiringSoonSubscriptions++;
+    if (sub.isExpired) expiredSubscriptions++;
+  }
+
   return {
-    totalDoctors,
+    totalDoctors: allDoctors.length,
     pendingUpgrades: pendingRequests,
     rejectedDoctors,
     suspendedDoctors,
     activeDoctors,
+    freePlanDoctors,
+    paidPlanDoctors,
+    expiringSoonSubscriptions,
+    expiredSubscriptions,
     totalClinics,
     totalPrescriptions,
     totalPatients,

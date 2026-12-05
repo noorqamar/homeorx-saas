@@ -14,8 +14,8 @@ import { verifyPrescriptionCreationQuota } from "@/lib/feature-gate";
 import { revalidatePath } from "next/cache";
 
 export async function getPrescriptionQuotaStatus() {
-  const { tenantId } = await getTenantContext();
-  return await verifyPrescriptionCreationQuota(tenantId);
+  const { tenantId, doctorId } = await getTenantContext();
+  return await verifyPrescriptionCreationQuota(tenantId, doctorId);
 }
 
 export async function getNextPrescriptionNumber(): Promise<string> {
@@ -197,9 +197,9 @@ export async function createPrescription(rawData: PrescriptionFormData) {
   const ctx = await getTenantContext();
   const { tenantId, doctorId, doctorRole, doctorName, doctorEmail } = ctx;
 
-  // Enforce demo account limits for non-superadmin
+  // Enforce subscription / demo account limits for non-superadmin
   if (doctorRole !== "SUPER_ADMIN") {
-    const quota = await verifyPrescriptionCreationQuota(tenantId);
+    const quota = await verifyPrescriptionCreationQuota(tenantId, doctorId);
     if (!quota.allowed) {
       throw new Error(quota.error || "ڈیمو اکاؤنٹ کی یومیہ حد مکمل ہو چکی ہے۔");
     }

@@ -160,11 +160,13 @@ export async function resolveVerifiedDoctorFromToken(token: string) {
   }
 
   // Strictly reject deactivated, unapproved, pending, rejected, or suspended doctors, or inactive tenants
+  // Also enforce temporary loginDisabledUntil lock
   if (
     !doctor.active ||
     doctor.status !== "APPROVED" ||
     doctor.accountStatus !== "active" ||
-    doctor.tenant.accountStatus !== "active"
+    doctor.tenant.accountStatus !== "active" ||
+    (doctor.loginDisabledUntil && doctor.loginDisabledUntil > new Date())
   ) {
     return null;
   }

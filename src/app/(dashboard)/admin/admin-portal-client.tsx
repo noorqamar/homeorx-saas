@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ShieldCheck,
   UserCheck,
@@ -59,6 +60,8 @@ export function AdminPortalClient({
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<"recent" | "name" | "patients" | "prescriptions" | "expiry" | "activity">("recent");
+  const [doctorPage, setDoctorPage] = useState(1);
   const [viewApplication, setViewApplication] = useState<any | null>(null);
   const [doctorOverview, setDoctorOverview] = useState<any | null>(null);
   const [rejectModalData, setRejectModalData] = useState<{ doctorId: string; doctorName: string } | null>(null);
@@ -80,19 +83,54 @@ export function AdminPortalClient({
 
   const pendingCount = requests.filter((r) => r.status === "PENDING").length;
 
-  const filteredDoctors = doctors.filter((doc) => {
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      doc.name.toLowerCase().includes(q) ||
-      doc.email.toLowerCase().includes(q) ||
-      (doc.clinicName && doc.clinicName.toLowerCase().includes(q)) ||
-      (doc.registrationNumber && doc.registrationNumber.toLowerCase().includes(q));
+  const filteredDoctors = doctors
+    .filter((doc) => {
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        doc.name.toLowerCase().includes(q) ||
+        doc.email.toLowerCase().includes(q) ||
+        (doc.clinicName && doc.clinicName.toLowerCase().includes(q)) ||
+        (doc.registrationNumber && doc.registrationNumber.toLowerCase().includes(q));
 
-    const matchesStatus =
-      statusFilter === "ALL" || doc.accountStatus === statusFilter;
+      const matchesStatus =
+        statusFilter === "ALL"
+          ? true
+          : statusFilter === "PAID"
+          ? doc.planType === "PAID"
+          : statusFilter === "FREE"
+          ? doc.planType !== "PAID"
+          : statusFilter === "EXPIRED"
+          ? doc.subscriptionStatus === "EXPIRED"
+          : statusFilter === "EXPIRING_SOON"
+          ? Boolean(doc.isExpiringSoon)
+          : doc.accountStatus === statusFilter;
 
-    return matchesSearch && matchesStatus;
-  });
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "patients") return (b.totalPatients || 0) - (a.totalPatients || 0);
+      if (sortBy === "prescriptions") return (b.totalPrescriptions || 0) - (a.totalPrescriptions || 0);
+      if (sortBy === "expiry") {
+        const ta = a.subscriptionExpiryAt ? new Date(a.subscriptionExpiryAt).getTime() : Number.MAX_SAFE_INTEGER;
+        const tb = b.subscriptionExpiryAt ? new Date(b.subscriptionExpiryAt).getTime() : Number.MAX_SAFE_INTEGER;
+        return ta - tb;
+      }
+      if (sortBy === "activity") {
+        const ta = a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0;
+        const tb = b.lastActivityAt ? new Date(b.lastActivityAt).getTime() : 0;
+        return tb - ta;
+      }
+      return 0;
+    });
+
+  const DOCS_PER_PAGE = 10;
+  const totalDoctorPages = Math.max(1, Math.ceil(filteredDoctors.length / DOCS_PER_PAGE));
+  const safeDoctorPage = Math.min(doctorPage, totalDoctorPages);
+  const paginatedDoctors = filteredDoctors.slice(
+    (safeDoctorPage - 1) * DOCS_PER_PAGE,
+    safeDoctorPage * DOCS_PER_PAGE
+  );
 
   const handleApprove = async (doctorId: string, doctorName: string) => {
     setLoadingId(doctorId);
@@ -273,34 +311,74 @@ export function AdminPortalClient({
         </div>
       )}
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      {/* Enhanced Super Admin Subscription & Governance Metric Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <div
-          onClick={() => setActiveTab("REGISTRATION_REQUESTS")}
-          className="p-3.5 rounded-xl border bg-amber-50/70 border-amber-200 hover:bg-amber-50 cursor-pointer shadow-xs"
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("ALL"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border bg-white border-slate-200 hover:bg-slate-50 cursor-pointer shadow-xs"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending Requests</span>
-            <Clock className="h-4 w-4 text-amber-600" />
-          </div>
-          <strong className="text-2xl font-black text-amber-900 mt-1 block">{pendingCount}</strong>
-          <span className="text-[10px] text-amber-700 block mt-0.5">Awaiting approval</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Registered Doctors</span>
+          <strong className="text-2xl font-black text-[#2B3674] mt-1 block">{doctors.length}</strong>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Approved Active</span>
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("active"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Active Doctors</span>
           <strong className="text-2xl font-black text-emerald-900 mt-1 block">
             {doctors.filter((d) => d.accountStatus === "active").length}
           </strong>
-          <span className="text-[10px] text-emerald-700 block mt-0.5">Active workspaces</span>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Suspended / Rejected</span>
-          <strong className="text-2xl font-black text-rose-900 mt-1 block">
-            {doctors.filter((d) => d.accountStatus === "suspended" || d.accountStatus === "rejected").length}
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("FREE"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-100 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">Free Plan</span>
+          <strong className="text-2xl font-black text-slate-900 mt-1 block">
+            {doctors.filter((d) => d.planType !== "PAID").length}
           </strong>
-          <span className="text-[10px] text-rose-700 block mt-0.5">Access revoked</span>
+        </div>
+
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("PAID"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-50 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E50DE] block">Paid Plan</span>
+          <strong className="text-2xl font-black text-[#1E50DE] mt-1 block">
+            {doctors.filter((d) => d.planType === "PAID").length}
+          </strong>
+        </div>
+
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("EXPIRING_SOON"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-50 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">Expiring Soon</span>
+          <strong className="text-2xl font-black text-amber-900 mt-1 block">
+            {doctors.filter((d) => Boolean(d.isExpiringSoon)).length}
+          </strong>
+        </div>
+
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("EXPIRED"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 hover:bg-rose-50 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Expired</span>
+          <strong className="text-2xl font-black text-rose-900 mt-1 block">
+            {doctors.filter((d) => d.subscriptionStatus === "EXPIRED").length}
+          </strong>
+        </div>
+
+        <div
+          onClick={() => { setActiveTab("ALL_DOCTORS"); setStatusFilter("suspended"); setDoctorPage(1); }}
+          className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 cursor-pointer shadow-xs"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-900 block">Suspended</span>
+          <strong className="text-2xl font-black text-rose-950 mt-1 block">
+            {doctors.filter((d) => d.accountStatus === "suspended").length}
+          </strong>
         </div>
 
         <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -611,24 +689,41 @@ export function AdminPortalClient({
                 <input
                   type="text"
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => { setSearchTerm(e.target.value); setDoctorPage(1); }}
                   placeholder="Search doctor, email, clinic..."
                   className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
                 />
               </div>
 
-              <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+              <select
+                aria-label="Sort practitioners"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-semibold"
+              >
+                <option value="recent">Sort: Default</option>
+                <option value="name">Sort: Name</option>
+                <option value="patients">Sort: Patients</option>
+                <option value="prescriptions">Sort: Prescriptions</option>
+                <option value="expiry">Sort: Expiry Date</option>
+                <option value="activity">Sort: Last Activity</option>
+              </select>
+
+              <div className="flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
                 {[
                   { key: "ALL", label: "All" },
                   { key: "active", label: "Active" },
                   { key: "pending_approval", label: "Pending" },
-                  { key: "rejected", label: "Rejected" },
+                  { key: "PAID", label: "Paid" },
+                  { key: "FREE", label: "Free" },
+                  { key: "EXPIRING_SOON", label: "Expiring" },
+                  { key: "EXPIRED", label: "Expired" },
                   { key: "suspended", label: "Suspended" },
                 ].map((st) => (
                   <button
                     key={st.key}
                     type="button"
-                    onClick={() => setStatusFilter(st.key)}
+                    onClick={() => { setStatusFilter(st.key); setDoctorPage(1); }}
                     className={`px-2 py-1 rounded-md font-semibold text-[11px] ${
                       statusFilter === st.key ? "bg-slate-900 text-white" : "text-slate-600"
                     }`}
@@ -643,20 +738,25 @@ export function AdminPortalClient({
           <CardContent className="p-0">
             {/* Mobile Doctor Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100 bg-white">
-              {filteredDoctors.map((doc) => {
+              {paginatedDoctors.map((doc) => {
                 const isSuper = doc.role === "SUPER_ADMIN";
                 const isLoading = loadingId === doc.id;
                 return (
                   <div key={doc.id} className="p-4 space-y-2 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <strong className="font-bold text-slate-900 block">{doc.name}</strong>
+                        <Link
+                          href={`/super-admin/doctors/${doc.id}`}
+                          className="font-bold text-[#1E50DE] hover:underline block"
+                        >
+                          {doc.name}
+                        </Link>
                         <span className="text-[11px] text-slate-500 block">{doc.clinicName}</span>
                       </div>
                       {isSuper ? (
                         <Badge variant="warning" className="text-[10px] shrink-0">SUPER_ADMIN</Badge>
                       ) : doc.accountStatus === "active" ? (
-                        <Badge variant="success" className="text-[10px] shrink-0">APPROVED • ACTIVE</Badge>
+                        <Badge variant="success" className="text-[10px] shrink-0">ACTIVE</Badge>
                       ) : doc.accountStatus === "rejected" ? (
                         <Badge variant="danger" className="text-[10px] shrink-0">REJECTED</Badge>
                       ) : doc.accountStatus === "suspended" ? (
@@ -665,11 +765,30 @@ export function AdminPortalClient({
                         <Badge variant="warning" className="text-[10px] shrink-0">PENDING</Badge>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-600 break-all">
-                      <p>{doc.email}</p>
-                      <p className="text-slate-500">{doc.totalPatients} Patients • {doc.totalPrescriptions} Rx</p>
+                    <div className="text-[11px] text-slate-600 break-all space-y-0.5">
+                      <p>{doc.email} • {doc.registrationNumber || "No Reg No"}</p>
+                      <p className="font-semibold text-slate-700">
+                        {doc.planName || "Free Clinical Plan"} ({doc.subscriptionStatus || "ACTIVE"})
+                        {doc.isExpiringSoon && (
+                          <span className="ml-1.5 text-amber-700 font-bold">• Expiring in {doc.daysRemaining}d</span>
+                        )}
+                      </p>
+                      <p className="text-slate-500">
+                        {doc.totalPatients} Patients • {doc.totalPrescriptions} Rx
+                        {doc.lastActivityAt ? ` • Active ${formatDate(doc.lastActivityAt)}` : ""}
+                      </p>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
+                      <Link href={`/super-admin/doctors/${doc.id}`}>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          className="bg-[#1E50DE] text-white text-[11px] min-h-[38px]"
+                        >
+                          Manage Profile
+                        </Button>
+                      </Link>
                       <Button
                         type="button"
                         variant="outline"
@@ -716,47 +835,87 @@ export function AdminPortalClient({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[11px]">
                 <tr>
-                  <th className="py-2.5 px-3">Doctor</th>
-                  <th className="py-2.5 px-3">Clinic</th>
+                  <th className="py-2.5 px-3">Doctor &amp; Clinic</th>
                   <th className="py-2.5 px-3">Email &amp; Reg No</th>
-                  <th className="py-2.5 px-3">Role / Status</th>
-                  <th className="py-2.5 px-3">Activity</th>
+                  <th className="py-2.5 px-3">Status &amp; Verification</th>
+                  <th className="py-2.5 px-3">Subscription &amp; Expiry</th>
+                  <th className="py-2.5 px-3">Activity &amp; Counts</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredDoctors.map((doc) => {
+                {paginatedDoctors.map((doc) => {
                   const isSuper = doc.role === "SUPER_ADMIN";
                   const isLoading = loadingId === doc.id;
                   return (
                     <tr key={doc.id} className="hover:bg-slate-50/60">
                       <td className="py-3 px-3">
-                        <strong className="font-bold text-slate-900 block">{doc.name}</strong>
-                        <span className="text-[11px] text-slate-500 block">{doc.qualification || "Physician"}</span>
+                        <Link
+                          href={`/super-admin/doctors/${doc.id}`}
+                          className="font-bold text-[#1E50DE] hover:underline block"
+                        >
+                          {doc.name}
+                        </Link>
+                        <span className="text-[11px] text-slate-500 block">{doc.clinicName}</span>
                       </td>
-                      <td className="py-3 px-3">{doc.clinicName}</td>
                       <td className="py-3 px-3">
                         <p className="text-slate-800">{doc.email}</p>
                         <p className="text-[10px] text-slate-400 font-mono">{doc.registrationNumber || "—"}</p>
                       </td>
-                      <td className="py-3 px-3">
-                        {isSuper ? (
-                          <Badge variant="warning" className="text-[10px]">SUPER_ADMIN</Badge>
-                        ) : doc.accountStatus === "active" ? (
-                          <Badge variant="success" className="text-[10px]">APPROVED • ACTIVE</Badge>
-                        ) : doc.accountStatus === "rejected" ? (
-                          <Badge variant="danger" className="text-[10px]">REJECTED</Badge>
-                        ) : doc.accountStatus === "suspended" ? (
-                          <Badge variant="secondary" className="text-[10px]">SUSPENDED</Badge>
-                        ) : (
-                          <Badge variant="warning" className="text-[10px]">PENDING</Badge>
-                        )}
+                      <td className="py-3 px-3 space-y-1">
+                        <div>
+                          {isSuper ? (
+                            <Badge variant="warning" className="text-[10px]">SUPER_ADMIN</Badge>
+                          ) : doc.accountStatus === "active" ? (
+                            <Badge variant="success" className="text-[10px]">ACTIVE</Badge>
+                          ) : doc.accountStatus === "rejected" ? (
+                            <Badge variant="danger" className="text-[10px]">REJECTED</Badge>
+                          ) : doc.accountStatus === "suspended" ? (
+                            <Badge variant="secondary" className="text-[10px]">SUSPENDED</Badge>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px]">PENDING</Badge>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-500 block">
+                          {doc.emailVerified ? "Verified" : "Unverified"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-800">{doc.planName || "Free"}</span>
+                          {doc.isExpiringSoon && (
+                            <Badge variant="warning" className="text-[9px]">
+                              Expiring {doc.daysRemaining}d
+                            </Badge>
+                          )}
+                          {doc.subscriptionStatus === "EXPIRED" && (
+                            <Badge variant="danger" className="text-[9px]">Expired</Badge>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-slate-500">
+                          {doc.subscriptionExpiryAt ? `Exp: ${formatDate(doc.subscriptionExpiryAt)}` : "No expiry"}
+                        </p>
                       </td>
                       <td className="py-3 px-3 text-[11px] text-slate-600">
-                        {doc.totalPatients} Patients • {doc.totalPrescriptions} Rx
+                        <p className="font-semibold text-slate-800">
+                          {doc.totalPatients} Patients • {doc.totalPrescriptions} Rx
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {doc.lastActivityAt ? `Last: ${formatDate(doc.lastActivityAt)}` : "No activity"}
+                        </p>
                       </td>
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <Link href={`/super-admin/doctors/${doc.id}`}>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              className="bg-[#1E50DE] text-white text-[11px] py-1 px-2"
+                            >
+                              Manage
+                            </Button>
+                          </Link>
                           <Button
                             type="button"
                             variant="outline"
@@ -814,6 +973,34 @@ export function AdminPortalClient({
               </tbody>
             </table>
             </div>
+
+            {totalDoctorPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs">
+                <span className="text-slate-600">
+                  Page {safeDoctorPage} of {totalDoctorPages} ({filteredDoctors.length} practitioners)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={safeDoctorPage <= 1}
+                    onClick={() => setDoctorPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={safeDoctorPage >= totalDoctorPages}
+                    onClick={() => setDoctorPage((p) => Math.min(totalDoctorPages, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

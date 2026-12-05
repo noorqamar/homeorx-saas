@@ -30,6 +30,7 @@ const PROTECTED_PREFIXES = [
   "/repertory",
   "/clinic",
   "/admin",
+  "/super-admin",
   "/settings",
 ];
 

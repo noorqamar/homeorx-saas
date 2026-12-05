@@ -82,6 +82,13 @@ model Doctor {
   active             Boolean  @default(false)
   tokenVersion       Int      @default(1) // Incremented on suspension, role change, or revocation
   revokedAt          DateTime? // Any session issued prior to revokedAt is rejected
+  loginDisabledUntil DateTime? // Temporary login lock timestamp
+  paidFeaturesRestricted Boolean @default(false) // Explicit Super Admin paid feature restriction
+  planCode           String   @default("FREE") // FREE, PRO_MONTHLY, PRO_YEARLY, ENTERPRISE
+  planType           String   @default("FREE") // FREE, PAID
+  subscriptionStatus String   @default("ACTIVE") // ACTIVE, EXPIRING_SOON, EXPIRED, SUSPENDED
+  subscriptionStartAt DateTime?
+  subscriptionExpiryAt DateTime?
   totpEnabled        Boolean  @default(false)
   totpSecretEncrypted String?
   recoveryCodesHashed String?
@@ -97,12 +104,33 @@ model Doctor {
   registrationRequest RegistrationRequest?
   webAuthnCredentials WebAuthnCredential[]
   authChallenges      AuthChallenge[]
+  subscriptionHistory SubscriptionHistory[]
 
   @@index([tenantId])
   @@index([email])
   @@index([firebaseUid])
   @@index([accountStatus])
   @@index([status])
+  @@index([subscriptionStatus])
+  @@index([subscriptionExpiryAt])
+}
+
+model SubscriptionHistory {
+  id               String   @id @default(cuid())
+  doctorId         String
+  doctor           Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  action           String   // ACTIVATED, EXTENDED, PLAN_CHANGED, EXPIRY_SET, RENEWED, REVOKED, AUTO_EXPIRED_REVERT_TO_FREE
+  previousPlan     String?
+  newPlan          String
+  previousStatus   String?
+  newStatus        String
+  previousExpiryAt DateTime?
+  newExpiryAt      DateTime?
+  reason           String?
+  actorAdminId     String?
+  createdAt        DateTime @default(now())
+
+  @@index([doctorId, createdAt])
 }
 
 model WebAuthnCredential {
