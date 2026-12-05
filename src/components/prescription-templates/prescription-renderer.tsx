@@ -440,8 +440,8 @@ export function PrescriptionRenderer({
             style={{ backgroundColor: letterheadBackgroundColor }}
             className={
               fixedA4
-                ? "w-[794px] min-h-[1123px] mx-auto px-9 pt-4 pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
-                : "w-full max-w-[950px] mx-auto p-3 sm:px-9 sm:pt-4 sm:pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
+                ? "w-[794px] min-h-[1123px] mx-auto px-9 pt-4 pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[6mm] print:m-0 print:w-[210mm] print:min-h-[295mm] print:max-h-[296mm] print:overflow-hidden flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
+                : "w-full max-w-[950px] mx-auto p-3 sm:px-9 sm:pt-4 sm:pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[6mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[295mm] print:max-h-[296mm]"
             }
           >
             {/* Watermark for Demo Trial */}

@@ -23,8 +23,8 @@ export default async function EditPrescriptionPage({
   }
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 print:space-y-0">
+      <div className="no-print">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           Edit Prescription
         </h1>
