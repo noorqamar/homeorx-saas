@@ -214,12 +214,12 @@ export function SiteHeader() {
               <span className="sm:hidden truncate">LDA Ave 1, Lahore</span>
               <span className="hidden sm:inline truncate">LDA Avenue 1, Lahore &amp; Worldwide Online</span>
             </span>
-            <Link
-              href="/login"
+            <a
+              href="https://clinic.noorulqamar.com/login"
               className="hidden md:inline-block text-white/90 hover:text-white underline underline-offset-2 font-medium transition-colors shrink-0"
             >
               Doctor Portal
-            </Link>
+            </a>
           </div>
 
           {/* Right: Book Appointment CTA */}
@@ -394,12 +394,12 @@ export function SiteHeader() {
               >
                 Book Appointment
               </Link>
-              <Link
-                href="/login"
+              <a
+                href="https://clinic.noorulqamar.com/login"
                 className="min-h-[44px] flex items-center justify-center py-2 px-3 bg-[#f6f6f6] text-[#444444] border border-[#e5e5e5] text-xs font-semibold rounded-[2px]"
               >
                 Doctor Portal
-              </Link>
+              </a>
             </div>
           </div>
         )}

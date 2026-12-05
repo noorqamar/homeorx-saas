@@ -60,9 +60,9 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-[#77c2ef] transition-colors">
+                <a href="https://clinic.noorulqamar.com/login" className="hover:text-[#77c2ef] transition-colors">
                   Doctor Clinical Portal
-                </Link>
+                </a>
               </li>
             </ul>
           </div>

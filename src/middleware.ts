@@ -1,5 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+const COMMERCIAL_HOST = "clinic.noorulqamar.com";
+const PERSONAL_HOST = "dr.noorulqamar.com";
+
+const PERSONAL_ONLY_PREFIXES = [
+  "/about",
+  "/womens-health",
+  "/mens-health",
+  "/treatments",
+  "/blog",
+  "/contact",
+  "/cancellation-refund",
+];
+
+const SAAS_ENTRY_PREFIXES = [
+  "/login",
+  "/register",
+  "/setup-super-admin",
+];
+
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/patients",
@@ -126,7 +145,14 @@ async function verifyEdgeSessionToken(
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const host = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    ""
+  )
+    .split(":")[0]
+    .toLowerCase();
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
@@ -194,6 +220,36 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
+  const isSaasEntry = SAAS_ENTRY_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  const isPersonalOnly = PERSONAL_ONLY_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+
+  // Domain Separation: Commercial HomeoRX Platform (clinic.noorulqamar.com)
+  if (host === COMMERCIAL_HOST) {
+    if (pathname === "/") {
+      const target = sessionCheck.valid
+        ? sessionCheck.role === "SUPER_ADMIN"
+          ? "/admin"
+          : "/dashboard"
+        : "/login";
+      return NextResponse.redirect(new URL(target, `https://${COMMERCIAL_HOST}`));
+    }
+    if (isPersonalOnly) {
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, `https://${PERSONAL_HOST}`)
+      );
+    }
+  }
+
+  // Domain Separation: Personal Doctor Website (dr.noorulqamar.com)
+  if (host === PERSONAL_HOST && (isSaasEntry || isProtected)) {
+    return NextResponse.redirect(
+      new URL(`${pathname}${search}`, `https://${COMMERCIAL_HOST}`)
+    );
+  }
 
   // Redirect already cryptographically verified users away from login/register
   if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid) {
