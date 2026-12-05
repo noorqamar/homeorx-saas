@@ -92,6 +92,7 @@ model Doctor {
 
   visits              Visit[]
   prescriptions       Prescription[]
+  ownedPatients       Patient[] @relation("OwnedPatients")
   sessions            Session[]
   registrationRequest RegistrationRequest?
   webAuthnCredentials WebAuthnCredential[]
@@ -205,6 +206,8 @@ model Patient {
   id                String    @id @default(cuid())
   tenantId          String
   tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ownerDoctorId     String?
+  ownerDoctor       Doctor?   @relation("OwnedPatients", fields: [ownerDoctorId], references: [id], onDelete: Cascade)
   patientNumber     String    // e.g. PAT-2026-0001
   name              String
   fatherName        String?
@@ -231,6 +234,7 @@ model Patient {
   prescriptions Prescription[]
 
   @@unique([tenantId, patientNumber])
+  @@index([tenantId, ownerDoctorId])
   @@index([tenantId, name])
   @@index([tenantId, phone])
   @@index([tenantId, whatsapp])
@@ -256,6 +260,7 @@ model Visit {
   prescriptions Prescription[]
 
   @@index([tenantId, patientId])
+  @@index([tenantId, doctorId])
   @@index([tenantId, visitDate])
 }
 
@@ -287,6 +292,7 @@ model Prescription {
 
   @@unique([tenantId, prescriptionNumber])
   @@index([tenantId, patientId])
+  @@index([tenantId, doctorId])
   @@index([tenantId, prescriptionDate])
 }
 

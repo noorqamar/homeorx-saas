@@ -1496,9 +1496,9 @@ export function PrescriptionFormClient({
                   type="button"
                   title="Zoom Out"
                   aria-label="Zoom Out"
-                  disabled={previewResolvedScale <= MIN_PREVIEW_ZOOM + 0.01}
+                  disabled={previewResolvedScale <= 0.36}
                   onClick={() => {
-                    const next = stepZoomScale(previewResolvedScale, "out");
+                    const next = stepZoomScale(previewResolvedScale, "out", 0.35);
                     setPreviewZoomMode("manual");
                     setPreviewManualScale(next);
                   }}
@@ -1518,7 +1518,7 @@ export function PrescriptionFormClient({
                   aria-label="Zoom In"
                   disabled={previewResolvedScale >= MAX_PREVIEW_ZOOM - 0.01}
                   onClick={() => {
-                    const next = stepZoomScale(previewResolvedScale, "in");
+                    const next = stepZoomScale(previewResolvedScale, "in", 0.35);
                     setPreviewZoomMode("manual");
                     setPreviewManualScale(next);
                   }}
@@ -1598,6 +1598,7 @@ export function PrescriptionFormClient({
             <A4PreviewStage
               zoomMode={previewZoomMode}
               manualScale={previewManualScale}
+              fitMobileViewport={true}
               onScaleChange={(scale, pct) => {
                 setPreviewResolvedScale(scale);
                 setPreviewZoomPercent(pct);

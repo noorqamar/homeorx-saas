@@ -27,28 +27,36 @@ export function computeA4WidthScale({
   paddingX = 40,
   minReadableScale = 0.85,
   maxScale = 1,
+  fitMobileViewport = false,
 }: {
   viewportWidth: number;
   paddingX?: number;
   minReadableScale?: number;
   maxScale?: number;
+  fitMobileViewport?: boolean;
 }): A4FitResult {
   if (viewportWidth <= 0) {
+    const fallback = fitMobileViewport ? 0.45 : minReadableScale;
     return {
-      scale: minReadableScale,
-      scaledWidth: Math.round(A4_WIDTH_PX * minReadableScale),
-      scaledHeight: Math.round(A4_HEIGHT_PX * minReadableScale),
-      zoomPercent: Math.round(minReadableScale * 100),
+      scale: fallback,
+      scaledWidth: Math.round(A4_WIDTH_PX * fallback),
+      scaledHeight: Math.round(A4_HEIGHT_PX * fallback),
+      zoomPercent: Math.round(fallback * 100),
     };
   }
 
   const availableWidth = Math.max(120, viewportWidth - paddingX);
   const rawWidthScale = availableWidth / A4_WIDTH_PX;
 
-  // On desktop/laptop (>= ~720px viewport width), keep scale in readable 85%-100% range.
-  // On narrower tablet/mobile screens, step down to MIN_PREVIEW_ZOOM (65%) and allow
-  // controlled horizontal scrolling rather than shrinking text below readability.
-  const floorScale = viewportWidth >= 720 ? minReadableScale : MIN_PREVIEW_ZOOM;
+  // On desktop/laptop (>= ~720px viewport width), keep scale in readable >=85% range.
+  // When fitMobileViewport=true, allow scaling down to 0.32 so 320px-480px mobile screens
+  // fit the full 210mm A4 sheet cleanly without horizontal clipping.
+  const floorScale =
+    viewportWidth >= 720
+      ? minReadableScale
+      : fitMobileViewport
+      ? 0.32
+      : MIN_PREVIEW_ZOOM;
   const clamped = Math.min(maxScale, Math.max(floorScale, rawWidthScale));
   const scale = Math.round(clamped * 100) / 100;
 
@@ -110,15 +118,22 @@ export function computeA4FitScale({
 /**
  * Steps to the next zoom preset or clamped increment.
  */
-export function stepZoomScale(currentScale: number, direction: "in" | "out"): number {
+export function stepZoomScale(
+  currentScale: number,
+  direction: "in" | "out",
+  minZoom = MIN_PREVIEW_ZOOM
+): number {
+  const presets = minZoom < MIN_PREVIEW_ZOOM
+    ? [0.35, 0.45, 0.55, ...ZOOM_PRESETS]
+    : [...ZOOM_PRESETS];
   const epsilon = 0.015;
   if (direction === "in") {
-    const next = ZOOM_PRESETS.find((z) => z > currentScale + epsilon);
+    const next = presets.find((z) => z > currentScale + epsilon);
     return next ?? MAX_PREVIEW_ZOOM;
   }
-  const reversed = [...ZOOM_PRESETS].reverse();
+  const reversed = [...presets].reverse();
   const prev = reversed.find((z) => z < currentScale - epsilon);
-  return prev ?? MIN_PREVIEW_ZOOM;
+  return prev ?? minZoom;
 }
 
 /**

@@ -28,6 +28,7 @@ import {
   suspendDoctorAccount,
   reinstateDoctorAccount,
   deleteDoctorAccount,
+  getDoctorAdministrativeOverview,
 } from "@/app/actions/admin";
 
 export function AdminPortalClient({
@@ -59,10 +60,23 @@ export function AdminPortalClient({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [viewApplication, setViewApplication] = useState<any | null>(null);
+  const [doctorOverview, setDoctorOverview] = useState<any | null>(null);
   const [rejectModalData, setRejectModalData] = useState<{ doctorId: string; doctorName: string } | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState("");
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const handleViewDoctorOverview = async (doctorId: string) => {
+    setLoadingId(doctorId);
+    try {
+      const overview = await getDoctorAdministrativeOverview(doctorId);
+      setDoctorOverview(overview);
+    } catch (err: any) {
+      setMessage({ type: "error", text: err?.message || "Failed to load doctor overview." });
+    } finally {
+      setLoadingId(null);
+    }
+  };
 
   const pendingCount = requests.filter((r) => r.status === "PENDING").length;
 
@@ -368,7 +382,80 @@ export function AdminPortalClient({
                 <h4 className="text-sm font-bold text-slate-800">No registration requests submitted yet</h4>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden divide-y divide-slate-100 bg-white">
+                  {requests.map((req) => {
+                    const isLoading = loadingId === req.doctorId;
+                    return (
+                      <div key={req.id} className="p-4 space-y-2.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <strong className="font-bold text-slate-900 block">{req.fullName}</strong>
+                            <span className="text-[11px] text-slate-600 block">{req.clinicName}</span>
+                          </div>
+                          {req.status === "APPROVED" ? (
+                            <Badge variant="success" className="text-[10px] shrink-0">APPROVED</Badge>
+                          ) : req.status === "REJECTED" ? (
+                            <Badge variant="danger" className="text-[10px] shrink-0">REJECTED</Badge>
+                          ) : req.status === "SUSPENDED" ? (
+                            <Badge variant="secondary" className="text-[10px] shrink-0">SUSPENDED</Badge>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px] shrink-0">PENDING</Badge>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 space-y-0.5 break-all">
+                          <p>{req.email}</p>
+                          <p className="text-slate-500">Google: {req.googleEmail || "Email/Password signup"}</p>
+                          <p className="text-slate-500">{req.phone || "—"} • {req.registrationNumber || "—"}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setViewApplication(req)}
+                            className="text-[11px] min-h-[38px]"
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            View
+                          </Button>
+                          {(req.status === "PENDING" || req.status === "REJECTED") && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              disabled={isLoading}
+                              onClick={() => handleApprove(req.doctorId, req.fullName)}
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold min-h-[38px]"
+                            >
+                              <UserCheck className="h-3.5 w-3.5 mr-1" />
+                              Approve
+                            </Button>
+                          )}
+                          {req.status === "PENDING" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isLoading}
+                              onClick={() =>
+                                setRejectModalData({ doctorId: req.doctorId, doctorName: req.fullName })
+                              }
+                              className="text-rose-700 border-rose-200 hover:bg-rose-50 text-[11px] font-bold min-h-[38px]"
+                            >
+                              <UserX className="h-3.5 w-3.5 mr-1" />
+                              Reject
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= md) */}
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[10.5px]">
                     <tr>
@@ -499,6 +586,7 @@ export function AdminPortalClient({
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -552,7 +640,79 @@ export function AdminPortalClient({
             </div>
           </CardHeader>
 
-          <CardContent className="p-0 overflow-x-auto">
+          <CardContent className="p-0">
+            {/* Mobile Doctor Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100 bg-white">
+              {filteredDoctors.map((doc) => {
+                const isSuper = doc.role === "SUPER_ADMIN";
+                const isLoading = loadingId === doc.id;
+                return (
+                  <div key={doc.id} className="p-4 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <strong className="font-bold text-slate-900 block">{doc.name}</strong>
+                        <span className="text-[11px] text-slate-500 block">{doc.clinicName}</span>
+                      </div>
+                      {isSuper ? (
+                        <Badge variant="warning" className="text-[10px] shrink-0">SUPER_ADMIN</Badge>
+                      ) : doc.accountStatus === "active" ? (
+                        <Badge variant="success" className="text-[10px] shrink-0">APPROVED • ACTIVE</Badge>
+                      ) : doc.accountStatus === "rejected" ? (
+                        <Badge variant="danger" className="text-[10px] shrink-0">REJECTED</Badge>
+                      ) : doc.accountStatus === "suspended" ? (
+                        <Badge variant="secondary" className="text-[10px] shrink-0">SUSPENDED</Badge>
+                      ) : (
+                        <Badge variant="warning" className="text-[10px] shrink-0">PENDING</Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-600 break-all">
+                      <p>{doc.email}</p>
+                      <p className="text-slate-500">{doc.totalPatients} Patients • {doc.totalPrescriptions} Rx</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isLoading}
+                        onClick={() => handleViewDoctorOverview(doc.id)}
+                        className="text-[11px] min-h-[38px]"
+                      >
+                        <Eye className="h-3.5 w-3.5 mr-1" />
+                        Overview
+                      </Button>
+                      {!isSuper && (
+                        doc.accountStatus === "active" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isLoading}
+                            onClick={() => handleSuspend(doc.id, doc.name)}
+                            className="text-amber-700 text-[11px] min-h-[38px]"
+                          >
+                            Suspend
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={isLoading}
+                            onClick={() => handleReactivate(doc.id, doc.name)}
+                            className="bg-emerald-600 text-white text-[11px] min-h-[38px]"
+                          >
+                            Activate
+                          </Button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[11px]">
                 <tr>
@@ -596,50 +756,64 @@ export function AdminPortalClient({
                         {doc.totalPatients} Patients • {doc.totalPrescriptions} Rx
                       </td>
                       <td className="py-3 px-3 text-right">
-                        {isSuper ? (
-                          <span className="text-[11px] text-slate-400 italic">Protected Super Admin</span>
-                        ) : (
-                          <div className="flex items-center justify-end gap-1.5">
-                            {doc.accountStatus === "active" ? (
-                              <Button
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isLoading}
+                            onClick={() => handleViewDoctorOverview(doc.id)}
+                            className="text-[11px] py-1 px-2"
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            Overview
+                          </Button>
+                          {isSuper ? (
+                            <span className="text-[11px] text-slate-400 italic">Protected Super Admin</span>
+                          ) : (
+                            <>
+                              {doc.accountStatus === "active" ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() => handleSuspend(doc.id, doc.name)}
+                                  className="text-amber-700 text-[11px] py-1 px-2"
+                                >
+                                  Suspend
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() => handleReactivate(doc.id, doc.name)}
+                                  className="bg-emerald-600 text-white text-[11px] py-1 px-2"
+                                >
+                                  Activate
+                                </Button>
+                              )}
+                              <button
                                 type="button"
-                                variant="outline"
-                                size="sm"
                                 disabled={isLoading}
-                                onClick={() => handleSuspend(doc.id, doc.name)}
-                                className="text-amber-700 text-[11px] py-1 px-2"
+                                onClick={() => handleDelete(doc.id, doc.name)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                title="Delete Practitioner"
                               >
-                                Suspend
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                disabled={isLoading}
-                                onClick={() => handleReactivate(doc.id, doc.name)}
-                                className="bg-emerald-600 text-white text-[11px] py-1 px-2"
-                              >
-                                Activate
-                              </Button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={isLoading}
-                              onClick={() => handleDelete(doc.id, doc.name)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                              title="Delete Practitioner"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        )}
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -656,7 +830,43 @@ export function AdminPortalClient({
               Append-only trail of authentication, bootstrap, registration approvals, suspensions, and access denials.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0 overflow-x-auto">
+          <CardContent className="p-0">
+            {/* Mobile Audit Log Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100 bg-white">
+              {auditLogs.map((log) => (
+                <div key={log.id} className="p-3.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-[11px] text-slate-900 break-all">
+                      {log.eventType}
+                    </span>
+                    <Badge
+                      variant={log.outcome === "SUCCESS" ? "success" : "danger"}
+                      className="text-[10px] shrink-0"
+                    >
+                      {log.outcome}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </p>
+                  <p className="font-mono text-[10.5px] text-slate-700 break-all">
+                    Actor: {log.actorUid}
+                  </p>
+                  {log.targetUid && (
+                    <p className="font-mono text-[10.5px] text-slate-500 break-all">
+                      Target: {log.targetUid}
+                    </p>
+                  )}
+                  {log.metadata && (
+                    <p className="font-mono text-[10px] text-slate-500 break-all bg-slate-50 rounded p-1.5">
+                      {log.metadata}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[10.5px]">
                 <tr>
@@ -694,6 +904,7 @@ export function AdminPortalClient({
                 ))}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -701,18 +912,18 @@ export function AdminPortalClient({
       {/* VIEW APPLICATION MODAL */}
       {viewApplication && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-black text-slate-900">Doctor Application Details</h3>
               <button
                 type="button"
                 onClick={() => setViewApplication(null)}
-                className="text-slate-400 hover:text-slate-700 font-bold"
+                className="text-slate-400 hover:text-slate-700 font-bold min-h-[36px] min-w-[36px] flex items-center justify-center"
               >
                 ✕
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400">Full Name</span>
                 <p className="font-bold text-slate-900">{viewApplication.fullName}</p>
@@ -798,6 +1009,67 @@ export function AdminPortalClient({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* DOCTOR ADMINISTRATIVE OVERVIEW MODAL */}
+      {doctorOverview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Doctor Overview Card</h3>
+                <p className="text-[11px] text-slate-500">Aggregate administrative statistics only</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDoctorOverview(null)}
+                className="text-slate-400 hover:text-slate-700 font-bold min-h-[36px] min-w-[36px] flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Doctor Name</span>
+                <p className="font-bold text-slate-900">{doctorOverview.doctorName}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Doctor ID</span>
+                <p className="font-mono text-[11px] text-slate-700 break-all">{doctorOverview.doctorId}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Account Status</span>
+                <p className="font-semibold text-slate-800 uppercase">{doctorOverview.accountStatus}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Clinic</span>
+                <p className="text-slate-800">{doctorOverview.clinicName}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
+                <span className="text-[10px] uppercase font-bold text-blue-600">Total Patients</span>
+                <p className="text-xl font-black text-blue-900">{doctorOverview.totalPatients}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                <span className="text-[10px] uppercase font-bold text-emerald-700">Total Prescriptions</span>
+                <p className="text-xl font-black text-emerald-900">{doctorOverview.totalPrescriptions}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Registration Date</span>
+                <p className="text-slate-800">{formatDate(doctorOverview.registrationDate)}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Last Activity</span>
+                <p className="text-slate-800">
+                  {doctorOverview.lastActivityAt ? formatDate(doctorOverview.lastActivityAt) : "No activity recorded"}
+                </p>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setDoctorOverview(null)}>
+                Close
+              </Button>
+            </div>
           </div>
         </div>
       )}

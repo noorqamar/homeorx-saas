@@ -1,17 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Printer, ArrowLeft, Palette, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
 import { TEMPLATE_PRESETS, type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import { buildPrescriptionPdfBaseName } from "@/lib/prescription-filename";
 
 export function PrintPrescriptionClient({ rx }: { rx: any }) {
   const initialPreset = (rx.tenant?.templatePreset as TemplatePresetId) || "sage";
   const [activePreset, setActivePreset] = useState<TemplatePresetId>(initialPreset);
+  const pdfBaseName = buildPrescriptionPdfBaseName(rx);
+
+  useEffect(() => {
+    document.title = pdfBaseName;
+  }, [pdfBaseName]);
 
   const handlePrint = () => {
+    document.title = pdfBaseName;
     window.print();
   };
 

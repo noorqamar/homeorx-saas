@@ -30,3 +30,39 @@ export async function getTenantContext(): Promise<TenantContext> {
     actorUid: session.actorUid,
   };
 }
+
+/**
+ * Authoritative clinical ownership filter for Patient records.
+ * Both regular doctors and Super Admin's personal clinical workspace
+ * are strictly scoped to their own tenantId and ownerDoctorId.
+ */
+export function getClinicalPatientScope(ctx: Pick<TenantContext, "tenantId" | "doctorId">) {
+  return {
+    tenantId: ctx.tenantId,
+    ownerDoctorId: ctx.doctorId,
+  } as const;
+}
+
+/**
+ * Authoritative clinical ownership filter for Prescription and Visit records.
+ * Strictly scopes queries to the authenticated doctor's own tenantId and doctorId.
+ */
+export function getClinicalDoctorScope(ctx: Pick<TenantContext, "tenantId" | "doctorId">) {
+  return {
+    tenantId: ctx.tenantId,
+    doctorId: ctx.doctorId,
+  } as const;
+}
+
+/**
+ * Temporary maintenance / read-only guard.
+ * When HOMEORX_READ_ONLY_MODE=1 is set in the runtime environment, clinical
+ * mutations are paused safely while read-only viewing remains available.
+ */
+export function assertClinicalWritesEnabled() {
+  if (process.env.HOMEORX_READ_ONLY_MODE === "1") {
+    throw new Error(
+      "MAINTENANCE: Clinical writes are temporarily paused during database maintenance. Please retry in a few minutes."
+    );
+  }
+}

@@ -70,10 +70,10 @@ export async function requireSuperAdmin(): Promise<AuthorizedSession> {
 }
 
 /**
- * Enforces strict tenant isolation unless actor holds SUPER_ADMIN authority.
+ * Enforces strict tenant isolation for clinical data access.
+ * Super Admin administrative privileges never grant cross-tenant clinical access.
  */
 export function assertTenantAccess(session: AuthorizedSession, targetTenantId: string) {
-  if (session.role === "SUPER_ADMIN") return;
   if (!targetTenantId || session.tenantId !== targetTenantId) {
     throw new Error("FORBIDDEN: Cross-tenant clinical data access denied.");
   }

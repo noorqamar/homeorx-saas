@@ -1,7 +1,13 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { getTenantContext } from "@/lib/tenant";
+import {
+  getTenantContext,
+  getClinicalDoctorScope,
+  getClinicalPatientScope,
+  assertClinicalWritesEnabled,
+} from "@/lib/tenant";
+import { recordAuditLog } from "@/lib/audit";
 import { generatePrescriptionNumber } from "@/lib/utils";
 import { prescriptionSchema, type PrescriptionFormData } from "@/lib/validations";
 import { verifyPrescriptionCreationQuota } from "@/lib/feature-gate";
@@ -12,12 +18,12 @@ export async function getPrescriptionQuotaStatus() {
   return await verifyPrescriptionCreationQuota(tenantId);
 }
 
-export async function getNextPrescriptionNumber(overrideTenantId?: string): Promise<string> {
-  const { tenantId, doctorRole } = await getTenantContext();
-  const activeTenantId = overrideTenantId || tenantId;
+export async function getNextPrescriptionNumber(): Promise<string> {
+  const ctx = await getTenantContext();
+  const activeTenantId = ctx.tenantId;
   const currentYear = new Date().getFullYear();
 
-  const whereClause: any = doctorRole === "SUPER_ADMIN" && !overrideTenantId ? {} : { tenantId: activeTenantId };
+  const whereClause = { tenantId: activeTenantId };
 
   // 1. Query current total count
   const count = await db.prescription.count({ where: whereClause });
@@ -63,12 +69,11 @@ export async function getPrescriptions(filters?: {
   startDate?: string;
   endDate?: string;
 }) {
-  const { tenantId, doctorRole } = await getTenantContext();
+  const ctx = await getTenantContext();
 
-  const whereClause: any = {};
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereClause.tenantId = tenantId;
-  }
+  const whereClause: any = {
+    ...getClinicalDoctorScope(ctx),
+  };
 
   if (filters?.patientId) {
     whereClause.patientId = filters.patientId;
@@ -132,15 +137,13 @@ export async function getPrescriptions(filters?: {
 }
 
 export async function getPrescriptionById(id: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const whereClause: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereClause.tenantId = tenantId;
-  }
+  const ctx = await getTenantContext();
 
   const prescription = await db.prescription.findFirst({
-    where: whereClause,
+    where: {
+      id,
+      ...getClinicalDoctorScope(ctx),
+    },
     include: {
       patient: true,
       doctor: true,
@@ -166,11 +169,33 @@ export async function getPrescriptionById(id: string) {
     },
   });
 
+  if (!prescription) {
+    const existsElsewhere = await db.prescription.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (existsElsewhere) {
+      await recordAuditLog({
+        actorUid: ctx.actorUid,
+        eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+        outcome: "DENIED",
+        metadata: {
+          resource: "Prescription",
+          resourceId: id,
+          actorDoctorId: ctx.doctorId,
+          actorTenantId: ctx.tenantId,
+        },
+      }).catch(() => {});
+    }
+  }
+
   return prescription;
 }
 
 export async function createPrescription(rawData: PrescriptionFormData) {
-  const { tenantId, doctorId, doctorRole, doctorName, doctorEmail } = await getTenantContext();
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
+  const { tenantId, doctorId, doctorRole, doctorName, doctorEmail } = ctx;
 
   // Enforce demo account limits for non-superadmin
   if (doctorRole !== "SUPER_ADMIN") {
@@ -182,20 +207,30 @@ export async function createPrescription(rawData: PrescriptionFormData) {
 
   const validated = prescriptionSchema.parse(rawData);
 
-  // Validate patient
-  const patientWhere: any = { id: validated.patientId };
-  if (doctorRole !== "SUPER_ADMIN") {
-    patientWhere.tenantId = tenantId;
-  }
+  // Validate patient strictly belongs to the authenticated doctor's own workspace
   const patient = await db.patient.findFirst({
-    where: patientWhere,
+    where: {
+      id: validated.patientId,
+      ...getClinicalPatientScope(ctx),
+    },
   });
 
   if (!patient) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Patient",
+        action: "createPrescription",
+        resourceId: validated.patientId,
+        actorDoctorId: doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Patient not found in active clinic workspace.");
   }
 
-  const targetTenantId = patient.tenantId || tenantId;
+  const targetTenantId = tenantId;
 
   // 1. Validate doctor and tenant strictly without cross-tenant fallbacks
   const docInDb = await db.doctor.findUnique({ where: { id: doctorId } });
@@ -212,7 +247,7 @@ export async function createPrescription(rawData: PrescriptionFormData) {
   const safeTenantId = tenantInDb.id;
 
   // 3. Guarantee strictly unique prescription sequence number
-  const nextPrescriptionNumber = await getNextPrescriptionNumber(safeTenantId);
+  const nextPrescriptionNumber = await getNextPrescriptionNumber();
 
   // 4. Create a visit record to track this consultation
   const totalVisits = await db.visit.count({
@@ -411,21 +446,32 @@ export async function updatePrescription(
   id: string,
   rawData: PrescriptionFormData
 ) {
-  const { tenantId, doctorRole } = await getTenantContext();
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
+  const { tenantId } = ctx;
   const validated = prescriptionSchema.parse(rawData);
 
-  // Ensure prescription exists in this tenant (or all if super admin)
-  const existingWhere: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    existingWhere.tenantId = tenantId;
-  }
-
+  // Ensure prescription belongs to the authenticated doctor's workspace
   const existing = await db.prescription.findFirst({
-    where: existingWhere,
+    where: {
+      id,
+      ...getClinicalDoctorScope(ctx),
+    },
     include: { items: true },
   });
 
   if (!existing) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Prescription",
+        action: "update",
+        resourceId: id,
+        actorDoctorId: ctx.doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Prescription not found or unauthorized.");
   }
 
@@ -620,15 +666,13 @@ export async function updatePrescription(
 }
 
 export async function duplicatePrescription(sourcePrescriptionId: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const sourceWhere: any = { id: sourcePrescriptionId };
-  if (doctorRole !== "SUPER_ADMIN") {
-    sourceWhere.tenantId = tenantId;
-  }
+  const ctx = await getTenantContext();
 
   const source = await db.prescription.findFirst({
-    where: sourceWhere,
+    where: {
+      id: sourcePrescriptionId,
+      ...getClinicalDoctorScope(ctx),
+    },
     include: {
       items: true,
       aggravatingFactors: { orderBy: { sortOrder: "asc" } },
@@ -638,6 +682,17 @@ export async function duplicatePrescription(sourcePrescriptionId: string) {
   });
 
   if (!source) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Prescription",
+        action: "duplicate",
+        resourceId: sourcePrescriptionId,
+        actorDoctorId: ctx.doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Source prescription not found");
   }
 
@@ -684,18 +739,28 @@ export async function duplicatePrescription(sourcePrescriptionId: string) {
 }
 
 export async function deletePrescription(id: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const existingWhere: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    existingWhere.tenantId = tenantId;
-  }
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
 
   const existing = await db.prescription.findFirst({
-    where: existingWhere,
+    where: {
+      id,
+      ...getClinicalDoctorScope(ctx),
+    },
   });
 
   if (!existing) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Prescription",
+        action: "delete",
+        resourceId: id,
+        actorDoctorId: ctx.doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Prescription not found or unauthorized");
   }
 
@@ -703,7 +768,9 @@ export async function deletePrescription(id: string) {
     where: { id },
   });
 
-  revalidatePath("/prescriptions");
-  revalidatePath("/");
+  try {
+    revalidatePath("/prescriptions");
+    revalidatePath("/");
+  } catch {}
   return { success: true };
 }

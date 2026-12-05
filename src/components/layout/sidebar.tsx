@@ -57,7 +57,7 @@ export function Sidebar({
     async function loadDoctor() {
       try {
         const doc = await getCurrentDoctor();
-        if (doc) setDoctorInfo(doc);
+        setDoctorInfo(doc || null);
       } catch (err) {
         console.error("Failed to load doctor in sidebar:", err);
       }
@@ -67,6 +67,7 @@ export function Sidebar({
 
   const handleLogout = async () => {
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
+      setDoctorInfo(null);
       await signOutFirebaseUser();
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       router.push("/login");

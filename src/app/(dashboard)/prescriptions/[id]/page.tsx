@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getPrescriptionById } from "@/app/actions/prescriptions";
+import { buildPrescriptionPdfBaseName } from "@/lib/prescription-filename";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -9,11 +11,25 @@ import {
 } from "lucide-react";
 import { DeletePrescriptionButton } from "./delete-prescription-button";
 import { DirectPrintButton } from "./direct-print-button";
-import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
-import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
+import { PrescriptionDetailViewer } from "@/components/prescription-templates/prescription-detail-viewer";
 import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const rx = await getPrescriptionById(id).catch(() => null);
+  if (!rx) return {};
+  return {
+    title: {
+      absolute: buildPrescriptionPdfBaseName(rx),
+    },
+  };
+}
 
 export default async function PrescriptionDetailPage({
   params,
@@ -56,7 +72,7 @@ export default async function PrescriptionDetailPage({
           </Link>
 
           {/* Direct Print / Save as PDF Button */}
-          <DirectPrintButton />
+          <DirectPrintButton pdfBaseName={buildPrescriptionPdfBaseName(rx)} />
 
           {/* Copy / Duplicate Button */}
           <Link href={`/prescriptions/new?duplicateFrom=${rx.id}`}>
@@ -71,17 +87,12 @@ export default async function PrescriptionDetailPage({
         </div>
       </div>
 
-      {/* Redesigned Prescription Document Renderer (Full-width A4 zoomed edge-to-edge) */}
-      <div className="shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
-        <A4PreviewStage edgeToEdge={true}>
-          <PrescriptionRenderer
-            rx={rx}
-            preset={preset}
-            showVerification={rx.tenant?.showQrCode ?? true}
-            fixedA4={true}
-          />
-        </A4PreviewStage>
-      </div>
+      {/* Redesigned Prescription Document Renderer (Responsive A4 Viewer with Zoom & Print Parity) */}
+      <PrescriptionDetailViewer
+        rx={rx}
+        preset={preset}
+        showVerification={rx.tenant?.showQrCode ?? true}
+      />
     </div>
   );
 }

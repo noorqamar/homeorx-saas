@@ -332,8 +332,8 @@ export function PatientProfileClient({ patient }: { patient: any }) {
           ) : (
             patient.prescriptions.map((rx: any) => (
               <Card key={rx.id} className="overflow-hidden">
-                <CardHeader className="bg-slate-50/70 py-3 px-5 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
+                <CardHeader className="bg-slate-50/70 py-3 px-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <span className="font-mono font-bold text-xs bg-white px-2.5 py-1 rounded border border-slate-200 text-slate-900">
                       {rx.prescriptionNumber}
                     </span>
@@ -348,7 +348,7 @@ export function PatientProfileClient({ patient }: { patient: any }) {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/prescriptions/${rx.id}/edit`}>
                       <Button size="sm" variant="outline" className="text-xs font-semibold text-emerald-700 border-emerald-300 hover:bg-emerald-50">
                         <Edit3 className="h-3 w-3 mr-1" />
@@ -383,8 +383,34 @@ export function PatientProfileClient({ patient }: { patient: any }) {
                     </div>
                   )}
 
-                  {/* Medicines Table */}
-                  <div className="overflow-x-auto">
+                  {/* Mobile Medicines Cards (< md) */}
+                  <div className="md:hidden space-y-2">
+                    {rx.items?.map((item: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">
+                            {idx + 1}. {item.medicineName}
+                          </span>
+                          <Badge variant="potency">{item.potency}</Badge>
+                        </div>
+                        <div className="text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+                          <span>{item.form || "Globules"}</span>
+                          <span>• {item.dose || "4 pills"}</span>
+                          <span className="font-medium text-slate-700">• {item.frequency || "TDS"}</span>
+                          <span>• {item.duration || "7 days"}</span>
+                        </div>
+                        {item.instructions && item.instructions !== "—" && (
+                          <p className="text-[11px] text-slate-500">{item.instructions}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Medicines Table (>= md) */}
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase">
                         <tr>
@@ -454,7 +480,38 @@ export function PatientProfileClient({ patient }: { patient: any }) {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            {/* Mobile Medicine History Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {medicineHistory.length === 0 ? (
+                <div className="p-6 text-center text-slate-400 text-xs">
+                  No medicines have been prescribed yet.
+                </div>
+              ) : (
+                medicineHistory.map((m: any, idx: number) => (
+                  <div key={idx} className="p-3.5 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">{m.medicineName}</span>
+                      <Badge variant="potency">{m.potency}</Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                      <span>{formatDate(m.date)}</span>
+                      <span>•</span>
+                      <Link href={`/prescriptions/${m.rxId}`} className="font-mono font-semibold text-emerald-700">
+                        {m.rxNumber}
+                      </Link>
+                    </div>
+                    <div className="text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+                      <span>{m.form}</span>
+                      <span>• {m.dose}</span>
+                      <span className="font-medium text-slate-700">• {m.frequency}</span>
+                      <span>• {m.duration}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 font-semibold uppercase text-slate-500 border-b border-slate-200">
                   <tr>

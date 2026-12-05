@@ -60,7 +60,7 @@ export async function searchMedicines(term: string) {
 }
 
 export async function getMedicines(query?: string, page = 1, pageSize = 40) {
-  await requireApprovedDoctor();
+  await requireSuperAdmin();
 
   const where: any = {};
   if (query && query.trim().length > 0) {
@@ -94,7 +94,7 @@ export async function createMedicine(data: {
   category?: string;
   description?: string;
 }) {
-  await requireApprovedDoctor();
+  await requireSuperAdmin();
   const validated = createMedicineSchema.parse(data);
 
   const med = await db.medicine.create({

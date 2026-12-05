@@ -51,7 +51,7 @@ export default async function PatientsPage({
       {/* Instant Search Bar */}
       <Card>
         <CardContent className="p-4">
-          <form method="GET" className="flex items-center gap-3">
+          <form method="GET" className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
@@ -59,19 +59,21 @@ export default async function PatientsPage({
                 name="q"
                 defaultValue={query}
                 placeholder="Search by Patient Name, ID (PAT-2026-0001), Phone, WhatsApp, City..."
-                className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all"
+                className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none transition-all"
               />
             </div>
-            <Button type="submit" variant="secondary" size="md">
-              Search
-            </Button>
-            {query && (
-              <Link href="/patients">
-                <Button variant="ghost" size="md">
-                  Clear
-                </Button>
-              </Link>
-            )}
+            <div className="flex items-center gap-2">
+              <Button type="submit" variant="secondary" size="md" className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0">
+                Search
+              </Button>
+              {query && (
+                <Link href="/patients">
+                  <Button variant="ghost" size="md" className="min-h-[44px] sm:min-h-0">
+                    Clear
+                  </Button>
+                </Link>
+              )}
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -83,7 +85,86 @@ export default async function PatientsPage({
           {query && <span>Filtered by &quot;{query}&quot;</span>}
         </div>
 
-        <Card>
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden space-y-3">
+          {patients.length === 0 ? (
+            <Card>
+              <CardContent className="py-10 px-4 text-center text-slate-500">
+                <Users className="h-10 w-10 mx-auto text-slate-300 mb-2" />
+                <p className="font-semibold text-base">No patients found</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Try searching with a different name or create a new patient profile.
+                </p>
+                <Link href="/patients/new" className="inline-block mt-3">
+                  <Button size="sm" variant="primary" className="min-h-[44px]">
+                    <UserPlus className="h-4 w-4 mr-1.5" />
+                    Add New Patient
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          ) : (
+            patients.map((p) => (
+              <Card key={p.id}>
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono font-semibold text-xs text-slate-500">
+                        {p.patientNumber}
+                      </span>
+                      <Link
+                        href={`/patients/${p.id}`}
+                        className="block font-bold text-base text-slate-900 hover:text-emerald-600 transition-colors"
+                      >
+                        {p.name}
+                      </Link>
+                    </div>
+                    <Badge variant={p._count?.prescriptions ? "primary" : "default"}>
+                      <FileText className="h-3 w-3 mr-1" />
+                      {p._count?.prescriptions || 0} Rx
+                    </Badge>
+                  </div>
+
+                  <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>{p.gender}</span>
+                    {p.age && <span>• {p.age} yrs</span>}
+                    {p.city && <span>• {p.city}</span>}
+                    {p.phone && (
+                      <span className="inline-flex items-center gap-1 text-slate-700">
+                        • <Phone className="h-3 w-3 text-slate-400" />
+                        {p.phone}
+                      </span>
+                    )}
+                  </div>
+
+                  {p.chiefComplaint && (
+                    <p className="text-xs text-slate-600 line-clamp-2 bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-100">
+                      {p.chiefComplaint}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                    <Link href={`/prescriptions/new?patientId=${p.id}`}>
+                      <Button size="sm" variant="outline" className="w-full min-h-[44px] text-xs justify-center">
+                        <PlusCircle className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
+                        New Rx
+                      </Button>
+                    </Link>
+                    <Link href={`/patients/${p.id}`}>
+                      <Button size="sm" variant="secondary" className="w-full min-h-[44px] text-xs justify-center">
+                        <Eye className="h-3.5 w-3.5 mr-1.5" />
+                        Profile
+                      </Button>
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* Tablet & Desktop Table View (>= md) */}
+        <Card className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-700">
               <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">

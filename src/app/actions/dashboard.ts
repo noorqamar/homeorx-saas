@@ -1,15 +1,16 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { getTenantContext } from "@/lib/tenant";
+import {
+  getTenantContext,
+  getClinicalPatientScope,
+  getClinicalDoctorScope,
+} from "@/lib/tenant";
 
 export async function getDashboardStats() {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const whereTenant: any = {};
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereTenant.tenantId = tenantId;
-  }
+  const ctx = await getTenantContext();
+  const patientScope = getClinicalPatientScope(ctx);
+  const doctorScope = getClinicalDoctorScope(ctx);
 
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -23,22 +24,22 @@ export async function getDashboardStats() {
     allPatients,
     recentPrescriptions,
   ] = await Promise.all([
-    db.patient.count({ where: whereTenant }),
+    db.patient.count({ where: patientScope }),
     db.patient.count({
       where: {
-        ...whereTenant,
+        ...patientScope,
         createdAt: { gte: startOfMonth },
       },
     }),
-    db.prescription.count({ where: whereTenant }),
+    db.prescription.count({ where: doctorScope }),
     db.visit.count({
       where: {
-        ...whereTenant,
+        ...doctorScope,
         visitDate: { gte: startOfDay },
       },
     }),
     db.patient.findMany({
-      where: whereTenant,
+      where: patientScope,
       orderBy: { createdAt: "desc" },
       take: 10,
       include: {
@@ -51,7 +52,7 @@ export async function getDashboardStats() {
       },
     }),
     db.prescription.findMany({
-      where: whereTenant,
+      where: doctorScope,
       orderBy: { prescriptionDate: "desc" },
       take: 6,
       include: {

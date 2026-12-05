@@ -1,18 +1,21 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { getTenantContext } from "@/lib/tenant";
+import {
+  getTenantContext,
+  getClinicalPatientScope,
+  assertClinicalWritesEnabled,
+} from "@/lib/tenant";
+import { recordAuditLog } from "@/lib/audit";
 import { generatePatientNumber } from "@/lib/utils";
 import { patientSchema, type PatientFormData } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
 
 export async function getPatients(query?: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const whereClause: any = {};
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereClause.tenantId = tenantId;
-  }
+  const ctx = await getTenantContext();
+  const whereClause: any = {
+    ...getClinicalPatientScope(ctx),
+  };
 
   if (query && query.trim().length > 0) {
     const term = query.trim();
@@ -42,11 +45,12 @@ export async function getPatients(query?: string) {
 }
 
 export async function searchPatients(term: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
+  const ctx = await getTenantContext();
   if (!term || term.trim().length === 0) return [];
 
   const clean = term.trim();
   const whereClause: any = {
+    ...getClinicalPatientScope(ctx),
     OR: [
       { name: { contains: clean, mode: "insensitive" } },
       { patientNumber: { contains: clean, mode: "insensitive" } },
@@ -54,10 +58,6 @@ export async function searchPatients(term: string) {
       { whatsapp: { contains: clean, mode: "insensitive" } },
     ],
   };
-
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereClause.tenantId = tenantId;
-  }
 
   return db.patient.findMany({
     where: whereClause,
@@ -77,17 +77,19 @@ export async function searchPatients(term: string) {
 }
 
 export async function getPatientById(id: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const whereClause: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    whereClause.tenantId = tenantId;
-  }
+  const ctx = await getTenantContext();
 
   const patient = await db.patient.findFirst({
-    where: whereClause,
+    where: {
+      id,
+      ...getClinicalPatientScope(ctx),
+    },
     include: {
       prescriptions: {
+        where: {
+          tenantId: ctx.tenantId,
+          doctorId: ctx.doctorId,
+        },
         orderBy: { prescriptionDate: "desc" },
         include: {
           items: {
@@ -103,27 +105,63 @@ export async function getPatientById(id: string) {
         },
       },
       visits: {
+        where: {
+          tenantId: ctx.tenantId,
+          doctorId: ctx.doctorId,
+        },
         orderBy: { visitDate: "desc" },
       },
     },
   });
 
+  if (!patient) {
+    const existsElsewhere = await db.patient.findUnique({
+      where: { id },
+      select: { id: true, tenantId: true, ownerDoctorId: true },
+    });
+    if (existsElsewhere) {
+      await recordAuditLog({
+        actorUid: ctx.actorUid,
+        eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+        outcome: "DENIED",
+        metadata: {
+          resource: "Patient",
+          resourceId: id,
+          actorDoctorId: ctx.doctorId,
+          actorTenantId: ctx.tenantId,
+        },
+      }).catch(() => {});
+    }
+  }
+
   return patient;
 }
 
 export async function createPatient(rawData: PatientFormData) {
-  const { tenantId, doctorRole } = await getTenantContext();
+  assertClinicalWritesEnabled();
+  const { tenantId, doctorId } = await getTenantContext();
   const validated = patientSchema.parse(rawData);
 
-  // Auto-generate next patient sequence
+  // Auto-generate next patient sequence scoped to this clinic tenant
   const count = await db.patient.count({
-    where: doctorRole === "SUPER_ADMIN" ? {} : { tenantId },
+    where: { tenantId },
   });
-  const patientNumber = generatePatientNumber(count + 1);
+  let seq = count + 1;
+  let patientNumber = generatePatientNumber(seq);
+  while (
+    await db.patient.findFirst({
+      where: { tenantId, patientNumber },
+      select: { id: true },
+    })
+  ) {
+    seq++;
+    patientNumber = generatePatientNumber(seq);
+  }
 
   const patient = await db.patient.create({
     data: {
       tenantId,
+      ownerDoctorId: doctorId,
       patientNumber,
       name: validated.name,
       fatherName: validated.fatherName || null,
@@ -146,26 +184,38 @@ export async function createPatient(rawData: PatientFormData) {
     },
   });
 
-  revalidatePath("/patients");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+  try {
+    revalidatePath("/patients");
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+  } catch {}
   return patient;
 }
 
 export async function updatePatient(id: string, rawData: PatientFormData) {
-  const { tenantId, doctorRole } = await getTenantContext();
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
   const validated = patientSchema.parse(rawData);
 
-  const existingWhere: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    existingWhere.tenantId = tenantId;
-  }
-
   const existing = await db.patient.findFirst({
-    where: existingWhere,
+    where: {
+      id,
+      ...getClinicalPatientScope(ctx),
+    },
   });
 
   if (!existing) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Patient",
+        action: "update",
+        resourceId: id,
+        actorDoctorId: ctx.doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Patient record not found or unauthorized.");
   }
 
@@ -193,25 +243,37 @@ export async function updatePatient(id: string, rawData: PatientFormData) {
     },
   });
 
-  revalidatePath(`/patients/${id}`);
-  revalidatePath("/patients");
-  revalidatePath("/");
+  try {
+    revalidatePath(`/patients/${id}`);
+    revalidatePath("/patients");
+    revalidatePath("/");
+  } catch {}
   return updated;
 }
 
 export async function deletePatient(id: string) {
-  const { tenantId, doctorRole } = await getTenantContext();
-
-  const existingWhere: any = { id };
-  if (doctorRole !== "SUPER_ADMIN") {
-    existingWhere.tenantId = tenantId;
-  }
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
 
   const existing = await db.patient.findFirst({
-    where: existingWhere,
+    where: {
+      id,
+      ...getClinicalPatientScope(ctx),
+    },
   });
 
   if (!existing) {
+    await recordAuditLog({
+      actorUid: ctx.actorUid,
+      eventType: "UNAUTHORIZED_ACCESS_ATTEMPT",
+      outcome: "DENIED",
+      metadata: {
+        resource: "Patient",
+        action: "delete",
+        resourceId: id,
+        actorDoctorId: ctx.doctorId,
+      },
+    }).catch(() => {});
     throw new Error("Patient not found or unauthorized");
   }
 
@@ -219,8 +281,10 @@ export async function deletePatient(id: string) {
     where: { id },
   });
 
-  revalidatePath("/patients");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+  try {
+    revalidatePath("/patients");
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+  } catch {}
   return { success: true };
 }

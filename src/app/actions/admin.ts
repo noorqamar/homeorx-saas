@@ -15,23 +15,31 @@ export async function getAllDoctorsAndClinics() {
   await ensureDbSchema();
   await requireSuperAdmin();
 
-  const doctors = await db.doctor.findMany({
-    orderBy: { createdAt: "desc" },
-    include: {
-      registrationRequest: true,
-      tenant: {
-        include: {
-          _count: {
-            select: {
-              patients: true,
-              prescriptions: true,
-              visits: true,
-            },
-          },
-        },
+  const [doctors, patientCounts, rxCounts] = await Promise.all([
+    db.doctor.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        registrationRequest: true,
+        tenant: true,
       },
-    },
-  });
+    }),
+    db.patient.groupBy({
+      by: ["ownerDoctorId"],
+      where: { ownerDoctorId: { not: null } },
+      _count: { _all: true },
+    }),
+    db.prescription.groupBy({
+      by: ["doctorId"],
+      _count: { _all: true },
+    }),
+  ]);
+
+  const patientCountByDoctor = new Map(
+    patientCounts.map((row) => [row.ownerDoctorId as string, row._count._all])
+  );
+  const rxCountByDoctor = new Map(
+    rxCounts.map((row) => [row.doctorId, row._count._all])
+  );
 
   return doctors.map((doc) => ({
     id: doc.id,
@@ -57,9 +65,71 @@ export async function getAllDoctorsAndClinics() {
     lastLoginAt: doc.lastLoginAt,
     clinicId: doc.tenant?.id || doc.tenantId,
     clinicName: doc.tenant?.clinicName || doc.tenant?.name || "Clinic",
-    totalPatients: doc.tenant?._count?.patients || 0,
-    totalPrescriptions: doc.tenant?._count?.prescriptions || 0,
+    totalPatients: patientCountByDoctor.get(doc.id) || 0,
+    totalPrescriptions: rxCountByDoctor.get(doc.id) || 0,
   }));
+}
+
+/**
+ * Super Admin Administrative Context Only:
+ * Returns aggregate statistics for a single selected doctor without exposing
+ * any patient records, prescription details, or clinical notes.
+ */
+export async function getDoctorAdministrativeOverview(doctorId: string) {
+  await ensureDbSchema();
+  await requireSuperAdmin();
+
+  const doctor = await db.doctor.findUnique({
+    where: { id: doctorId },
+    include: { tenant: true },
+  });
+
+  if (!doctor) {
+    throw new Error("Doctor record not found.");
+  }
+
+  const [totalPatients, totalPrescriptions, latestPrescription] = await Promise.all([
+    db.patient.count({
+      where: {
+        tenantId: doctor.tenantId,
+        ownerDoctorId: doctor.id,
+      },
+    }),
+    db.prescription.count({
+      where: {
+        tenantId: doctor.tenantId,
+        doctorId: doctor.id,
+      },
+    }),
+    db.prescription.findFirst({
+      where: {
+        tenantId: doctor.tenantId,
+        doctorId: doctor.id,
+      },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+  ]);
+
+  const lastActivityAt =
+    latestPrescription?.createdAt &&
+    (!doctor.lastLoginAt || latestPrescription.createdAt > doctor.lastLoginAt)
+      ? latestPrescription.createdAt
+      : doctor.lastLoginAt;
+
+  return {
+    doctorId: doctor.id,
+    doctorName: doctor.name,
+    email: doctor.email,
+    clinicName: doctor.tenant?.clinicName || doctor.tenant?.name || "Clinic",
+    role: doctor.role,
+    status: doctor.status,
+    accountStatus: doctor.accountStatus as AccountStatus,
+    totalPatients,
+    totalPrescriptions,
+    registrationDate: doctor.createdAt,
+    lastActivityAt: lastActivityAt || null,
+  };
 }
 
 export async function getDoctorRegistrationRequests() {

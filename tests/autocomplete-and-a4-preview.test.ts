@@ -214,4 +214,30 @@ test("12. Zoom step controls & scroll position preservation behave cleanly", () 
   assert.equal(computeScrollTopAfterZoom(0, 0.85, 1.25), 0);
 });
 
+test("13. Mobile fit-to-width scales A4 cleanly across 320px-1366px without horizontal clipping", () => {
+  const mobileWidths = [320, 360, 375, 390, 414];
+  for (const w of mobileWidths) {
+    const res = computeA4WidthScale({
+      viewportWidth: w,
+      paddingX: 24,
+      fitMobileViewport: true,
+    });
+    assert.ok(
+      res.scaledWidth <= w,
+      `Expected scaledWidth (${res.scaledWidth}) <= ${w} on mobile`
+    );
+    assert.ok(res.scale >= 0.32 && res.scale < 0.65);
+  }
+
+  const tablet = computeA4WidthScale({ viewportWidth: 768, fitMobileViewport: true });
+  assert.ok(tablet.scaledWidth <= 768);
+  assert.ok(tablet.zoomPercent >= 85 && tablet.zoomPercent <= 100);
+
+  const desktop = computeA4WidthScale({ viewportWidth: 1366, fitMobileViewport: true });
+  assert.equal(desktop.zoomPercent, 100);
+
+  assert.equal(stepZoomScale(0.45, "out", 0.35), 0.35);
+  assert.equal(stepZoomScale(0.35, "out", 0.35), 0.35);
+});
+
 console.log(`\nAll ${passed} tests passed!`);

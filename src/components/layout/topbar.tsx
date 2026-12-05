@@ -19,6 +19,7 @@ import { signOutFirebaseUser } from "@/lib/firebase";
 export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
 
   useEffect(() => {
@@ -59,91 +60,127 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   });
 
   return (
-    <header className="h-16 sm:h-20 border-b border-[#E6ECF5] bg-white/95 backdrop-blur-md px-3 sm:px-8 flex items-center justify-between sticky top-0 z-30 no-print gap-2 sm:gap-3">
-      <div className="flex items-center gap-2 sm:gap-3 flex-1 max-w-xl">
-        {onMenuClick && (
-          <button
-            type="button"
-            onClick={onMenuClick}
-            className="md:hidden p-2 rounded-2xl text-slate-500 hover:text-[#1E50DE] hover:bg-blue-50 active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center transition-all"
-            aria-label="Open Navigation Menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-        )}
+    <header className="border-b border-[#E6ECF5] bg-white/95 backdrop-blur-md sticky top-0 z-30 no-print">
+      <div className="h-16 sm:h-20 px-2.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0 max-w-xl">
+          {onMenuClick && (
+            <button
+              type="button"
+              onClick={onMenuClick}
+              className="md:hidden p-2 rounded-2xl text-slate-600 hover:text-[#1E50DE] hover:bg-blue-50 active:scale-95 min-h-[44px] min-w-[44px] flex items-center justify-center transition-all shrink-0"
+              aria-label="Open Navigation Menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          )}
 
-        <Link href="/" className="md:hidden flex items-center shrink-0 pr-1">
-          <span className="font-extrabold text-base tracking-tight text-[#2B3674]">
-            Homeo<span className="text-[#1E50DE]">Rx</span>
-          </span>
-        </Link>
+          <Link href="/" className="md:hidden flex items-center shrink-0 pr-1">
+            <span className="font-extrabold text-base sm:text-lg tracking-tight text-[#2B3674]">
+              Homeo<span className="text-[#1E50DE]">Rx</span>
+            </span>
+          </Link>
 
-        <form onSubmit={handleSearch} className="flex-1 min-w-0">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Patients..."
-              className="w-full pl-9 sm:pl-11 pr-3 sm:pr-4 py-2 sm:py-2.5 text-xs sm:text-sm bg-[#F4F7FC] border border-transparent hover:border-slate-200 focus:border-[#1E50DE] focus:bg-white rounded-2xl text-[#2B3674] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-2 focus:ring-blue-100 font-medium"
-            />
-          </div>
-        </form>
-      </div>
-
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        <div className="hidden xl:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#F4F7FC] text-[#2B3674] text-xs font-semibold">
-          <Calendar className="h-3.5 w-3.5 text-[#1E50DE]" />
-          <span>{todayFormatted}</span>
+          <form onSubmit={handleSearch} className="hidden sm:block flex-1 min-w-0">
+            <div className="relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Patients..."
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F4F7FC] border border-transparent hover:border-slate-200 focus:border-[#1E50DE] focus:bg-white rounded-2xl text-[#2B3674] placeholder:text-slate-400 transition-all focus:outline-none focus:ring-2 focus:ring-blue-100 font-medium"
+              />
+            </div>
+          </form>
         </div>
 
-        {isSuperAdmin ? (
-          <Link
-            href="/admin"
-            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 text-amber-900 text-xs font-bold border border-amber-200"
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen((v) => !v)}
+            className="sm:hidden p-2 rounded-2xl text-slate-500 hover:text-[#1E50DE] hover:bg-blue-50 min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors"
+            aria-label="Toggle Patient Search"
+            aria-expanded={mobileSearchOpen}
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
-            <span>Super Admin</span>
-          </Link>
-        ) : (
-          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 text-emerald-900 text-xs font-bold border border-emerald-200">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Verified Doctor</span>
+            <Search className="h-4 w-4" />
+          </button>
+
+          <div className="hidden xl:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#F4F7FC] text-[#2B3674] text-xs font-semibold">
+            <Calendar className="h-3.5 w-3.5 text-[#1E50DE]" />
+            <span>{todayFormatted}</span>
           </div>
-        )}
 
-        <Link href="/patients/new" className="hidden sm:inline-block">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-10 px-3.5 rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-xs"
+          {isSuperAdmin ? (
+            <Link
+              href="/admin"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 text-amber-900 text-xs font-bold border border-amber-200"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+              <span>Super Admin</span>
+            </Link>
+          ) : (
+            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 text-emerald-900 text-xs font-bold border border-emerald-200">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Verified Doctor</span>
+            </div>
+          )}
+
+          <Link href="/patients/new" className="hidden md:inline-block">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-3.5 rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-xs"
+            >
+              <UserPlus className="h-4 w-4 mr-1.5 text-slate-400" />
+              <span>+ New Patient</span>
+            </Button>
+          </Link>
+
+          <Link href="/prescriptions/new">
+            <Button
+              size="sm"
+              className="min-h-[44px] sm:min-h-0 h-10 px-3 sm:px-4 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
+            >
+              <Plus className="h-4 w-4 sm:mr-1.5" />
+              <span className="hidden sm:inline">+ New Prescription</span>
+              <span className="sm:hidden">Rx</span>
+            </Button>
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
-            <UserPlus className="h-4 w-4 mr-1.5 text-slate-400" />
-            <span>+ New Patient</span>
-          </Button>
-        </Link>
-
-        <Link href="/prescriptions/new">
-          <Button
-            size="sm"
-            className="h-10 px-4 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
-          >
-            <Plus className="h-4 w-4 sm:mr-1.5" />
-            <span className="hidden sm:inline">+ New Prescription</span>
-            <span className="sm:hidden">Rx</span>
-          </Button>
-        </Link>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          title="Sign Out"
-          className="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
       </div>
+
+      {/* Expandable Mobile Search Bar (< 640px) */}
+      {mobileSearchOpen && (
+        <form onSubmit={handleSearch} className="sm:hidden px-3 pb-3 pt-0.5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Patients by name, ID, or phone..."
+              className="w-full pl-10 pr-20 py-2.5 text-sm bg-[#F4F7FC] border border-slate-200 focus:border-[#1E50DE] focus:bg-white rounded-2xl text-[#2B3674] placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#1E50DE] text-white text-xs font-bold"
+            >
+              Go
+            </button>
+          </div>
+        </form>
+      )}
     </header>
   );
 }

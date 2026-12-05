@@ -6,6 +6,7 @@ import {
   A4_HEIGHT_PX,
   A4_WIDTH_PX,
   MAX_PREVIEW_ZOOM,
+  computeA4FitScale,
   computeA4WidthScale,
   computeScrollTopAfterZoom,
   isA4ContentOverflowing,
@@ -13,9 +14,10 @@ import {
 
 interface A4PreviewStageProps {
   children: React.ReactNode;
-  zoomMode?: "fit-width" | "manual";
+  zoomMode?: "fit-width" | "fit-page" | "manual";
   manualScale?: number;
   edgeToEdge?: boolean;
+  fitMobileViewport?: boolean;
   onScaleChange?: (scale: number, zoomPercent: number) => void;
   onOverflowChange?: (overflowing: boolean) => void;
 }
@@ -33,6 +35,7 @@ export function A4PreviewStage({
   zoomMode = "fit-width",
   manualScale = 1,
   edgeToEdge = false,
+  fitMobileViewport = true,
   onScaleChange,
   onOverflowChange,
 }: A4PreviewStageProps) {
@@ -41,28 +44,30 @@ export function A4PreviewStage({
   const prevScaleRef = useRef<number | null>(null);
 
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [pageCount, setPageCount] = useState(1);
 
-  // Measure Layer 1 viewport width on mount and resize
+  // Measure Layer 1 viewport dimensions on mount and resize
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
 
-    const updateWidth = () => {
+    const updateSize = () => {
       setViewportWidth(el.clientWidth);
+      setViewportHeight(el.clientHeight || (typeof window !== "undefined" ? window.innerHeight - 180 : 720));
     };
 
-    updateWidth();
+    updateSize();
 
     if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateWidth);
+      const observer = new ResizeObserver(updateSize);
       observer.observe(el);
       return () => observer.disconnect();
     }
 
-    window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
+    window.addEventListener("resize", updateSize);
+    return () => window.removeEventListener("resize", updateSize);
   }, []);
 
   const widthFit = computeA4WidthScale({
@@ -70,9 +75,24 @@ export function A4PreviewStage({
     paddingX: edgeToEdge ? 0 : 16,
     minReadableScale: 0.85,
     maxScale: MAX_PREVIEW_ZOOM,
+    fitMobileViewport,
   });
 
-  const activeScale = zoomMode === "fit-width" ? widthFit.scale : manualScale;
+  const pageFit = computeA4FitScale({
+    viewportWidth,
+    viewportHeight: viewportHeight || 720,
+    paddingX: edgeToEdge ? 8 : 24,
+    paddingY: 16,
+    maxScale: MAX_PREVIEW_ZOOM,
+    minScale: 0.28,
+  });
+
+  const activeScale =
+    zoomMode === "fit-width"
+      ? widthFit.scale
+      : zoomMode === "fit-page"
+      ? pageFit.scale
+      : manualScale;
   const activeZoomPercent = Math.round(activeScale * 100);
   const scaledWidth = Math.round(A4_WIDTH_PX * activeScale);
   const scaledHeight =
@@ -151,7 +171,7 @@ export function A4PreviewStage({
         data-testid="a4-preview-viewport"
         className={
           edgeToEdge
-            ? "flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden scroll-smooth p-0 a4-preview-viewport"
+            ? "flex-1 min-h-0 w-full overflow-y-auto overflow-x-auto scroll-smooth p-0 a4-preview-viewport"
             : "flex-1 min-h-0 w-full overflow-y-auto overflow-x-auto scroll-smooth p-2 a4-preview-viewport"
         }
       >

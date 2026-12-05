@@ -369,7 +369,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
 
             {/* Demographics 6-Grid */}
-            <div className="grid grid-cols-3 gap-y-3 gap-x-2 py-4 border-b border-blue-200/50 text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 gap-x-2 py-4 border-b border-blue-200/50 text-[11px]">
               <div>
                 <span className="text-slate-400 block text-[10px] font-semibold">D. O. B</span>
                 <span className="font-bold text-slate-700">{selectedPatient?.dob || "15 January 1989"}</span>
@@ -416,10 +416,10 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
 
             {/* Action Buttons: Phone, Document, Chat */}
-            <div className="grid grid-cols-3 gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
               <a
                 href={`tel:${selectedPatient?.phone || "3085550102"}`}
-                className="col-span-1 bg-[#1E50DE] hover:bg-blue-700 text-white rounded-xl py-2 px-2 text-xs font-bold flex items-center justify-center gap-1 shadow-[0_4px_12px_rgba(30,80,222,0.3)] transition-all truncate"
+                className="col-span-1 bg-[#1E50DE] hover:bg-blue-700 text-white rounded-xl py-2.5 sm:py-2 px-2 text-xs font-bold flex items-center justify-center gap-1 shadow-[0_4px_12px_rgba(30,80,222,0.3)] transition-all truncate min-h-[44px] sm:min-h-0"
               >
                 <Phone className="h-3 w-3 shrink-0" />
                 <span className="truncate">{selectedPatient?.phone?.replace(/[^0-9]/g, "").slice(0, 10) || "(308) 555-0102"}</span>
@@ -854,7 +854,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0 self-end md:self-center">
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-stretch sm:self-end md:self-center">
                     <Link href={`/prescriptions/${rx.id}/print`}>
                       <Button
                         size="sm"
