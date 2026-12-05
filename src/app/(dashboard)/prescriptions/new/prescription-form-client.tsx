@@ -33,6 +33,10 @@ import {
   QuickPrescriberDrawer,
   type QuickPrescriberSelectionPayload,
 } from "@/components/prescriptions/quick-prescriber-drawer";
+import { QuickPrescriberSuggestionsDrawer } from "@/components/prescriptions/quick-prescriber-suggestions-drawer";
+import { parseChiefComplaintLines } from "@/lib/complaint-search";
+import { suggestQuickPrescriberForComplaints } from "@/app/actions/quick-prescriber";
+import type { QuickPrescriberSuggestionsResult } from "@/lib/quick-prescriber-matching";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -274,6 +278,12 @@ export function PrescriptionFormClient({
   const [submitAction, setSubmitAction] = useState<"save" | "print" | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showQuickPrescriber, setShowQuickPrescriber] = useState(false);
+  const [showComplaintSuggestions, setShowComplaintSuggestions] = useState(false);
+  const [complaintSuggestions, setComplaintSuggestions] =
+    useState<QuickPrescriberSuggestionsResult | null>(null);
+  const [isLoadingComplaintSuggestions, setIsLoadingComplaintSuggestions] = useState(false);
+  const [complaintSuggestionsError, setComplaintSuggestionsError] = useState<string | null>(null);
+  const complaintSuggestSeqRef = useRef(0);
   const [previewZoomMode, setPreviewZoomMode] = useState<"fit-width" | "manual">("fit-width");
   const [previewManualScale, setPreviewManualScale] = useState<number>(1);
   const [previewResolvedScale, setPreviewResolvedScale] = useState<number>(1);
@@ -320,6 +330,44 @@ export function PrescriptionFormClient({
       document.removeEventListener("pointerdown", handleOutsidePointerDown);
     };
   }, [activeRowIndex]);
+
+  const parsedComplaints = parseChiefComplaintLines(chiefComplaint);
+
+  // Live debounced synchronization of Chief Complaints with Quick Prescriber suggestions
+  useEffect(() => {
+    const seq = ++complaintSuggestSeqRef.current;
+    const activeComplaints = parseChiefComplaintLines(chiefComplaint);
+
+    if (activeComplaints.length === 0) {
+      setComplaintSuggestions(null);
+      setIsLoadingComplaintSuggestions(false);
+      setComplaintSuggestionsError(null);
+      return;
+    }
+
+    setComplaintSuggestions(null);
+    setComplaintSuggestionsError(null);
+    setIsLoadingComplaintSuggestions(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await suggestQuickPrescriberForComplaints(activeComplaints);
+        if (complaintSuggestSeqRef.current === seq) {
+          setComplaintSuggestions(res);
+          setIsLoadingComplaintSuggestions(false);
+        }
+      } catch (err: any) {
+        if (complaintSuggestSeqRef.current === seq) {
+          setComplaintSuggestionsError(
+            err?.message || "Unable to load Quick Prescriber suggestions."
+          );
+          setIsLoadingComplaintSuggestions(false);
+        }
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [chiefComplaint]);
 
   // Handle URL params for new prescriptions
   useEffect(() => {
@@ -1030,12 +1078,31 @@ export function PrescriptionFormClient({
 
             {/* Bottom row: Dynamic Chief Complaints Selector & Clinical Diagnosis */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 items-start">
-              <div>
+              <div className="space-y-2">
                 <ChiefComplaintSelector
                   library={preloadedOptions.chiefComplaints || []}
                   value={chiefComplaint}
                   onChange={setChiefComplaint}
                 />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowComplaintSuggestions(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition-colors"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>Quick Prescriber Suggestions</span>
+                    {isLoadingComplaintSuggestions ? (
+                      <span className="ml-1 text-[10px] font-semibold text-emerald-700">
+                        (Searching...)
+                      </span>
+                    ) : complaintSuggestions && complaintSuggestions.totalMatches > 0 ? (
+                      <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">
+                        {complaintSuggestions.totalMatches}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
               </div>
               <div>
                 <input
@@ -1684,6 +1751,20 @@ export function PrescriptionFormClient({
       <QuickPrescriberDrawer
         isOpen={showQuickPrescriber}
         onClose={() => setShowQuickPrescriber(false)}
+        onConfirmAddRemedy={handleAddFromQuickPrescriber}
+        defaultDose={defaultDose}
+        defaultFrequency={defaultFrequency}
+        defaultInstruction={defaultInstruction}
+      />
+
+      {/* Smart Chief Complaint Suggestions Drawer */}
+      <QuickPrescriberSuggestionsDrawer
+        isOpen={showComplaintSuggestions}
+        onClose={() => setShowComplaintSuggestions(false)}
+        complaints={parsedComplaints}
+        suggestions={complaintSuggestions}
+        isLoading={isLoadingComplaintSuggestions}
+        error={complaintSuggestionsError}
         onConfirmAddRemedy={handleAddFromQuickPrescriber}
         defaultDose={defaultDose}
         defaultFrequency={defaultFrequency}

@@ -6,6 +6,10 @@ import {
   ensureQuickPrescriberSeeded,
   importQuickPrescriberDataset,
 } from "@/lib/quick-prescriber-import";
+import {
+  matchComplaintsAgainstQuickPrescriber,
+  type QuickPrescriberSuggestionsResult,
+} from "@/lib/quick-prescriber-matching";
 
 export interface QuickPrescriberSearchInput {
   query?: string;
@@ -77,4 +81,35 @@ export async function getQuickPrescriberCategories(): Promise<string[]> {
 export async function adminReimportQuickPrescriber() {
   await requireSuperAdmin();
   return importQuickPrescriberDataset({ force: true });
+}
+
+export async function suggestQuickPrescriberForComplaints(
+  complaints: string[]
+): Promise<QuickPrescriberSuggestionsResult> {
+  await requireApprovedDoctor();
+
+  const cleaned = complaints.map((c) => c.trim()).filter((c) => c.length >= 2);
+  if (cleaned.length === 0) {
+    return {
+      perComplaint: [],
+      sharedRemedies: [],
+      combinedEntries: [],
+      hasDirectCombinedEntry: false,
+      totalMatches: 0,
+    };
+  }
+
+  await ensureQuickPrescriberSeeded();
+
+  const entries = await db.quickPrescriberEntry.findMany({
+    where: { active: true },
+    include: {
+      remedies: {
+        orderBy: [{ combinationGroup: "asc" }, { sequence: "asc" }],
+      },
+    },
+    orderBy: [{ sourcePage: "asc" }, { category: "asc" }, { symptom: "asc" }],
+  });
+
+  return matchComplaintsAgainstQuickPrescriber(cleaned, entries);
 }
