@@ -1,16 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
-import { Printer, ArrowLeft, Palette, Check } from "lucide-react";
+import { Printer, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
-import { TEMPLATE_PRESETS, type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
 import { buildPrescriptionPdfBaseName } from "@/lib/prescription-filename";
 
 export function PrintPrescriptionClient({ rx }: { rx: any }) {
-  const initialPreset = (rx.tenant?.templatePreset as TemplatePresetId) || "sage";
-  const [activePreset, setActivePreset] = useState<TemplatePresetId>(initialPreset);
+  const activePreset = (rx.tenant?.templatePreset as TemplatePresetId) || "sage";
   const pdfBaseName = buildPrescriptionPdfBaseName(rx);
 
   useEffect(() => {
@@ -34,33 +33,6 @@ export function PrintPrescriptionClient({ rx }: { rx: any }) {
             <ArrowLeft className="h-4 w-4 mr-1.5" />
             Back to Prescription Viewer
           </Link>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-bold text-slate-500 mr-1 flex items-center gap-1">
-              <Palette className="h-3.5 w-3.5 text-emerald-600" />
-              Template:
-            </span>
-            {(Object.keys(TEMPLATE_PRESETS) as TemplatePresetId[]).map((presetId) => {
-              const p = TEMPLATE_PRESETS[presetId];
-              const isSelected = activePreset === presetId;
-
-              return (
-                <button
-                  key={presetId}
-                  type="button"
-                  onClick={() => setActivePreset(presetId)}
-                  className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 min-h-[44px] sm:min-h-0 ${
-                    isSelected
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
-                >
-                  {isSelected && <Check className="h-3 w-3 text-emerald-400" />}
-                  <span>{p.name.split(" ")[0]}</span>
-                </button>
-              );
-            })}
-          </div>
 
           <Button
             variant="primary"
