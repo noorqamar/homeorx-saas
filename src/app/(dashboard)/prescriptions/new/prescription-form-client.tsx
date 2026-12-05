@@ -627,17 +627,29 @@ export function PrescriptionFormClient({
       };
 
       if (isEditMode && initialData?.id) {
-        const updated = await updatePrescription(initialData.id, payload);
+        await updatePrescription(initialData.id, payload);
         if (action === "print") {
-          router.push(`/prescriptions/${initialData.id}/print`);
+          setShowPreviewModal(true);
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              document.title = `${selectedPatient?.name || "Prescription"}_${initialData.prescriptionNumber || initialRxNumber}`;
+              window.print();
+            }, 180);
+          });
         } else {
           router.push(`/prescriptions/${initialData.id}`);
+          router.refresh();
         }
-        router.refresh();
       } else {
         const result = await createPrescription(payload);
         if (action === "print") {
-          router.push(`/prescriptions/${result.id}/print`);
+          setShowPreviewModal(true);
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              document.title = `${selectedPatient?.name || "Prescription"}_${result.prescriptionNumber || initialRxNumber}`;
+              window.print();
+            }, 180);
+          });
         } else {
           setSavedPrescription(result);
         }
@@ -804,9 +816,9 @@ export function PrescriptionFormClient({
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 pb-12">
+    <div className="max-w-6xl mx-auto space-y-5 pb-12 print:max-w-none print:m-0 print:p-0 print:space-y-0">
       {/* Top Action & Command Header */}
-      <div className="bg-white/95 backdrop-blur-md sticky top-0 z-40 -mx-2 sm:-mx-4 px-3 sm:px-5 py-3 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="no-print bg-white/95 backdrop-blur-md sticky top-0 z-40 -mx-2 sm:-mx-4 px-3 sm:px-5 py-3 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex items-center justify-between sm:justify-start gap-3">
           <Link
             href={isEditMode ? `/prescriptions/${initialData?.id}` : "/prescriptions"}
@@ -866,7 +878,7 @@ export function PrescriptionFormClient({
         </div>
       </div>
 
-      <form onSubmit={(e) => handleActionSubmit(e, "save")} className="space-y-5">
+      <form onSubmit={(e) => handleActionSubmit(e, "save")} className="space-y-5 no-print">
         {error && (
           <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -1480,8 +1492,8 @@ export function PrescriptionFormClient({
 
       {/* Live Prescription Preview Modal */}
       {showPreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200 a4-preview-modal print:static print:bg-white print:p-0 print:backdrop-blur-none">
-          <div className="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-6xl h-[94vh] flex flex-col overflow-hidden a4-preview-dialog print:h-auto print:max-w-none print:rounded-none print:border-0 print:shadow-none print:bg-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200 a4-preview-modal print:static print:block print:bg-white print:p-0 print:backdrop-blur-none">
+          <div className="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-6xl h-[94vh] flex flex-col overflow-hidden a4-preview-dialog print:block print:h-auto print:max-w-none print:rounded-none print:border-0 print:shadow-none print:bg-white print:overflow-visible">
             {/* Modal Header */}
             <div className="no-print bg-slate-900 text-white px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 border-b border-slate-800">
               <div className="hidden md:flex items-center gap-2.5 min-w-0">
@@ -1570,10 +1582,9 @@ export function PrescriptionFormClient({
                   type="button"
                   variant="primary"
                   size="sm"
-                  disabled={isSubmitting}
-                  onClick={(e) => {
-                    setShowPreviewModal(false);
-                    handleActionSubmit(e, "print");
+                  onClick={() => {
+                    document.title = `${selectedPatient?.name || "Prescription"}_${initialData?.prescriptionNumber || initialRxNumber}`;
+                    window.print();
                   }}
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs h-7 sm:h-8 px-2.5 sm:px-3"
                 >

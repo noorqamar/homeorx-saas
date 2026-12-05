@@ -365,13 +365,13 @@ export function PrescriptionRenderer({
           <Leaf className="h-4 w-4 fill-emerald-600 text-emerald-800 rotate-[15deg] -ml-2" />
         </div>
 
-        {/* Right: Homeopathic Doctor Name (right-aligned) & Official Signature below */}
+        {/* Right: Homeopathic Doctor Name & Official Signature below */}
         <div className="flex flex-col items-end text-right space-y-1 shrink-0">
-          <div className="inline-block text-right">
-            <p className="text-[7.5px] sm:text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight">
+          <div className="inline-block text-left">
+            <p className="text-[7.5px] sm:text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left">
               Homeopathic Doctor
             </p>
-            <p className="text-xl sm:text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 print:text-[24px]">
+            <p className="text-xl sm:text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 print:text-[24px] text-left">
               {clinicTheme.doctorName}
             </p>
           </div>
@@ -670,8 +670,8 @@ export function PrescriptionRenderer({
 
                         {relievingFactors.length > 0 && (
                           <>
-                            <div className="flex-[1.15] min-h-1" />
-                            {/* 2. Relieving Factors (centered in the right column) */}
+                            <div className="flex-[0.55] min-h-1" />
+                            {/* 2. Relieving Factors (positioned slightly above center) */}
                             <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
                               <div className="flex items-center gap-1.5 text-emerald-800 font-black text-[11px] uppercase tracking-wide">
                                 <div className="h-3.5 w-3.5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
@@ -690,7 +690,7 @@ export function PrescriptionRenderer({
 
                         {investigations.length > 0 && (
                           <>
-                            <div className="flex-[0.85] min-h-1" />
+                            <div className="flex-[1.1] min-h-1" />
                             {/* 3. Suggested Investigations (positioned above Clinical Advice with buffer) */}
                             <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
                               <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[10px] uppercase tracking-wider">
@@ -711,11 +711,10 @@ export function PrescriptionRenderer({
                           </>
                         )}
 
-                        {/* 4. Clinical Advice & Instructions (anchored at bottom with non-merging gap above) */}
+                        {/* 4. Clinical Advice & Instructions (always anchored at bottom) */}
                         {rawAdvice.length > 0 && (
-                          <>
-                            <div className="flex-[0.35] min-h-2" />
-                            <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
+                          <div className="mt-auto pt-2 shrink-0">
+                            <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
                               <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
                                 <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
                                 <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
@@ -740,7 +739,7 @@ export function PrescriptionRenderer({
                                 })}
                               </ul>
                             </div>
-                          </>
+                          </div>
                         )}
                       </div>
                     )}
