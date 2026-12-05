@@ -243,7 +243,7 @@ export function PrescriptionRenderer({
     <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
       <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-start gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
         {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
-        <div className={fixedA4 ? "min-w-0 text-left" : "w-full sm:w-auto min-w-0 text-center sm:text-left print:text-left"}>
+        <div className={fixedA4 ? "min-w-0 text-left pt-2.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5 print:text-left"}>
           <div className="space-y-0.5 min-w-0">
             <h1
               className="font-black text-emerald-950 tracking-tight uppercase leading-tight"
@@ -277,7 +277,7 @@ export function PrescriptionRenderer({
         </div>
 
         {/* Center: Tenant-Specific Clinic Logo (or neutral empty space when unset) */}
-        <div className="flex items-start justify-center justify-self-center shrink-0 -mt-1">
+        <div className="flex items-start justify-center justify-self-center shrink-0 -mt-1.5">
           {clinicTheme.logoUrl ? (
             <img
               src={clinicTheme.logoUrl}
@@ -304,8 +304,8 @@ export function PrescriptionRenderer({
         <div
           className={
             fixedA4
-              ? "flex items-center w-auto shrink-0 justify-end justify-self-end text-right pt-0.5"
-              : "flex items-center w-full sm:w-auto shrink-0 justify-start sm:justify-end justify-self-center sm:justify-self-end text-left sm:text-right border-t sm:border-t-0 border-slate-200 pt-2 sm:pt-0 print:border-t-0 print:pt-0 print:justify-end print:justify-self-end print:text-right"
+              ? "flex items-center w-auto shrink-0 justify-end justify-self-end text-right pt-2.5"
+              : "flex items-center w-full sm:w-auto shrink-0 justify-start sm:justify-end justify-self-center sm:justify-self-end text-left sm:text-right border-t sm:border-t-0 border-slate-200 pt-2.5 print:border-t-0 print:pt-2.5 print:justify-end print:justify-self-end print:text-right"
           }
         >
           <div className={fixedA4 ? "space-y-0.5 text-right" : "space-y-0.5 text-left sm:text-right print:text-right"}>
@@ -440,8 +440,8 @@ export function PrescriptionRenderer({
             style={{ backgroundColor: letterheadBackgroundColor }}
             className={
               fixedA4
-                ? "w-[794px] min-h-[1123px] mx-auto px-9 pt-3 pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[3.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
-                : "w-full max-w-[950px] mx-auto p-3 sm:px-9 sm:pt-3 sm:pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[3.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
+                ? "w-[794px] min-h-[1123px] mx-auto px-9 pt-4 pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
+                : "w-full max-w-[950px] mx-auto p-3 sm:px-9 sm:pt-4 sm:pb-5 shadow-2xl print:shadow-none print:px-[10mm] print:pt-[4.5mm] print:pb-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
             }
           >
             {/* Watermark for Demo Trial */}
