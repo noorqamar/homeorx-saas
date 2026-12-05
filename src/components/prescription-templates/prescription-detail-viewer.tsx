@@ -21,7 +21,7 @@ export function PrescriptionDetailViewer({
   showVerification,
 }: PrescriptionDetailViewerProps) {
   return (
-    <div className="shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
+    <div className="w-full max-w-[796px] mx-auto shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:max-w-none print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
       <A4PreviewStage
         edgeToEdge={true}
         fitMobileViewport={true}
