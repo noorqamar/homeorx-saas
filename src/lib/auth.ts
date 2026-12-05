@@ -1,5 +1,6 @@
 import { db, ensureDbSchema } from "./db";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import crypto from "crypto";
 
 export const SESSION_COOKIE_NAME = "homeorx_session_token";
@@ -304,8 +305,11 @@ export function __setTestSessionToken(token: string | null) {
   testSessionTokenOverride = token;
 }
 
+const resolveVerifiedDoctorCached = cache(resolveVerifiedDoctorFromToken);
+
 /**
  * Verifies current session from HttpOnly cookie across any serverless invocation.
+ * Deduplicated per-request via React.cache() outside test harness.
  */
 export async function getVerifiedSession() {
   let token: string | undefined;
@@ -320,7 +324,10 @@ export async function getVerifiedSession() {
     }
   }
   if (!token) return null;
-  return resolveVerifiedDoctorFromToken(token);
+  if (process.env.NODE_ENV === "test" && process.env.HOMEORX_TEST_HARNESS === "1") {
+    return resolveVerifiedDoctorFromToken(token);
+  }
+  return resolveVerifiedDoctorCached(token);
 }
 
 /**

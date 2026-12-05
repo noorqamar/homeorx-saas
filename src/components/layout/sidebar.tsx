@@ -41,17 +41,25 @@ const navigationItems = [
 export function Sidebar({
   className,
   initialIsSuperAdmin = false,
+  initialDoctor = null,
   isOpen,
   onClose,
 }: {
   className?: string;
   initialIsSuperAdmin?: boolean;
+  initialDoctor?: any;
   isOpen?: boolean;
   onClose?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [doctorInfo, setDoctorInfo] = useState<any>(null);
+  const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
+
+  useEffect(() => {
+    if (initialDoctor) {
+      setDoctorInfo(initialDoctor);
+    }
+  }, [initialDoctor]);
 
   useEffect(() => {
     async function loadDoctor() {
@@ -62,7 +70,9 @@ export function Sidebar({
         console.error("Failed to load doctor in sidebar:", err);
       }
     }
-    loadDoctor();
+    if (!initialDoctor) {
+      void loadDoctor();
+    }
     const handleProfileUpdated = () => {
       void loadDoctor();
     };
@@ -70,7 +80,7 @@ export function Sidebar({
     return () => {
       window.removeEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
     };
-  }, [pathname]);
+  }, [initialDoctor]);
 
   const handleLogout = async () => {
     if (confirm("Are you sure you want to log out of HomeoRx?")) {

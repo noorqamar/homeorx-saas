@@ -5,7 +5,7 @@ import { requireApprovedDoctor, requireSuperAdmin } from "@/lib/rbac";
 import { getClinicalLibraryOptions } from "@/app/actions/clinical-libraries";
 import { getChiefComplaintOptions } from "@/app/actions/chief-complaints";
 import { normalizeAbbreviationPunctuation } from "@/lib/medicine-abbreviation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 
 const createMedicineSchema = z.object({
@@ -109,6 +109,7 @@ export async function createMedicine(data: {
   });
 
   revalidatePath("/medicines");
+  revalidateTag("prescription-catalog");
   return med;
 }
 
@@ -132,43 +133,58 @@ export async function updateMedicineAbbreviation(
   try {
     revalidatePath("/medicines");
     revalidatePath("/prescriptions/new");
+    revalidateTag("prescription-catalog");
   } catch {}
 
   return updated;
 }
 
+const getCachedGlobalCatalog = unstable_cache(
+  async () => {
+    const [potencies, forms, doses, frequencies, instructions, medicines] = await Promise.all([
+      db.potency.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+      db.medicineForm.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
+      db.dose.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
+      db.frequency.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
+      db.instruction.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
+      db.medicine.findMany({
+        where: { active: true },
+        select: {
+          id: true,
+          name: true,
+          abbreviation: true,
+          commonName: true,
+          latinName: true,
+          category: true,
+        },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    return {
+      potencies: potencies.map((p) => p.name),
+      forms: forms.map((f) => f.name),
+      doses: doses.map((d) => d.name),
+      frequencies: frequencies.map((freq) => freq.name),
+      instructions: instructions.map((i) => i.name),
+      medicines,
+    };
+  },
+  ["prescription-global-catalog-v1"],
+  { revalidate: 300, tags: ["prescription-catalog"] }
+);
+
 export async function getPrescriptionOptions() {
   await requireApprovedDoctor();
 
-  const [potencies, forms, doses, frequencies, instructions, medicines, clinical, chiefComplaints] = await Promise.all([
-    db.potency.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
-    db.medicineForm.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
-    db.dose.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
-    db.frequency.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
-    db.instruction.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
-    db.medicine.findMany({
-      where: { active: true },
-      select: {
-        id: true,
-        name: true,
-        abbreviation: true,
-        commonName: true,
-        latinName: true,
-        category: true,
-      },
-      orderBy: { name: "asc" },
-    }),
+  const [catalog, clinical, chiefComplaints] = await Promise.all([
+    getCachedGlobalCatalog(),
     getClinicalLibraryOptions(),
     getChiefComplaintOptions(),
   ]);
 
   return {
-    potencies: potencies.map((p) => p.name),
-    forms: forms.map((f) => f.name),
-    doses: doses.map((d) => d.name),
-    frequencies: frequencies.map((freq) => freq.name),
-    instructions: instructions.map((i) => i.name),
-    medicines,
+    ...catalog,
     aggravatingFactors: clinical.aggravatingFactors,
     relievingFactors: clinical.relievingFactors,
     investigations: clinical.investigations,

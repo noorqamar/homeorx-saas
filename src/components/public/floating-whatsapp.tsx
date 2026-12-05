@@ -18,11 +18,22 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CLINIC_INFO, CONSULTATION_SLOTS, getWhatsAppBookingUrl } from "@/data/clinic-info";
-import {
-  ChatMessage,
-  generateBotReply,
-  getInitialBotMessage,
-} from "@/lib/clinic-chatbot";
+import type { ChatMessage } from "@/lib/clinic-chatbot";
+
+function createWelcomeMessage(): ChatMessage {
+  return {
+    id: "welcome-1",
+    role: "bot",
+    text: "Assalam-o-Alaikum! Welcome to Dr. Noor ul Qamar Homeopathy Care.\n\nTell me your health concern (English or Roman Urdu) — e.g., PCOS, Hair Fall, Eczema, Acidity, ED, or Child Care — or choose an option below.",
+    timestamp: "",
+    quickReplies: [
+      "Book Appointment",
+      "Clinic Timings & Address",
+      "Women's Health & PCOS",
+      "Hair Fall & Skin",
+    ],
+  };
+}
 
 const STORAGE_KEY = "homeorx_clinic_chatbot_v1";
 
@@ -30,7 +41,7 @@ export function FloatingWhatsApp() {
   const pathname = usePathname() || "/";
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    getInitialBotMessage(pathname),
+    createWelcomeMessage(),
   ]);
   const [inputValue, setInputValue] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -108,16 +119,21 @@ export function FloatingWhatsApp() {
     setInputValue("");
     setIsTyping(true);
 
-    setTimeout(() => {
-      const reply = generateBotReply(clean, pathname);
-      setIsTyping(false);
-      setMessages((prev) => [...prev, reply]);
-      if (reply.startBookingFlow) {
-        setShowBookingWidget(true);
-      } else {
-        setShowBookingWidget(false);
+    setTimeout(async () => {
+      try {
+        const { generateBotReply } = await import("@/lib/clinic-chatbot");
+        const reply = generateBotReply(clean, pathname);
+        setIsTyping(false);
+        setMessages((prev) => [...prev, reply]);
+        if (reply.startBookingFlow) {
+          setShowBookingWidget(true);
+        } else {
+          setShowBookingWidget(false);
+        }
+      } catch {
+        setIsTyping(false);
       }
-    }, 280);
+    }, 180);
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -125,9 +141,13 @@ export function FloatingWhatsApp() {
     sendUserMessage(inputValue);
   };
 
-  const handleResetChat = () => {
-    const initial = getInitialBotMessage(pathname);
-    setMessages([initial]);
+  const handleResetChat = async () => {
+    try {
+      const { getInitialBotMessage } = await import("@/lib/clinic-chatbot");
+      setMessages([getInitialBotMessage(pathname)]);
+    } catch {
+      setMessages([createWelcomeMessage()]);
+    }
     setShowBookingWidget(false);
     setBookName("");
     setBookPhone("");

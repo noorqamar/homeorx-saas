@@ -16,11 +16,23 @@ import { Button } from "@/components/ui/button";
 import { getCurrentDoctor } from "@/app/actions/auth";
 import { signOutFirebaseUser } from "@/lib/firebase";
 
-export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Topbar({
+  onMenuClick,
+  initialDoctor = null,
+}: {
+  onMenuClick?: () => void;
+  initialDoctor?: any;
+}) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [doctorInfo, setDoctorInfo] = useState<any>(null);
+  const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
+
+  useEffect(() => {
+    if (initialDoctor) {
+      setDoctorInfo(initialDoctor);
+    }
+  }, [initialDoctor]);
 
   useEffect(() => {
     async function loadDoctor() {
@@ -31,8 +43,17 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
         console.error("Failed to load doctor in topbar:", err);
       }
     }
-    loadDoctor();
-  }, []);
+    if (!initialDoctor) {
+      void loadDoctor();
+    }
+    const handleProfileUpdated = () => {
+      void loadDoctor();
+    };
+    window.addEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
+    return () => {
+      window.removeEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
+    };
+  }, [initialDoctor]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
