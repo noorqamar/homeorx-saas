@@ -946,7 +946,9 @@ async function main() {
     beginPasskeyAuthentication,
     verifyAndConsumeTotpCode,
     resolveWebAuthnRp,
+    createPendingTotpEnrollment,
   } = await import("../src/lib/mfa");
+  const QRCode = (await import("qrcode")).default;
 
   // TEST 30: Free TOTP secret encryption/decryption & RFC 6238 code verification
   await runTest(30, "Free TOTP secret encryption, 6-digit code verification, and invalid OTP rejection", async () => {
@@ -1102,8 +1104,42 @@ async function main() {
     assert.equal(rp.expectedOrigin, "https://dr.noorulqamar.com");
   });
 
+  // TEST 38: Local QR Code & standard otpauth://totp/HomeoRX URI generation + regenerate invalidation
+  await runTest(38, "TOTP QR setup generates standards-compliant HomeoRX URI, local QR PNG, and invalidates prior secret", async () => {
+    const superDoc = await db.doctor.findUnique({ where: { email: "ch.noorulqamar@gmail.com" } });
+    assert.ok(superDoc);
+    await db.doctor.update({
+      where: { id: superDoc.id },
+      data: { totpEnabled: false, totpSecretEncrypted: null },
+    });
+
+    const first = await createPendingTotpEnrollment({ id: superDoc.id, email: superDoc.email });
+    assert.ok(first.otpauthUri.startsWith("otpauth://totp/HomeoRX%3Ach.noorulqamar%40gmail.com?"));
+    assert.ok(first.otpauthUri.includes("issuer=HomeoRX"));
+    assert.ok(first.otpauthUri.includes("algorithm=SHA1"));
+    assert.ok(first.otpauthUri.includes("digits=6"));
+    assert.ok(first.otpauthUri.includes("period=30"));
+
+    const qrDataUrl = await QRCode.toDataURL(first.otpauthUri, { width: 220, margin: 2 });
+    assert.ok(qrDataUrl.startsWith("data:image/png;base64,"));
+
+    // Verify totpEnabled is NOT activated just from generating the QR code
+    const docAfterQr = await db.doctor.findUnique({ where: { id: superDoc.id } });
+    assert.equal(docAfterQr?.totpEnabled, false);
+
+    // Regenerating must invalidate the first pending totp_setup challenge
+    const second = await createPendingTotpEnrollment({ id: superDoc.id, email: superDoc.email });
+    assert.notEqual(second.secret, first.secret);
+    const activeSetups = await db.authChallenge.findMany({
+      where: { doctorId: superDoc.id, purpose: "totp_setup", consumedAt: null },
+    });
+    assert.equal(activeSetups.length, 1);
+    assert.equal(decryptMfaSecret(activeSetups[0].challenge), second.secret);
+    assert.equal(activeSetups[0].challenge.includes("otpauth://"), false);
+  });
+
   console.log(`\n==================================================`);
-  console.log(`🛡️  SECURITY TEST RESULTS: ${passed} / 37 TESTS PASSED`);
+  console.log(`🛡️  SECURITY TEST RESULTS: ${passed} / 38 TESTS PASSED`);
   console.log(`==================================================\n`);
 
   await db.$disconnect();

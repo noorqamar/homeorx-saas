@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Copy,
+  RefreshCw,
 } from "lucide-react";
 
 interface PasskeyItem {
@@ -36,8 +37,13 @@ export function MfaSecurityPanel() {
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // TOTP enrollment state
-  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [totpSetup, setTotpSetup] = useState<{
+    secret: string;
+    otpauthUri: string;
+    qrCodeDataUrl: string;
+  } | null>(null);
   const [totpCode, setTotpCode] = useState("");
+  const [copiedSecret, setCopiedSecret] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   const loadStatus = async () => {
@@ -111,11 +117,17 @@ export function MfaSecurityPanel() {
     setBusy(true);
     setStatusMsg(null);
     setRecoveryCodes(null);
+    setCopiedSecret(false);
+    setTotpCode("");
     try {
       const res = await fetch("/api/auth/mfa/totp/setup", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to start authenticator setup.");
-      setTotpSetup({ secret: data.secret, otpauthUri: data.otpauthUri });
+      setTotpSetup({
+        secret: data.secret,
+        otpauthUri: data.otpauthUri,
+        qrCodeDataUrl: data.qrCodeDataUrl,
+      });
     } catch (err: any) {
       setStatusMsg({ type: "err", text: err?.message || "Failed to initialize TOTP." });
     } finally {
@@ -310,44 +322,88 @@ export function MfaSecurityPanel() {
           </div>
 
           {totpSetup && (
-            <form onSubmit={handleConfirmTotp} className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
-              <div className="text-xs text-slate-700 space-y-1">
-                <p className="font-semibold text-slate-900">
-                  1. Add this setup key in Google Authenticator / Authy (Time-based / 6-digit):
-                </p>
-                <div className="flex items-center gap-2">
-                  <code className="px-2.5 py-1 rounded bg-slate-100 border border-slate-300 font-mono text-xs font-bold text-slate-900 select-all">
-                    {totpSetup.secret}
-                  </code>
+            <form onSubmit={handleConfirmTotp} className="p-4 rounded-xl bg-white border border-slate-200 space-y-4">
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                {/* Prominent Local QR Code */}
+                <div className="flex flex-col items-center shrink-0">
+                  <div className="p-2.5 rounded-xl bg-white border-2 border-slate-200 shadow-xs">
+                    <img
+                      src={totpSetup.qrCodeDataUrl}
+                      alt="TOTP Authenticator QR Code"
+                      width={192}
+                      height={192}
+                      className="w-44 h-44 sm:w-48 sm:h-48 object-contain"
+                    />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => navigator.clipboard?.writeText(totpSetup.secret)}
-                    className="text-xs text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"
+                    disabled={busy}
+                    onClick={handleStartTotp}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-emerald-700 transition-colors"
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Regenerate QR Code</span>
                   </button>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="Enter 6-digit code"
-                  className="h-9 px-3 rounded-lg border border-slate-300 text-xs font-mono tracking-widest w-44"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={busy}
-                  className="h-9 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"
-                >
-                  Verify &amp; Enable
-                </Button>
+                {/* Instructions, Manual Fallback & 6-Digit Verification */}
+                <div className="flex-1 min-w-0 w-full space-y-3">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-900">
+                      Scan this QR Code with your Authenticator App.
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Open Google Authenticator, Microsoft Authenticator, or Authy, tap <strong>+</strong> → <strong>Scan a QR code</strong>, and point your camera at the code.
+                    </p>
+                  </div>
+
+                  {/* Manual Setup Key Fallback */}
+                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                    <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+                      Manual Setup Key (Fallback)
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="px-2.5 py-1 rounded bg-white border border-slate-300 font-mono text-xs font-bold text-slate-900 select-all break-all">
+                        {totpSetup.secret}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(totpSetup.secret);
+                          setCopiedSecret(true);
+                          setTimeout(() => setCopiedSecret(false), 2000);
+                        }}
+                        className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{copiedSecret ? "Copied!" : "Copy Setup Key"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 6-Digit Verification Input */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      required
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="Enter 6-digit code"
+                      className="h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono tracking-widest w-full sm:w-44 focus:border-emerald-600 focus:outline-none"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={busy || totpCode.length !== 6}
+                      className="h-10 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white"
+                    >
+                      Verify &amp; Enable
+                    </Button>
+                  </div>
+                </div>
               </div>
             </form>
           )}

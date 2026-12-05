@@ -93,9 +93,46 @@ export function generateTotpSecret(): string {
 }
 
 export function buildTotpOtpAuthUri(email: string, secret: string): string {
-  const issuer = "HomeoRx";
+  const issuer = "HomeoRX";
   const label = encodeURIComponent(`${issuer}:${email}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+}
+
+/**
+ * Creates a fresh pending TOTP enrollment challenge while invalidating any prior
+ * unconsumed totp_setup challenges for the same doctor.
+ * Never stores the plaintext secret or provisioning URI in the database.
+ */
+export async function createPendingTotpEnrollment(doctor: {
+  id: string;
+  email: string;
+}) {
+  const secret = generateTotpSecret();
+  const otpauthUri = buildTotpOtpAuthUri(doctor.email, secret);
+  const encryptedSecret = encryptMfaSecret(secret);
+  const now = new Date();
+
+  await db.$transaction(async (tx) => {
+    await tx.authChallenge.updateMany({
+      where: {
+        doctorId: doctor.id,
+        purpose: "totp_setup",
+        consumedAt: null,
+      },
+      data: { consumedAt: now },
+    });
+
+    await tx.authChallenge.create({
+      data: {
+        doctorId: doctor.id,
+        purpose: "totp_setup",
+        challenge: encryptedSecret,
+        expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+      },
+    });
+  });
+
+  return { secret, otpauthUri };
 }
 
 export function generateTotpCode(secret: string, timeMs = Date.now()): string {
