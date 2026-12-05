@@ -18,6 +18,7 @@ import {
   FileCheck,
   Activity,
   RotateCcw,
+  BookOpen,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -289,9 +290,22 @@ export function AdminPortalClient({
           </p>
         </div>
 
-        <Badge variant="warning" className="px-3 py-1.5 text-xs font-bold shadow-xs self-start sm:self-auto">
-          Super Admin Verified
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link href="/super-admin/knowledge-library">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
+            >
+              <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+              Knowledge Library Manager
+            </Button>
+          </Link>
+          <Badge variant="warning" className="px-3 py-1.5 text-xs font-bold shadow-xs">
+            Super Admin Verified
+          </Badge>
+        </div>
       </div>
 
       {message && (

@@ -606,3 +606,208 @@ model QuickPrescriberRemedy {
   @@index([remedyName])
   @@index([potency])
 }
+
+// ================= UNIVERSAL KNOWLEDGE LIBRARY & DOCUMENT INGESTION =================
+
+model KnowledgeSource {
+  id                  String                   @id @default(cuid())
+  slug                String                   @unique
+  name                String
+  sourceType          String
+  title               String
+  author              String?
+  publisher           String?
+  edition             String?
+  publicationYear     Int?
+  language            String                   @default("English")
+  description         String?
+  category            String?
+  status              String                   @default("DRAFT")
+  copyrightStatus     String                   @default("UNVERIFIED")
+  copyrightDeclared   Boolean                  @default(false)
+  internalNotes       String?
+  coverImageUrl       String?
+  activeVersionId     String?
+  createdBy           String
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  versions            KnowledgeSourceVersion[]
+  documents           KnowledgeDocument[]
+  categories          KnowledgeCategory[]
+  entries             KnowledgeEntry[]
+  importJobs          KnowledgeImportJob[]
+  auditLogs           KnowledgeAuditLog[]
+
+  @@index([status])
+  @@index([sourceType])
+  @@index([name])
+}
+
+model KnowledgeSourceVersion {
+  id            String               @id @default(cuid())
+  sourceId      String
+  source        KnowledgeSource      @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  edition       String?
+  fileHash      String?
+  changeSummary String?
+  status        String               @default("DRAFT")
+  uploadedBy    String
+  createdAt     DateTime             @default(now())
+  publishedAt   DateTime?
+  documents     KnowledgeDocument[]
+  entries       KnowledgeEntry[]
+  importJobs    KnowledgeImportJob[]
+
+  @@unique([sourceId, versionNumber])
+  @@index([sourceId, status])
+  @@index([fileHash])
+}
+
+model KnowledgeDocument {
+  id               String                 @id @default(cuid())
+  sourceId         String
+  source           KnowledgeSource        @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  versionId        String
+  version          KnowledgeSourceVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  originalFileName String
+  storagePath      String
+  fileDataBase64   String?
+  mimeType         String
+  fileSize         Int
+  totalPages       Int                    @default(0)
+  fileHash         String
+  extractionStatus String                 @default("UPLOADED")
+  createdAt        DateTime               @default(now())
+  pages            KnowledgePage[]
+  importJobs       KnowledgeImportJob[]
+
+  @@index([sourceId])
+  @@index([versionId])
+  @@index([fileHash])
+}
+
+model KnowledgePage {
+  id                 String            @id @default(cuid())
+  documentId         String
+  document           KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber         Int
+  extractedText      String
+  ocrStatus          String            @default("NONE")
+  verificationStatus String            @default("PENDING")
+  errorMessage       String?
+
+  @@unique([documentId, pageNumber])
+  @@index([documentId, verificationStatus])
+}
+
+model KnowledgeCategory {
+  id       String              @id @default(cuid())
+  sourceId String
+  source   KnowledgeSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  name     String
+  slug     String
+  parentId String?
+  entries  KnowledgeEntry[]
+
+  @@unique([sourceId, slug])
+  @@index([sourceId])
+}
+
+model KnowledgeEntry {
+  id                 String                 @id @default(cuid())
+  entryKey           String                 @unique
+  sourceId           String
+  source             KnowledgeSource        @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  versionId          String
+  version            KnowledgeSourceVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  categoryId         String?
+  category           KnowledgeCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryName       String
+  subcategory        String?
+  entryType          String                 @default("SYMPTOM_REMEDY")
+  title              String
+  symptom            String
+  description        String?
+  originalText       String
+  sourcePage         Int
+  verificationStatus String                 @default("REVIEW_REQUIRED")
+  needsManualReview  Boolean                @default(false)
+  reviewNotes        String?
+  duplicateOfEntryId String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  remedies           KnowledgeEntryRemedy[]
+
+  @@index([sourceId, versionId])
+  @@index([verificationStatus])
+  @@index([symptom])
+  @@index([categoryName])
+}
+
+model KnowledgeRemedy {
+  id             String                 @id @default(cuid())
+  normalizedName String                 @unique
+  originalName   String
+  entries        KnowledgeEntryRemedy[]
+}
+
+model KnowledgeEntryRemedy {
+  id                  String          @id @default(cuid())
+  entryId             String
+  entry               KnowledgeEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  remedyId            String
+  remedy              KnowledgeRemedy @relation(fields: [remedyId], references: [id], onDelete: Cascade)
+  potency             String?
+  combinationGroup    Int             @default(1)
+  relationshipType    String          @default("single")
+  sequence            Int             @default(1)
+  administrationNotes String?
+  frequency           String?
+  duration            String?
+  specialInstructions String?
+  needsManualReview   Boolean         @default(false)
+  reviewNotes         String?
+
+  @@index([entryId])
+  @@index([remedyId])
+  @@index([potency])
+}
+
+model KnowledgeImportJob {
+  id               String                 @id @default(cuid())
+  sourceId         String
+  source           KnowledgeSource        @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  versionId        String
+  version          KnowledgeSourceVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  documentId       String?
+  document         KnowledgeDocument?     @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  status           String                 @default("QUEUED")
+  totalPages       Int                    @default(0)
+  processedPages   Int                    @default(0)
+  extractedEntries Int                    @default(0)
+  importedEntries  Int                    @default(0)
+  failedEntries    Int                    @default(0)
+  duplicateEntries Int                    @default(0)
+  startedAt        DateTime?
+  completedAt      DateTime?
+  errorSummary     String?
+  createdAt        DateTime               @default(now())
+
+  @@index([sourceId])
+  @@index([status])
+}
+
+model KnowledgeAuditLog {
+  id            String          @id @default(cuid())
+  sourceId      String
+  source        KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  userId        String
+  action        String
+  previousValue String?
+  newValue      String?
+  timestamp     DateTime        @default(now())
+
+  @@index([sourceId])
+  @@index([timestamp])
+}

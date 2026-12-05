@@ -1,0 +1,807 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Upload,
+  CheckCircle2,
+  XCircle,
+  Edit3,
+  RefreshCw,
+  FileText,
+  Archive,
+  GitCompare,
+  RotateCcw,
+  ShieldCheck,
+  AlertTriangle,
+  Eye,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  archiveKnowledgeSource,
+  bulkApproveCleanEntries,
+  compareKnowledgeVersionsAction,
+  publishKnowledgeSource,
+  reprocessKnowledgePage,
+  reviewKnowledgeEntry,
+  rollbackKnowledgeSourceVersion,
+  unpublishKnowledgeSource,
+  updateKnowledgeSourceCopyright,
+} from "@/app/actions/knowledge-library";
+
+export function SourceDetailClient({ initialSource }: { initialSource: any }) {
+  const router = useRouter();
+  const [source] = useState(initialSource);
+  const [activeTab, setActiveTab] = useState<"REVIEW" | "UPLOAD" | "PAGES" | "VERSIONS" | "AUDIT">(
+    "REVIEW"
+  );
+  const [statusMsg, setStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(
+    null
+  );
+  const [isBusy, setIsBusy] = useState(false);
+
+  // Upload state
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadEdition, setUploadEdition] = useState(source.edition || "");
+  const [changeSummary, setChangeSummary] = useState("");
+  const [maxSizeMb, setMaxSizeMb] = useState(15);
+  const [maxPages, setMaxPages] = useState(500);
+
+  // Entry edit state
+  const [editingEntry, setEditingEntry] = useState<any | null>(null);
+  const [editSymptom, setEditSymptom] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editOriginalText, setEditOriginalText] = useState("");
+  const [editReviewNotes, setEditReviewNotes] = useState("");
+  const [editRemedies, setEditRemedies] = useState<any[]>([]);
+
+  // Page OCR / Reprocess state
+  const [ocrDrafts, setOcrDrafts] = useState<Record<string, string>>({});
+
+  // Version comparison state
+  const [compareA, setCompareA] = useState(source.versions?.[1]?.id || "");
+  const [compareB, setCompareB] = useState(source.versions?.[0]?.id || "");
+  const [diffResult, setDiffResult] = useState<any | null>(null);
+
+  const latestVersionId = source.activeVersionId || source.versions?.[0]?.id || "";
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadFile) {
+      setStatusMsg({ type: "error", text: "Please select a PDF, DOCX, or TXT file." });
+      return;
+    }
+    setIsBusy(true);
+    setStatusMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append("sourceId", source.id);
+      fd.append("edition", uploadEdition);
+      fd.append("changeSummary", changeSummary);
+      fd.append("maxSizeMb", String(maxSizeMb));
+      fd.append("maxPages", String(maxPages));
+      fd.append("file", uploadFile);
+
+      const res = await fetch("/api/admin/knowledge-library/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || "Upload failed.");
+      }
+
+      setStatusMsg({
+        type: "success",
+        text: `Version v${data.versionNumber} extracted (${data.job?.importedEntries || 0} entries, ${data.job?.duplicateEntries || 0} potential duplicates).${data.duplicateWarning ? ` Warning: ${data.duplicateWarning}` : ""}`,
+      });
+      setUploadFile(null);
+      setActiveTab("REVIEW");
+      router.refresh();
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Upload failed." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleEntryAction = async (entryId: string, action: "APPROVE" | "REJECT") => {
+    setIsBusy(true);
+    setStatusMsg(null);
+    try {
+      await reviewKnowledgeEntry(entryId, action);
+      setStatusMsg({ type: "success", text: `Entry ${action.toLowerCase()}d.` });
+      router.refresh();
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Action failed." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingEntry) return;
+    setIsBusy(true);
+    setStatusMsg(null);
+    try {
+      await reviewKnowledgeEntry(editingEntry.id, "EDIT", {
+        symptom: editSymptom,
+        categoryName: editCategory,
+        originalText: editOriginalText,
+        reviewNotes: editReviewNotes,
+        remedyUpdates: editRemedies.map((r) => ({
+          entryRemedyId: r.id,
+          remedyName: r.remedyName,
+          potency: r.potency,
+          relationshipType: r.relationshipType,
+          administrationNotes: r.administrationNotes,
+        })),
+      });
+      setEditingEntry(null);
+      setStatusMsg({ type: "success", text: "Entry updated." });
+      router.refresh();
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Failed to update entry." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBulkApprove = async () => {
+    if (!latestVersionId) return;
+    setIsBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await bulkApproveCleanEntries(source.id, latestVersionId);
+      setStatusMsg({
+        type: "success",
+        text: `Approved ${res.approvedCount} verified entries (entries flagged for manual review were preserved for inspection).`,
+      });
+      router.refresh();
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Bulk approve failed." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handlePublish = async (versionId: string) => {
+    setIsBusy(true);
+    setStatusMsg(null);
+    try {
+      await publishKnowledgeSource(source.id, versionId);
+      setStatusMsg({ type: "success", text: "Source published to doctor workspaces." });
+      router.refresh();
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Publish failed." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleCompareVersions = async () => {
+    if (!compareA || !compareB) return;
+    setIsBusy(true);
+    try {
+      const res = await compareKnowledgeVersionsAction(compareA, compareB);
+      setDiffResult(res);
+    } catch (err: any) {
+      setStatusMsg({ type: "error", text: err?.message || "Comparison failed." });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <Link
+            href="/super-admin/knowledge-library"
+            className="inline-flex items-center text-xs font-semibold text-slate-500 hover:text-slate-900 mb-1"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+            Back to Knowledge Library
+          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900">{source.name}</h1>
+            <Badge variant={source.status === "PUBLISHED" ? "primary" : "default"}>
+              {source.status}
+            </Badge>
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+              {source.sourceType}
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Title: {source.title} {source.edition ? `• ${source.edition}` : ""} • Copyright:{" "}
+            {source.copyrightStatus} ({source.copyrightDeclared ? "Declared" : "Not Declared"})
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!source.copyrightDeclared && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={async () => {
+                await updateKnowledgeSourceCopyright(
+                  source.id,
+                  "PERMISSION_OBTAINED",
+                  true
+                );
+                router.refresh();
+              }}
+              className="text-xs border-amber-300 text-amber-800"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+              Declare Copyright Permission
+            </Button>
+          )}
+          {source.status !== "PUBLISHED" && latestVersionId && (
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={isBusy}
+              onClick={() => handlePublish(latestVersionId)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+              Publish Source
+            </Button>
+          )}
+          {source.status === "PUBLISHED" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={async () => {
+                await unpublishKnowledgeSource(source.id);
+                router.refresh();
+              }}
+              className="text-xs"
+            >
+              Unpublish
+            </Button>
+          )}
+          {source.status !== "ARCHIVED" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={async () => {
+                await archiveKnowledgeSource(source.id);
+                router.refresh();
+              }}
+              className="text-xs text-slate-600"
+            >
+              <Archive className="h-3.5 w-3.5 mr-1" />
+              Archive
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-medium ${
+            statusMsg.type === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-700"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          {statusMsg.text}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+        {[
+          { id: "REVIEW", label: `Extraction Review (${source.entries?.length || 0})` },
+          { id: "UPLOAD", label: "Upload Document / New Edition" },
+          { id: "PAGES", label: `Document Pages & OCR (${source.documents?.[0]?.pages?.length || 0})` },
+          { id: "VERSIONS", label: `Versions & Diff (${source.versions?.length || 0})` },
+          { id: "AUDIT", label: `Audit Logs (${source.auditLogs?.length || 0})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveTab(t.id as any)}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              activeTab === t.id
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: EXTRACTION REVIEW CENTER */}
+      {activeTab === "REVIEW" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              Review extracted symptoms, remedies, potencies, and potential duplicates before publishing.
+            </p>
+            <div className="flex items-center gap-2">
+              {source.documents?.[0]?.id && (
+                <a
+                  href={`/api/admin/knowledge-library/documents/${source.documents[0].id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  View Original PDF
+                </a>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isBusy}
+                onClick={handleBulkApprove}
+                className="text-xs font-bold border-emerald-300 text-emerald-700"
+              >
+                Bulk Approve Verified Entries
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {(source.entries || []).map((entry: any) => (
+              <Card key={entry.id} className="border-slate-200">
+                <CardContent className="p-4 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant={entry.verificationStatus === "APPROVED" ? "primary" : "default"}
+                          className="text-[10px]"
+                        >
+                          {entry.verificationStatus}
+                        </Badge>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          {entry.categoryName} • Page {entry.sourcePage}
+                        </span>
+                        {entry.needsManualReview && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3" />
+                            Manual Review Required
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-slate-900">{entry.symptom}</h3>
+                      <p className="text-slate-500 flex items-start gap-1">
+                        <FileText className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>{entry.originalText}</span>
+                      </p>
+                      {entry.reviewNotes && (
+                        <p className="text-amber-700 font-medium">{entry.reviewNotes}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingEntry(entry);
+                          setEditSymptom(entry.symptom);
+                          setEditCategory(entry.categoryName);
+                          setEditOriginalText(entry.originalText);
+                          setEditReviewNotes(entry.reviewNotes || "");
+                          setEditRemedies(
+                            (entry.remedies || []).map((r: any) => ({
+                              id: r.id,
+                              remedyName: r.remedy?.originalName || "",
+                              potency: r.potency || "",
+                              relationshipType: r.relationshipType || "single",
+                              administrationNotes: r.administrationNotes || "",
+                            }))
+                          );
+                        }}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        <Edit3 className="h-3 w-3 mr-1" />
+                        Edit
+                      </Button>
+                      {entry.verificationStatus !== "APPROVED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          disabled={isBusy}
+                          onClick={() => handleEntryAction(entry.id, "APPROVE")}
+                          className="h-7 px-2.5 text-[11px] bg-emerald-600 text-white"
+                        >
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Approve
+                        </Button>
+                      )}
+                      {entry.verificationStatus !== "REJECTED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() => handleEntryAction(entry.id, "REJECT")}
+                          className="h-7 px-2 text-[11px] text-rose-600"
+                        >
+                          <XCircle className="h-3 w-3 mr-1" />
+                          Reject
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {(entry.remedies || []).map((rem: any) => (
+                      <span
+                        key={rem.id}
+                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[11px]"
+                      >
+                        {rem.remedy?.originalName}
+                        {rem.potency ? ` ${rem.potency}` : ""} • {rem.relationshipType}
+                        {rem.administrationNotes ? ` (${rem.administrationNotes})` : ""}
+                      </span>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: UPLOAD DOCUMENT / NEW EDITION */}
+      {activeTab === "UPLOAD" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <Upload className="h-4 w-4 text-emerald-600" />
+              Upload Document or New Edition
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleUploadSubmit} className="space-y-4 text-xs max-w-xl">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Document File (PDF, DOCX, or TXT) *
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Edition</label>
+                  <input
+                    value={uploadEdition}
+                    onChange={(e) => setUploadEdition(e.target.value)}
+                    placeholder="e.g. 2nd Revised Edition"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Change Summary</label>
+                  <input
+                    value={changeSummary}
+                    onChange={(e) => setChangeSummary(e.target.value)}
+                    placeholder="What changed in this edition?"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Max Size (MB)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={maxSizeMb}
+                    onChange={(e) => setMaxSizeMb(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Max Pages</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    value={maxPages}
+                    onChange={(e) => setMaxPages(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={isBusy}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              >
+                {isBusy ? "Processing Document..." : "Upload & Extract Document"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 3: PAGES & OCR REPROCESSING */}
+      {activeTab === "PAGES" && (
+        <div className="space-y-3">
+          {(source.documents?.[0]?.pages || []).map((page: any) => (
+            <Card key={page.id}>
+              <CardContent className="p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900">
+                    Page {page.pageNumber} — OCR: {page.ocrStatus} ({page.verificationStatus})
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isBusy}
+                    onClick={async () => {
+                      setIsBusy(true);
+                      try {
+                        await reprocessKnowledgePage(
+                          page.id,
+                          ocrDrafts[page.id] !== undefined ? ocrDrafts[page.id] : undefined
+                        );
+                        setStatusMsg({
+                          type: "success",
+                          text: `Page ${page.pageNumber} reprocessed.`,
+                        });
+                        router.refresh();
+                      } finally {
+                        setIsBusy(false);
+                      }
+                    }}
+                    className="h-7 px-2.5 text-[11px]"
+                  >
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                    Reprocess Page
+                  </Button>
+                </div>
+                {page.errorMessage && (
+                  <p className="text-amber-700 font-medium">{page.errorMessage}</p>
+                )}
+                <textarea
+                  rows={4}
+                  value={ocrDrafts[page.id] ?? page.extractedText}
+                  onChange={(e) =>
+                    setOcrDrafts((prev) => ({ ...prev, [page.id]: e.target.value }))
+                  }
+                  className="w-full p-2.5 border border-slate-200 rounded-lg font-mono text-[11px] bg-slate-50"
+                />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* TAB 4: VERSIONS, COMPARISON & ROLLBACK */}
+      {activeTab === "VERSIONS" && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-bold flex items-center gap-2">
+                <GitCompare className="h-4 w-4 text-indigo-600" />
+                Compare Two Versions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={compareA}
+                  onChange={(e) => setCompareA(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">Select Base Version</option>
+                  {(source.versions || []).map((v: any) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.versionNumber} ({v.status})
+                    </option>
+                  ))}
+                </select>
+                <span>vs</span>
+                <select
+                  value={compareB}
+                  onChange={(e) => setCompareB(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">Select Target Version</option>
+                  {(source.versions || []).map((v: any) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.versionNumber} ({v.status})
+                    </option>
+                  ))}
+                </select>
+                <Button type="button" size="sm" variant="outline" onClick={handleCompareVersions}>
+                  Compare Versions
+                </Button>
+              </div>
+              {diffResult && (
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                  <p className="font-bold">
+                    Added: {diffResult.added.length} • Modified: {diffResult.modified.length} •
+                    Removed: {diffResult.removed.length} • Unchanged: {diffResult.unchangedCount}
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="divide-y divide-slate-100 text-xs">
+              {(source.versions || []).map((v: any) => (
+                <div key={v.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      Version v{v.versionNumber} {v.edition ? `— ${v.edition}` : ""}
+                      {source.activeVersionId === v.id && (
+                        <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          Active Published
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-slate-500">
+                      {v.changeSummary} • {v._count?.entries || 0} entries
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={v.status === "PUBLISHED" ? "primary" : "default"}>
+                      {v.status}
+                    </Badge>
+                    {source.activeVersionId !== v.id && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          await rollbackKnowledgeSourceVersion(source.id, v.id);
+                          router.refresh();
+                        }}
+                        className="h-7 px-2.5 text-[11px]"
+                      >
+                        <RotateCcw className="h-3 w-3 mr-1" />
+                        Roll Back to v{v.versionNumber}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* TAB 5: AUDIT LOGS */}
+      {activeTab === "AUDIT" && (
+        <Card>
+          <CardContent className="divide-y divide-slate-100 text-xs">
+            {(source.auditLogs || []).map((log: any) => (
+              <div key={log.id} className="py-2.5 flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-bold text-slate-900">{log.action}</p>
+                  {log.newValue && (
+                    <p className="text-slate-500 font-mono text-[11px] break-all">
+                      {log.newValue}
+                    </p>
+                  )}
+                </div>
+                <span className="text-slate-400 shrink-0">
+                  {new Date(log.timestamp).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Edit Entry Modal */}
+      {editingEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-3 text-xs">
+            <h3 className="text-sm font-bold text-slate-900">Edit Extracted Entry</h3>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Symptom</label>
+              <input
+                value={editSymptom}
+                onChange={(e) => setEditSymptom(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Category</label>
+              <input
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Original Source Text</label>
+              <textarea
+                rows={2}
+                value={editOriginalText}
+                onChange={(e) => setEditOriginalText(e.target.value)}
+                className="w-full px-3 py-1.5 border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block font-bold text-slate-700">Remedies</label>
+              {editRemedies.map((rem, idx) => (
+                <div key={rem.id} className="grid grid-cols-3 gap-2">
+                  <input
+                    value={rem.remedyName}
+                    onChange={(e) => {
+                      const next = [...editRemedies];
+                      next[idx] = { ...next[idx], remedyName: e.target.value };
+                      setEditRemedies(next);
+                    }}
+                    placeholder="Remedy"
+                    className="px-2 py-1 border border-slate-300 rounded"
+                  />
+                  <input
+                    value={rem.potency}
+                    onChange={(e) => {
+                      const next = [...editRemedies];
+                      next[idx] = { ...next[idx], potency: e.target.value };
+                      setEditRemedies(next);
+                    }}
+                    placeholder="Potency"
+                    className="px-2 py-1 border border-slate-300 rounded font-mono"
+                  />
+                  <input
+                    value={rem.relationshipType}
+                    onChange={(e) => {
+                      const next = [...editRemedies];
+                      next[idx] = { ...next[idx], relationshipType: e.target.value };
+                      setEditRemedies(next);
+                    }}
+                    placeholder="Relationship"
+                    className="px-2 py-1 border border-slate-300 rounded"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditingEntry(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={isBusy}
+                onClick={handleSaveEdit}
+                className="bg-emerald-600 text-white font-bold"
+              >
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

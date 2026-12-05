@@ -94,7 +94,9 @@ export function QuickPrescriberSuggestionsDrawer({
   isOpen: boolean;
   onClose: () => void;
   complaints: string[];
-  suggestions: QuickPrescriberSuggestionsResult | null;
+  suggestions: (QuickPrescriberSuggestionsResult & {
+    availableSources?: Array<{ slug: string; name: string }>;
+  }) | null;
   isLoading: boolean;
   error: string | null;
   onConfirmAddRemedy: (payload: QuickPrescriberSelectionPayload) => void;
@@ -116,6 +118,7 @@ export function QuickPrescriberSuggestionsDrawer({
   } | null>(null);
 
   const [recentlyAddedMsg, setRecentlyAddedMsg] = useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
 
   if (!isOpen) return null;
 
@@ -219,6 +222,32 @@ export function QuickPrescriberSuggestionsDrawer({
             Clinical assessment and independent professional judgment are required. Emergency
             conditions require appropriate urgent medical evaluation.
           </p>
+        </div>
+
+        {/* Multi-Source Filter Bar */}
+        <div className="bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0">
+          <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Source:</span>
+          {[
+            { id: "ALL", label: "All Sources" },
+            { id: "quick-prescriber", label: "Quick Prescriber" },
+            { id: "KENT", label: "Kent Repertory" },
+            ...(suggestions?.availableSources || [])
+              .filter((s) => s.slug !== "quick-prescriber")
+              .map((s) => ({ id: s.slug, label: s.name })),
+          ].map((src) => (
+            <button
+              key={src.id}
+              type="button"
+              onClick={() => setSourceFilter(src.id)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                sourceFilter === src.id
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {src.label}
+            </button>
+          ))}
         </div>
 
         {/* Inline Review & Confirm Panel */}
@@ -461,7 +490,12 @@ export function QuickPrescriberSuggestionsDrawer({
               )}
 
               {/* Independent Per-Complaint Groups */}
-              {(suggestions?.perComplaint || []).map((group) => (
+              {(suggestions?.perComplaint || []).map((group) => {
+                const filteredMatches =
+                  sourceFilter === "ALL"
+                    ? group.matches
+                    : group.matches.filter((m) => m.entry.sourceId === sourceFilter);
+                return (
                 <div
                   key={group.complaint}
                   className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs"
@@ -471,18 +505,18 @@ export function QuickPrescriberSuggestionsDrawer({
                       Chief Complaint: {group.complaint}
                     </h3>
                     <span className="text-[11px] font-bold text-slate-600">
-                      {group.matches.length}{" "}
-                      {group.matches.length === 1 ? "Match" : "Matches"}
+                      {filteredMatches.length}{" "}
+                      {filteredMatches.length === 1 ? "Match" : "Matches"}
                     </span>
                   </div>
 
                   <div className="p-3.5 space-y-3">
-                    {group.matches.length === 0 ? (
+                    {filteredMatches.length === 0 ? (
                       <p className="text-xs text-slate-500 italic py-2">
                         No matching entry found in Quick Prescriber.
                       </p>
                     ) : (
-                      group.matches.map((match) => {
+                      filteredMatches.map((match) => {
                         const groups = Array.from(
                           new Set(match.entry.remedies.map((rem) => rem.combinationGroup))
                         ).sort((a, b) => a - b);
@@ -501,7 +535,7 @@ export function QuickPrescriberSuggestionsDrawer({
                                 {match.entry.category}
                               </Badge>
                               <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                {QUICK_PRESCRIBER_SOURCE_NAME} • p.{match.entry.sourcePage}
+                                {match.entry.sourceName || QUICK_PRESCRIBER_SOURCE_NAME} • p.{match.entry.sourcePage}
                               </span>
                             </div>
 
@@ -587,7 +621,8 @@ export function QuickPrescriberSuggestionsDrawer({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </>
           )}
         </div>
