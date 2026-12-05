@@ -108,6 +108,11 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/terms-of-service" className="hover:text-[#77c2ef] transition-colors">
+                  Terms of Service
+                </Link>
+              </li>
+              <li>
                 <Link href="/terms" className="hover:text-[#77c2ef] transition-colors">
                   Terms &amp; Medical Disclaimer
                 </Link>

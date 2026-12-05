@@ -41,6 +41,20 @@ export function AppointmentForm({
     e.preventDefault();
     setIsSubmitting(true);
 
+    // Persist genuine appointment request to the clinic database for dashboard review
+    fetch("/api/appointments/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        phone,
+        concern,
+        preferredTime,
+        consultationType,
+      }),
+      keepalive: true,
+    }).catch(() => {});
+
     const url = getWhatsAppBookingUrl({
       name,
       phone,

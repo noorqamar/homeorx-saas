@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  approveAppointmentRequest,
+  rejectAppointmentRequest,
+} from "@/app/actions/dashboard";
 import {
   FileText,
   PlusCircle,
@@ -39,6 +43,7 @@ interface BehanceDashboardViewProps {
     nextPatient: any;
     todayAppointments: any[];
     appointmentRequests: any[];
+    pendingAppointmentCount: number;
     patientsReview: any;
     recentPatients: any[];
     recentPrescriptions: any[];
@@ -51,18 +56,48 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
   // Interactive selected patient for "Next Patient Details" card
   const [selectedPatient, setSelectedPatient] = useState<any>(stats.nextPatient);
   const [requests, setRequests] = useState(stats.appointmentRequests);
+  const [pendingCount, setPendingCount] = useState(stats.pendingAppointmentCount ?? stats.appointmentRequests.length);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [calendarMonthOffset, setCalendarMonthOffset] = useState(0);
 
-  // Quick action on requests
-  const handleApproveRequest = (id: string, patientId?: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
-    if (patientId) {
-      router.push(`/prescriptions/new?patientId=${patientId}`);
+  useEffect(() => {
+    setRequests(stats.appointmentRequests);
+    setPendingCount(stats.pendingAppointmentCount ?? stats.appointmentRequests.length);
+  }, [stats.appointmentRequests, stats.pendingAppointmentCount]);
+
+  // Quick action on requests (persisted to PostgreSQL)
+  const handleApproveRequest = async (id: string, patientId?: string | null) => {
+    if (processingRequestId) return;
+    setProcessingRequestId(id);
+    try {
+      await approveAppointmentRequest(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+      setPendingCount((prev) => Math.max(0, prev - 1));
+      if (patientId) {
+        router.push(`/prescriptions/new?patientId=${patientId}`);
+      } else {
+        router.refresh();
+      }
+    } catch (err) {
+      console.error("Failed to approve appointment request:", err);
+    } finally {
+      setProcessingRequestId(null);
     }
   };
 
-  const handleDismissRequest = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+  const handleDismissRequest = async (id: string) => {
+    if (processingRequestId) return;
+    setProcessingRequestId(id);
+    try {
+      await rejectAppointmentRequest(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+      setPendingCount((prev) => Math.max(0, prev - 1));
+      router.refresh();
+    } catch (err) {
+      console.error("Failed to reject appointment request:", err);
+    } finally {
+      setProcessingRequestId(null);
+    }
   };
 
   // Calendar calculations
@@ -456,8 +491,8 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
 
       {/* ================= SECOND ROW: Patients Review, Appointment Request, Calendar ================= */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-6 items-stretch">
-        {/* CARD 4: Patients Review (4 Cols) */}
-        <div className="xl:col-span-4 bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        {/* CARD 4: Patients Review (4 Cols, or 6 Cols when no pending Appointment Requests) */}
+        <div className={`${requests.length > 0 ? "xl:col-span-4" : "xl:col-span-6"} bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all`}>
           <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-base font-bold text-[#2B3674]">Patients Review</h2>
@@ -509,7 +544,8 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
           </div>
         </div>
 
-        {/* CARD 5: Appointment Request (Soft Tinted Blue Card #EDF2FE - 4 Cols) */}
+        {/* CARD 5: Appointment Request (Hidden completely when there are no real pending requests) */}
+        {requests.length > 0 && (
         <div className="xl:col-span-4 bg-[#EDF2FE] rounded-[28px] p-6 sm:p-7 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -518,64 +554,62 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                 <p className="text-[11px] text-slate-500">نئی درخواستیں اور کلینیکل ٹوکن</p>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1E50DE] text-[10px] font-bold shadow-xs">
-                {requests.length} Pending
+                {pendingCount} Pending
               </span>
             </div>
 
             {/* Request Rows with 3 Actions */}
             <div className="divide-y divide-blue-200/40">
-              {requests.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  No pending requests right now.
-                </div>
-              ) : (
-                requests.map((req, idx) => (
-                  <div key={req.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`h-10 w-10 rounded-full bg-gradient-to-tr ${
-                          avatarGradients[(idx + 2) % avatarGradients.length]
-                        } text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white`}
-                      >
-                        {req.name.charAt(0)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#2B3674] truncate">{req.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{req.condition}</p>
-                      </div>
+              {requests.map((req, idx) => (
+                <div key={req.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`h-10 w-10 rounded-full bg-gradient-to-tr ${
+                        avatarGradients[(idx + 2) % avatarGradients.length]
+                      } text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white`}
+                    >
+                      {req.name.charAt(0)}
                     </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#2B3674] truncate">{req.name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{req.condition}</p>
+                    </div>
+                  </div>
 
-                    {/* 3 Action Buttons: Green Checkmark, Red X, Blue Chat */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleApproveRequest(req.id, req.patientId)}
-                        title="Accept & Start Consultation"
-                        className="h-8 w-8 rounded-xl bg-[#D1FAE5] text-[#059669] hover:bg-[#A7F3D0] flex items-center justify-center transition-colors shadow-xs"
-                      >
-                        <Check className="h-4 w-4 stroke-[3]" />
-                      </button>
+                  {/* 3 Action Buttons: Green Checkmark, Red X, Blue Chat */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={processingRequestId === req.id}
+                      onClick={() => handleApproveRequest(req.id, req.patientId)}
+                      title="Accept & Start Consultation"
+                      className="h-8 w-8 rounded-xl bg-[#D1FAE5] text-[#059669] hover:bg-[#A7F3D0] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
+                    >
+                      <Check className="h-4 w-4 stroke-[3]" />
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDismissRequest(req.id)}
-                        title="Dismiss"
-                        className="h-8 w-8 rounded-xl bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FECACA] flex items-center justify-center transition-colors shadow-xs"
-                      >
-                        <X className="h-4 w-4 stroke-[3]" />
-                      </button>
+                    <button
+                      type="button"
+                      disabled={processingRequestId === req.id}
+                      onClick={() => handleDismissRequest(req.id)}
+                      title="Reject"
+                      className="h-8 w-8 rounded-xl bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FECACA] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
+                    >
+                      <X className="h-4 w-4 stroke-[3]" />
+                    </button>
 
+                    {req.patientId && (
                       <Link
-                        href={`/prescriptions/new?patientId=${req.patientId || ""}`}
+                        href={`/prescriptions/new?patientId=${req.patientId}`}
                         title="Quick Prescription"
                         className="h-8 w-8 rounded-xl bg-[#DBEAFE] text-[#1E50DE] hover:bg-[#BFDBFE] flex items-center justify-center transition-colors shadow-xs"
                       >
                         <MessageSquare className="h-4 w-4" />
                       </Link>
-                    </div>
+                    )}
                   </div>
-                ))
-              )}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -588,9 +622,10 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </Link>
           </div>
         </div>
+        )}
 
-        {/* CARD 6: Interactive Calendar (4 Cols) */}
-        <div className="xl:col-span-4 bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        {/* CARD 6: Interactive Calendar (4 Cols, or 6 Cols when no pending Appointment Requests) */}
+        <div className={`${requests.length > 0 ? "xl:col-span-4" : "xl:col-span-6"} bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all`}>
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-[#2B3674]">Calander</h2>

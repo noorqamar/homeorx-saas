@@ -21,7 +21,7 @@
 
 | Directory Path | Role / Domain | Key Contents |
 | :--- | :--- | :--- |
-| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
+| `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms-of-service`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
 | `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/clinical-library`, `/repertory`, `/clinic`, `/admin`, `/settings` |
 | `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx`, `home-interactive.tsx` |
 | `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (101 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |

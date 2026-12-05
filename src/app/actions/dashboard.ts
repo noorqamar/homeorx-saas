@@ -1,10 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
   getTenantContext,
   getClinicalPatientScope,
   getClinicalDoctorScope,
+  assertClinicalWritesEnabled,
 } from "@/lib/tenant";
 
 export async function getDashboardStats() {
@@ -23,6 +25,8 @@ export async function getDashboardStats() {
     todayVisits,
     allPatients,
     recentPrescriptions,
+    pendingAppointmentRows,
+    pendingAppointmentCount,
   ] = await Promise.all([
     db.patient.count({ where: patientScope }),
     db.patient.count({
@@ -69,6 +73,31 @@ export async function getDashboardStats() {
         items: {
           orderBy: { sortOrder: "asc" },
         },
+      },
+    }),
+    db.appointmentRequest.findMany({
+      where: {
+        ...doctorScope,
+        status: "PENDING",
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        patientId: true,
+        patientName: true,
+        patientPhone: true,
+        condition: true,
+        preferredTime: true,
+        consultationType: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+    db.appointmentRequest.count({
+      where: {
+        ...doctorScope,
+        status: "PENDING",
       },
     }),
   ]);
@@ -136,27 +165,18 @@ export async function getDashboardStats() {
     patientNumber: p.patientNumber,
   }));
 
-  // Appointment Requests list
-  const appointmentRequests = [
-    {
-      id: "req-1",
-      name: "Maria Sarafat",
-      condition: "Cold",
-      patientId: allPatients.find((p) => p.name.includes("Maria"))?.id || allPatients[0]?.id,
-    },
-    {
-      id: "req-2",
-      name: "Jhon Deo",
-      condition: "Over sweating",
-      patientId: allPatients.find((p) => p.name.includes("Jhon"))?.id || allPatients[1]?.id,
-    },
-    {
-      id: "req-3",
-      name: "Fatima Noor",
-      condition: "Migraine / Headache",
-      patientId: allPatients[2]?.id,
-    },
-  ];
+  // Genuine Appointment Requests from PostgreSQL (strictly scoped to logged-in doctor)
+  const appointmentRequests = pendingAppointmentRows.map((req) => ({
+    id: req.id,
+    name: req.patientName,
+    condition: req.condition,
+    patientId: req.patientId,
+    patientPhone: req.patientPhone,
+    preferredTime: req.preferredTime,
+    consultationType: req.consultationType,
+    status: req.status,
+    createdAt: req.createdAt.toISOString(),
+  }));
 
   // Patients Review Metrics
   const patientsReview = {
@@ -187,8 +207,80 @@ export async function getDashboardStats() {
     nextPatient: nextPatientData,
     todayAppointments,
     appointmentRequests,
+    pendingAppointmentCount,
     patientsReview,
     recentPatients: allPatients.slice(0, 5),
     recentPrescriptions,
   };
+}
+
+export async function approveAppointmentRequest(id: string) {
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
+  const doctorScope = getClinicalDoctorScope(ctx);
+
+  const existing = await db.appointmentRequest.findFirst({
+    where: {
+      id,
+      ...doctorScope,
+      status: "PENDING",
+    },
+    select: {
+      id: true,
+      patientId: true,
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Appointment request not found or unauthorized");
+  }
+
+  await db.appointmentRequest.update({
+    where: { id: existing.id },
+    data: {
+      status: "APPROVED",
+      reviewedAt: new Date(),
+    },
+  });
+
+  try {
+    revalidatePath("/dashboard");
+  } catch {}
+
+  return { success: true, patientId: existing.patientId };
+}
+
+export async function rejectAppointmentRequest(id: string) {
+  assertClinicalWritesEnabled();
+  const ctx = await getTenantContext();
+  const doctorScope = getClinicalDoctorScope(ctx);
+
+  const existing = await db.appointmentRequest.findFirst({
+    where: {
+      id,
+      ...doctorScope,
+      status: "PENDING",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Appointment request not found or unauthorized");
+  }
+
+  await db.appointmentRequest.update({
+    where: { id: existing.id },
+    data: {
+      status: "REJECTED",
+      reviewedAt: new Date(),
+    },
+  });
+
+  try {
+    revalidatePath("/dashboard");
+  } catch {}
+
+  return { success: true };
 }
