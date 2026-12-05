@@ -48,26 +48,28 @@ export default async function PrescriptionDetailPage({
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 print:max-w-none print:m-0 print:p-0 print:space-y-0">
       {/* Top Breadcrumb & Action Bar */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="no-print flex flex-row items-center justify-between gap-1.5 sm:gap-4 flex-nowrap overflow-x-auto">
         <Link
           href="/prescriptions"
-          className="inline-flex items-center text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          aria-label="Back to Prescriptions"
+          className="inline-flex items-center text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors shrink-0 h-8 px-1.5 sm:px-0"
         >
-          <ArrowLeft className="h-4 w-4 mr-1" />
-          Back to Prescriptions
+          <ArrowLeft className="h-4 w-4 sm:mr-1" />
+          <span className="hidden sm:inline">Back to Prescriptions</span>
         </Link>
 
         {/* Action Buttons: Edit, Print, Duplicate, Delete */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Edit Prescription Button */}
           <Link href={`/prescriptions/${rx.id}/edit`}>
             <Button
               variant="primary"
               size="sm"
-              className="font-bold shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white text-xs"
+              className="font-bold shadow-xs bg-emerald-600 hover:bg-emerald-500 text-white text-xs h-8 px-2.5 sm:px-3"
             >
-              <Edit3 className="h-3.5 w-3.5 mr-1.5" />
-              Edit Prescription
+              <Edit3 className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
+              <span className="sm:hidden">Edit</span>
+              <span className="hidden sm:inline">Edit Prescription</span>
             </Button>
           </Link>
 
@@ -76,9 +78,10 @@ export default async function PrescriptionDetailPage({
 
           {/* Copy / Duplicate Button */}
           <Link href={`/prescriptions/new?duplicateFrom=${rx.id}`}>
-            <Button variant="secondary" size="sm" className="text-xs">
-              <Copy className="h-3.5 w-3.5 mr-1.5" />
-              Repeat / Duplicate
+            <Button variant="secondary" size="sm" className="text-xs h-8 px-2.5 sm:px-3">
+              <Copy className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
+              <span className="sm:hidden">Repeat</span>
+              <span className="hidden sm:inline">Repeat / Duplicate</span>
             </Button>
           </Link>
 

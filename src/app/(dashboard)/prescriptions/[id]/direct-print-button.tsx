@@ -28,9 +28,9 @@ export function DirectPrintButton({ pdfBaseName }: { pdfBaseName?: string }) {
       variant="outline"
       size="sm"
       onClick={handlePrint}
-      className="text-xs font-semibold"
+      className="text-xs font-semibold h-8 px-2.5 sm:px-3"
     >
-      <Printer className="h-3.5 w-3.5 mr-1.5" />
+      <Printer className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
       Print
     </Button>
   );

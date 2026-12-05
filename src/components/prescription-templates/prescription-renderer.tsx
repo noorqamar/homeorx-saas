@@ -282,23 +282,37 @@ export function PrescriptionRenderer({
             <img
               src={clinicTheme.logoUrl}
               alt={`${clinicTheme.clinicName} Logo`}
-              className="h-16 w-16 sm:h-[92px] sm:w-[92px] object-contain shrink-0 print:h-[92px] print:w-[92px]"
+              className={
+                fixedA4
+                  ? "h-[108px] w-[108px] object-contain shrink-0"
+                  : "h-20 w-20 sm:h-[108px] sm:w-[108px] object-contain shrink-0 print:h-[108px] print:w-[108px]"
+              }
             />
           ) : (
             <div
-              className="h-16 w-16 sm:h-[92px] sm:w-[92px] shrink-0 print:h-[92px] print:w-[92px]"
+              className={
+                fixedA4
+                  ? "h-[108px] w-[108px] shrink-0"
+                  : "h-20 w-20 sm:h-[108px] sm:w-[108px] shrink-0 print:h-[108px] print:w-[108px]"
+              }
               aria-hidden="true"
             />
           )}
         </div>
 
         {/* Right: Doctor Title & Credentials */}
-        <div className="flex items-center w-full sm:w-auto shrink-0 justify-start sm:justify-end justify-self-center sm:justify-self-end text-left border-t sm:border-t-0 border-slate-200 pt-2 sm:pt-0 print:border-t-0 print:pt-0 print:justify-end print:justify-self-end">
-          <div className="space-y-0.5 text-left">
+        <div
+          className={
+            fixedA4
+              ? "flex items-center w-auto shrink-0 justify-end justify-self-end text-right pt-0.5"
+              : "flex items-center w-full sm:w-auto shrink-0 justify-start sm:justify-end justify-self-center sm:justify-self-end text-left sm:text-right border-t sm:border-t-0 border-slate-200 pt-2 sm:pt-0 print:border-t-0 print:pt-0 print:justify-end print:justify-self-end print:text-right"
+          }
+        >
+          <div className={fixedA4 ? "space-y-0.5 text-right" : "space-y-0.5 text-left sm:text-right print:text-right"}>
             <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight">
               Homeopathic Doctor
             </p>
-            <div className="flex items-center justify-start gap-2">
+            <div className={fixedA4 ? "flex items-center justify-end gap-2" : "flex items-center justify-start sm:justify-end gap-2 print:justify-end"}>
               <h2
                 className="font-black text-slate-900 leading-tight"
                 style={{
@@ -314,7 +328,7 @@ export function PrescriptionRenderer({
                 </span>
               )}
             </div>
-            <div className="hidden sm:flex items-center w-full gap-1.5 print:flex">
+            <div className={fixedA4 ? "flex items-center w-full gap-1.5" : "hidden sm:flex items-center w-full gap-1.5 print:flex"}>
               <div className="h-px bg-slate-400 flex-1" />
               <span className="text-slate-500 text-[8px] shrink-0">❧</span>
               <div className="h-px bg-slate-400 flex-1" />

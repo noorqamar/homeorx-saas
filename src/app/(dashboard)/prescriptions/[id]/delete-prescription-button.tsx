@@ -39,10 +39,11 @@ export function DeletePrescriptionButton({
       size="sm"
       onClick={handleDelete}
       isLoading={isDeleting}
-      className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+      aria-label="Delete prescription"
+      className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 px-2 sm:px-3"
     >
-      <Trash2 className="h-3.5 w-3.5 mr-1" />
-      Delete
+      <Trash2 className="h-3.5 w-3.5 sm:mr-1" />
+      <span className="hidden sm:inline">Delete</span>
     </Button>
   );
 }
