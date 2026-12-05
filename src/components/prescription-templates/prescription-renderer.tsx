@@ -103,6 +103,18 @@ export function formatClinicalDoctorName(rawName?: string | null): string {
   return clean || "Noor ul Qamar";
 }
 
+function splitClinicTitleLines(rawName: string): { primary: string; secondary: string | null } {
+  const clean = rawName.trim();
+  const match = clean.match(/^(.*?)\s+(homeopath(?:ic|y)?\s+clinic|homeopahic\s+clinic|clinic)$/i);
+  if (match && match[1].trim()) {
+    return {
+      primary: match[1].trim(),
+      secondary: match[2].trim(),
+    };
+  }
+  return { primary: clean, secondary: null };
+}
+
 export function PrescriptionRenderer({
   rx,
   preset = "sage",
@@ -209,17 +221,26 @@ export function PrescriptionRenderer({
     rawAdvice.length > 0 ||
     investigations.length > 0;
 
+  const clinicTitleLines = splitClinicTitleLines(clinicTheme.clinicName);
+
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
     <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
-      <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-center gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
-        {/* Left: Clinic Title, Tagline & Timings (Extreme Left, No Divider Line) */}
-        <div className={fixedA4 ? "min-w-0 text-left" : "w-full sm:w-auto min-w-0 text-center sm:text-left print:text-left"}>
+      <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-start gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
+        {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
+        <div className={fixedA4 ? "min-w-0 text-left pt-0.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-0.5 print:text-left"}>
           <div className="space-y-0.5 min-w-0">
-            <h1 className="text-sm sm:text-[18px] font-black text-emerald-950 tracking-tight font-serif uppercase leading-tight print:text-[18px]">
-              {clinicTheme.clinicName}
+            <h1 className="font-black text-emerald-950 tracking-tight font-serif uppercase leading-tight">
+              <span className="block text-base sm:text-[19px] print:text-[19px]">
+                {clinicTitleLines.primary}
+              </span>
+              {clinicTitleLines.secondary && (
+                <span className="block text-[11px] sm:text-[13px] print:text-[13px] font-extrabold tracking-wider text-emerald-900 mt-0.5">
+                  {clinicTitleLines.secondary}
+                </span>
+              )}
             </h1>
-            <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic print:text-[10px]">
+            <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic pt-0.5 print:text-[10px]">
               {clinicTheme.tagline}
             </p>
             {clinicTheme.timings && (
@@ -236,7 +257,7 @@ export function PrescriptionRenderer({
           <img
             src="/images/homeopathy-center-emblem.png"
             alt="Homeopathy Emblem — Similia Similibus Curentur"
-            className="h-14 w-14 sm:h-[74px] sm:w-[74px] object-contain shrink-0 print:h-[74px] print:w-[74px]"
+            className="h-16 w-16 sm:h-[92px] sm:w-[92px] object-contain shrink-0 print:h-[92px] print:w-[92px]"
           />
         </div>
 
@@ -367,8 +388,8 @@ export function PrescriptionRenderer({
             key={pageIdx}
             className={
               fixedA4
-                ? "w-[794px] min-h-[1123px] mx-auto bg-white p-6 shadow-2xl print:shadow-none print:p-[6mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
-                : "w-full max-w-[950px] mx-auto bg-white p-3 sm:p-5 md:p-6 shadow-2xl print:shadow-none print:p-[6mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
+                ? "w-[794px] min-h-[1123px] mx-auto bg-white px-9 py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
+                : "w-full max-w-[950px] mx-auto bg-white p-3 sm:px-9 sm:py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
             }
           >
             {/* Watermark for Demo Trial */}
