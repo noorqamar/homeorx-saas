@@ -73,11 +73,25 @@ export default function LoginPage() {
   const [isMfaVerifying, setIsMfaVerifying] = useState(false);
 
   const exchangeTokenForSession = async (idToken: string) => {
-    const res = await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+        signal: controller.signal,
+      });
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        setError("Session verification timed out. Please try again.");
+        return false;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = await res.json();
 
@@ -232,12 +246,20 @@ export default function LoginPage() {
       const ok = await exchangeTokenForSession(idToken);
       if (!ok) setIsGoogleLoading(false);
     } catch (err: any) {
-      if (err?.code === "auth/popup-closed-by-user") {
-        setError("Google sign-in popup was closed before completing authentication.");
-      } else if (err?.code === "auth/popup-blocked" || err?.message?.includes("popup-blocked")) {
+      const code = err?.code || "";
+      if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request" ||
+        code === "auth/popup-blocked" ||
+        err?.message?.includes("popup-blocked")
+      ) {
         setPopupBlocked(true);
-        setError("Browser blocked the Google sign-in popup. Use Direct Google Sign-In below.");
-      } else if (err?.code === "auth/unauthorized-domain") {
+        setError(
+          code === "auth/popup-blocked"
+            ? "Browser blocked the Google sign-in popup. Use Direct Google Sign-In below."
+            : "Google sign-in popup was closed or interrupted by browser security. Use Direct Google Sign-In below."
+        );
+      } else if (code === "auth/unauthorized-domain") {
         setError(
           "This domain is not yet listed under Authorized Domains in Firebase Authentication settings."
         );
@@ -668,6 +690,16 @@ export default function LoginPage() {
                   <span>{isGoogleLoading ? "Verifying Google Identity..." : "Sign in with Google"}</span>
                   <ShieldCheck className="h-4 w-4 text-[#1E50DE] ml-auto" />
                 </button>
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={handleGoogleRedirectSignIn}
+                    disabled={isGoogleLoading || isLoading}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#1E50DE] hover:underline cursor-pointer"
+                  >
+                    Popup not working? Use Direct Google Sign-In
+                  </button>
+                </div>
               </div>
 
               {/* OR Divider */}

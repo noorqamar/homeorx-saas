@@ -121,11 +121,15 @@ export default function RegisterPage() {
         professionalEmail: prev.professionalEmail || user.email || "",
       }));
     } catch (err: any) {
-      if (err?.code === "auth/popup-blocked" || err?.message?.includes("popup-blocked")) {
+      const code = err?.code || "";
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request" ||
+        err?.message?.includes("popup-blocked")
+      ) {
         setPopupBlocked(true);
-        setError("Popup blocked by browser. Click below to verify your Google account directly.");
-      } else if (err?.code === "auth/popup-closed-by-user") {
-        setError("Google sign-in popup was closed.");
+        setError("Google popup was blocked or interrupted. Click below to verify your Google account directly.");
       } else {
         setError(err?.message || "Google authentication failed.");
       }
