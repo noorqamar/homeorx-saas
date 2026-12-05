@@ -4,13 +4,20 @@ import { useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+export function DashboardShell({
+  children,
+  initialIsSuperAdmin = false,
+}: {
+  children: React.ReactNode;
+  initialIsSuperAdmin?: boolean;
+}) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-[#F4F7FC] text-slate-800 print:bg-white print:block print:min-h-0">
       {/* Responsive Sidebar (Permanent on Desktop, Drawer on Mobile) */}
       <Sidebar
+        initialIsSuperAdmin={initialIsSuperAdmin}
         isOpen={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
       />

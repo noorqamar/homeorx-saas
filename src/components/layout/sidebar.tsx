@@ -26,11 +26,11 @@ import { signOutFirebaseUser } from "@/lib/firebase";
 
 const navigationItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutGrid },
-  { name: "Public Website", href: "/", icon: Sparkles },
+  { name: "Public Website", href: "/", icon: Sparkles, adminOnly: true },
   { name: "Patients", href: "/patients", icon: CalendarDays },
   { name: "Prescriptions", href: "/prescriptions", icon: FileText },
   { name: "New Prescription", href: "/prescriptions/new", icon: PlusCircle, highlight: true },
-  { name: "Medicine Database", href: "/medicines", icon: Database },
+  { name: "Medicine Database", href: "/medicines", icon: Database, adminOnly: true },
   { name: "Clinical Libraries", href: "/clinical-library", icon: Layers },
   { name: "Repertory", href: "/repertory", icon: BookOpen },
   { name: "Clinic Profile", href: "/clinic", icon: User },
@@ -40,10 +40,12 @@ const navigationItems = [
 
 export function Sidebar({
   className,
+  initialIsSuperAdmin = false,
   isOpen,
   onClose,
 }: {
   className?: string;
+  initialIsSuperAdmin?: boolean;
   isOpen?: boolean;
   onClose?: () => void;
 }) {
@@ -72,7 +74,9 @@ export function Sidebar({
     }
   };
 
-  const isSuperAdmin = doctorInfo?.role === "SUPER_ADMIN";
+  const isSuperAdmin = doctorInfo
+    ? doctorInfo.role === "SUPER_ADMIN"
+    : initialIsSuperAdmin;
 
   return (
     <>
@@ -88,7 +92,7 @@ export function Sidebar({
         className={cn(
           "bg-white text-slate-700 select-none no-print border-r border-[#E6ECF5] transition-transform duration-300 ease-in-out flex flex-col shrink-0",
           // Mobile: Off-canvas fixed drawer
-          "fixed inset-y-0 left-0 z-50 w-[270px] h-full shadow-2xl",
+          "fixed inset-y-0 left-0 z-50 w-[270px] max-w-[85vw] h-full shadow-2xl",
           // Desktop: Permanent static sidebar
           "md:static md:inset-auto md:z-auto md:w-[260px] md:h-screen md:sticky md:top-0 md:shadow-[2px_0_12px_rgba(30,80,222,0.03)]",
           // Open/Close toggle state on mobile, always visible on desktop
@@ -117,7 +121,8 @@ export function Sidebar({
             <button
               type="button"
               onClick={onClose}
-              className="md:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              aria-label="Close Navigation Menu"
+              className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
             >
               <X className="h-5 w-5" />
             </button>
