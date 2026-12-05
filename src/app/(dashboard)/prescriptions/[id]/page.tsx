@@ -4,12 +4,13 @@ import { getPrescriptionById } from "@/app/actions/prescriptions";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
-  Printer,
   Copy,
   Edit3,
 } from "lucide-react";
 import { DeletePrescriptionButton } from "./delete-prescription-button";
+import { DirectPrintButton } from "./direct-print-button";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
+import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
 import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +30,9 @@ export default async function PrescriptionDetailPage({
   const preset = (rx.tenant?.templatePreset as TemplatePresetId) || "sage";
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12 print:max-w-none print:m-0 print:p-0 print:space-y-0">
       {/* Top Breadcrumb & Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <Link
           href="/prescriptions"
           className="inline-flex items-center text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
@@ -54,13 +55,8 @@ export default async function PrescriptionDetailPage({
             </Button>
           </Link>
 
-          {/* Print A4 Letterhead Button */}
-          <Link href={`/prescriptions/${rx.id}/print`}>
-            <Button variant="outline" size="sm" className="text-xs font-semibold">
-              <Printer className="h-3.5 w-3.5 mr-1.5" />
-              Print / Presets (A4)
-            </Button>
-          </Link>
+          {/* Direct Print / Save as PDF Button */}
+          <DirectPrintButton />
 
           {/* Copy / Duplicate Button */}
           <Link href={`/prescriptions/new?duplicateFrom=${rx.id}`}>
@@ -75,13 +71,16 @@ export default async function PrescriptionDetailPage({
         </div>
       </div>
 
-      {/* Redesigned Prescription Document Renderer */}
-      <div className="shadow-md rounded-xl overflow-hidden bg-slate-100 p-1 sm:p-6 border border-slate-200">
-        <PrescriptionRenderer
-          rx={rx}
-          preset={preset}
-          showVerification={rx.tenant?.showQrCode ?? true}
-        />
+      {/* Redesigned Prescription Document Renderer (Full-width A4 zoomed edge-to-edge) */}
+      <div className="shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
+        <A4PreviewStage edgeToEdge={true}>
+          <PrescriptionRenderer
+            rx={rx}
+            preset={preset}
+            showVerification={rx.tenant?.showQrCode ?? true}
+            fixedA4={true}
+          />
+        </A4PreviewStage>
       </div>
     </div>
   );

@@ -13,7 +13,7 @@
 - **Primary Canonical Domain**: `https://dr.noorulqamar.com`
 - **Total Tracked Directories**: 20+
 - **Total Tracked Files**: 45+
-- **Last Synchronized**: 2026-11-30 (Audited and replaced 10 mismatched/duplicate treatment primary images across all 101 conditions; standardized 30-minute consultation slots `CONSULTATION_SLOTS` across clinic booking forms)
+- **Last Synchronized**: 2026-12-02 (Migrated database architecture from ephemeral SQLite to persistent PostgreSQL with Prisma Migrations, serverless `PrismaClient` pooling, idempotent SQLite-to-PostgreSQL data reconciliation utility, and live Firebase Firestore/Storage Emulator rules suite)
 
 ---
 
@@ -22,14 +22,19 @@
 | Directory Path | Role / Domain | Key Contents |
 | :--- | :--- | :--- |
 | `src/app/` | Public Clinic Site & SaaS Pages | Homepage (`page.tsx`), `/about`, `/womens-health`, `/mens-health`, `/treatments`, `/treatments/[slug]`, `/blog`, `/blog/[slug]`, `/contact`, `/privacy-policy`, `/terms`, `/cancellation-refund`, `/sitemap.ts`, `/robots.ts` |
-| `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/repertory`, `/clinic`, `/admin`, `/settings` |
+| `src/app/(dashboard)/` | Protected Doctor SaaS Workspace | Dashboard (`/dashboard`), `/patients`, `/prescriptions`, `/medicines`, `/clinical-library`, `/repertory`, `/clinic`, `/admin`, `/settings` |
 | `src/components/public/` | Public Website Components | `site-header.tsx`, `site-footer.tsx`, `floating-whatsapp.tsx`, `appointment-form.tsx`, `doctor-card.tsx`, `schema-markup.tsx`, `condition-overview.tsx`, `home-interactive.tsx` |
 | `src/data/` | Centralized Practice Data Models | `clinic-info.ts`, `treatments.ts` (101 conditions), `condition-overviews.ts`, `overviews-skin-women.ts`, `overviews-digestive-resp.ts`, `overviews-joints-general.ts`, `blog-posts.ts`, `faqs.ts`, `reviews.ts` |
 | `src/components/dashboard/` | Doctor Dashboard UI | Behance-inspired clean clinical health dashboard view (`behance-dashboard-view.tsx`) |
 | `src/components/layout/` | Workspace Layout Components | Sidebar navigation (`sidebar.tsx`), topbar (`topbar.tsx`), shell (`dashboard-shell.tsx`) |
-| `src/components/prescription-templates/` | Prescription Print Engine | Single-Page A4 PDF letterhead generator (`prescription-renderer.tsx`, `medicine-bottle.tsx`) |
-| `src/lib/` | Core Infrastructure Engines | Stateless JWT crypto (`auth.ts`), Prisma DB (`db.ts`), multi-tenancy (`tenant.ts`), validations (`validations.ts`) |
-| `prisma/` | Database Schema & Seeder | SQLite schema (`schema.prisma`), master database seeder (`seed.ts`) |
+| `src/components/prescription-templates/` | Prescription Print Engine | Single-Page A4 PDF letterhead generator (`prescription-renderer.tsx`, `a4-preview-stage.tsx`, `medicine-bottle.tsx`) |
+| `src/lib/` | Core Infrastructure Engines | Cryptographic session cookies (`auth.ts`), Firebase Web/Admin SDKs (`firebase.ts`, `firebase-admin.ts`), RBAC & CSRF (`rbac.ts`), Auth lifecycle (`auth-service.ts`), Audit logger (`audit.ts`), serverless PostgreSQL Prisma singleton (`db.ts`), strict multi-tenancy (`tenant.ts`), Zod schemas (`validations.ts`), fast remedy search (`medicine-search.ts`), A4 fit-to-screen geometry (`a4-preview.ts`), idempotent clinical library seeder (`clinical-library-seed.ts`) |
+| `src/app/api/auth/` | Auth & Bootstrap APIs | `/api/auth/session`, `/api/auth/register`, `/api/auth/bootstrap-super-admin`, `/api/auth/logout`, `/api/auth/link-google` |
+| `src/app/setup-super-admin/` | One-Time Bootstrap UI | Protected initial Super Admin setup page gated by server `SUPER_ADMIN_BOOTSTRAP_SECRET` & verified Firebase identity |
+| `firestore.rules` & `storage.rules` | Firebase Security Rules | Least-privilege Firestore & Storage access rules enforcing verified email, Custom Claims, tenant isolation, and immutable audit logs (configured in `firebase.json`) |
+| `prisma/` | PostgreSQL Schema & Migrations | PostgreSQL Prisma schema (`schema.prisma`), versioned SQL migrations (`migrations/`), master remedy seeder (`seed.ts`), preserved legacy SQLite snapshots |
+| `scripts/` | Operations & Reconciliation | Idempotent SQLite-to-PostgreSQL migration & reconciliation utility (`migrate-sqlite-to-postgres.ts`), QA verification suite (`verify-suite.ts`) |
+| `tests/` | Automated Verification Suites | 24-scenario PostgreSQL security/RBAC suite (`security-suite.ts`), live Firebase Emulator Firestore/Storage rules suite (`firebase-rules.test.ts`), autocomplete & A4 preview suite (`autocomplete-and-a4-preview.test.ts`), clinical libraries & dynamic prescription suite (`clinical-libraries.test.ts`), Chief Complaints & Urdu RTL suite (`chief-complaints-and-urdu.test.ts`), PGlite ephemeral PG harness (`helpers/pg-test-server.ts`) |
 
 ---
 

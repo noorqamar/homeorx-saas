@@ -1,93 +1,24 @@
 "use server";
 
 import { db, ensureDbSchema } from "@/lib/db";
-import { getVerifiedSession } from "@/lib/auth";
-import { getTenantContext } from "@/lib/tenant";
+import { requireSuperAdmin } from "@/lib/rbac";
+import { recordAuditLog } from "@/lib/audit";
 import {
-  approveTenantUpgrade,
-  rejectTenantUpgrade,
-  suspendTenantAccount,
-  AccountStatus,
-} from "@/lib/account-lifecycle";
+  setDoctorCustomClaims,
+  revokeDoctorFirebaseAccess,
+  syncDoctorLifecycleToFirestore,
+} from "@/lib/firebase-admin";
+import { AccountStatus } from "@/lib/account-lifecycle";
 import { revalidatePath } from "next/cache";
 
-/**
- * Super Admin authorization check (Stateless & Lambda-resilient)
- */
-async function ensureSuperAdmin() {
-  await ensureDbSchema();
-  const session = await getVerifiedSession();
-
-  if (!session || !session.doctor) {
-    throw new Error("UNAUTHORIZED: لاگ ان درکار ہے۔ (Authentication required.)");
-  }
-
-  const isSuper =
-    session.doctor.role === "SUPER_ADMIN" ||
-    session.doctor.email?.toLowerCase() === "ch.noorulqamar@gmail.com" ||
-    session.doctor.email?.toLowerCase() === "admin@homeorx.health" ||
-    session.doctor.id?.includes("superadmin");
-
-  if (!isSuper) {
-    throw new Error("UNAUTHORIZED: صرف سپر ایڈمن کو رسائی کی اجازت ہے۔ (Super Admin access required.)");
-  }
-
-  // Ensure record exists in current serverless SQLite instance
-  let currentDoctor = null;
-  try {
-    currentDoctor = await db.doctor.findUnique({
-      where: { id: session.doctor.id },
-    });
-
-    if (!currentDoctor && session.doctor.email) {
-      currentDoctor = await db.doctor.findUnique({
-        where: { email: session.doctor.email.toLowerCase() },
-      });
-    }
-
-    if (!currentDoctor) {
-      let tenant = await db.tenant.findFirst({
-        where: { id: session.doctor.tenantId || "tenant-superadmin" },
-      });
-      if (!tenant) {
-        tenant = await db.tenant.create({
-          data: {
-            id: session.doctor.tenantId || "tenant-superadmin",
-            name: "HomeoRx Central Administration",
-            clinicName: "HomeoRx Central Administration",
-            currency: "PKR",
-            accountStatus: "active",
-          },
-        });
-      }
-      currentDoctor = await db.doctor.create({
-        data: {
-          id: session.doctor.id || "doc-superadmin-001",
-          tenantId: tenant.id,
-          name: session.doctor.name || "Ch. Noor Ul Qamar (Super Admin)",
-          email: (session.doctor.email || "ch.noorulqamar@gmail.com").toLowerCase(),
-          role: "SUPER_ADMIN",
-          status: "APPROVED",
-          accountStatus: "active",
-          active: true,
-          qualification: "Chief Medical Officer & Platform Admin",
-          registrationNumber: "HOM-ADMIN-001",
-        },
-      });
-    }
-  } catch (err) {
-    console.warn("ensureSuperAdmin DB sync note:", err);
-  }
-
-  return currentDoctor || session.doctor;
-}
-
 export async function getAllDoctorsAndClinics() {
-  await ensureSuperAdmin();
+  await ensureDbSchema();
+  await requireSuperAdmin();
 
   const doctors = await db.doctor.findMany({
     orderBy: { createdAt: "desc" },
     include: {
+      registrationRequest: true,
       tenant: {
         include: {
           _count: {
@@ -104,44 +35,41 @@ export async function getAllDoctorsAndClinics() {
 
   return doctors.map((doc) => ({
     id: doc.id,
+    firebaseUid: doc.firebaseUid,
     name: doc.name,
     email: doc.email,
+    googleEmail: doc.googleEmail || doc.registrationRequest?.googleEmail || null,
+    emailVerified: doc.emailVerified,
     phone: doc.phone,
     qualification: doc.qualification,
     registrationNumber: doc.registrationNumber,
+    clinicAddress: doc.clinicAddress || doc.tenant?.address || "",
+    country: doc.country || doc.tenant?.country || "",
     role: doc.role,
-    status: doc.status || (doc.active ? "APPROVED" : "PENDING"),
-    accountStatus: (doc.accountStatus || doc.tenant?.accountStatus || (doc.active ? "active" : "pending_approval")) as AccountStatus,
-    demoStartedAt: doc.demoStartedAt || doc.tenant?.demoStartedAt,
-    demoExpiresAt: doc.demoExpiresAt || doc.tenant?.demoExpiresAt,
-    upgradeRequestedAt: doc.upgradeRequestedAt || doc.tenant?.upgradeRequestedAt,
-    paymentReference: doc.paymentReference || doc.tenant?.paymentReference,
-    rejectionReason: doc.rejectionReason || doc.tenant?.rejectionReason,
+    status: doc.status,
+    accountStatus: doc.accountStatus as AccountStatus,
+    rejectionReason: doc.rejectionReason || doc.registrationRequest?.rejectionReason,
+    reviewedBy: doc.registrationRequest?.reviewedBy || doc.accountStatusUpdatedBy,
+    reviewedAt: doc.registrationRequest?.reviewedAt || doc.accountStatusUpdatedAt,
+    submittedAt: doc.registrationRequest?.submittedAt || doc.createdAt,
     active: doc.active,
     createdAt: doc.createdAt,
+    lastLoginAt: doc.lastLoginAt,
     clinicId: doc.tenant?.id || doc.tenantId,
     clinicName: doc.tenant?.clinicName || doc.tenant?.name || "Clinic",
-    clinicAddress: doc.tenant?.address || "",
     totalPatients: doc.tenant?._count?.patients || 0,
     totalPrescriptions: doc.tenant?._count?.prescriptions || 0,
   }));
 }
 
-export async function getPendingUpgradeRequests() {
-  await ensureSuperAdmin();
+export async function getDoctorRegistrationRequests() {
+  await ensureDbSchema();
+  await requireSuperAdmin();
 
-  const pendingDoctors = await db.doctor.findMany({
-    where: {
-      role: { not: "SUPER_ADMIN" },
-      OR: [
-        { accountStatus: "pending_approval" },
-        { status: "PENDING" },
-        { active: false },
-        { tenant: { accountStatus: "pending_approval" } },
-      ],
-    },
-    orderBy: { createdAt: "desc" },
+  const requests = await db.registrationRequest.findMany({
+    orderBy: { submittedAt: "desc" },
     include: {
+      doctor: true,
       tenant: {
         include: {
           _count: {
@@ -155,190 +83,391 @@ export async function getPendingUpgradeRequests() {
     },
   });
 
-  return pendingDoctors.map((doc) => ({
-    id: doc.id,
-    doctorId: doc.id,
-    tenantId: doc.tenant?.id || doc.tenantId,
-    doctorName: doc.name,
-    doctorEmail: doc.email,
-    phone: doc.phone || doc.tenant?.phone,
-    qualification: doc.qualification,
-    clinicName: doc.tenant?.clinicName || doc.tenant?.name || "Clinic",
-    upgradeRequestedAt: doc.upgradeRequestedAt || doc.tenant?.upgradeRequestedAt || doc.createdAt,
-    paymentReference: doc.paymentReference || doc.tenant?.paymentReference || "New Registration Approval",
-    status: doc.status,
-    active: doc.active,
-    totalPatients: doc.tenant._count.patients,
-    totalPrescriptions: doc.tenant._count.prescriptions,
+  return requests.map((req) => ({
+    id: req.id,
+    uid: req.uid,
+    doctorId: req.doctorId,
+    tenantId: req.tenantId,
+    fullName: req.fullName,
+    email: req.email,
+    googleEmail: req.googleEmail,
+    phone: req.phone,
+    qualifications: req.qualifications,
+    registrationNumber: req.registrationNumber,
+    clinicName: req.clinicName,
+    clinicAddress: req.clinicAddress,
+    country: req.country,
+    emailVerified: req.emailVerified,
+    status: req.status,
+    submittedAt: req.submittedAt,
+    reviewedBy: req.reviewedBy,
+    reviewedAt: req.reviewedAt,
+    rejectionReason: req.rejectionReason,
+    doctorActive: req.doctor.active,
+    accountStatus: req.doctor.accountStatus,
+    totalPatients: req.tenant._count.patients,
+    totalPrescriptions: req.tenant._count.prescriptions,
   }));
 }
 
 /**
- * 1-Click Approval for Super Admin to grant access to a doctor
+ * Super Admin approves a pending doctor registration atomically.
+ * Assigns DOCTOR Custom Claim, activates clinic/tenant, syncs Firestore, and logs event.
  */
-export async function approveDoctorUpgrade(doctorId: string, paymentReference?: string) {
-  const admin = await ensureSuperAdmin();
+export async function approveDoctorUpgrade(doctorId: string, approvalNote?: string) {
+  await ensureDbSchema();
+  const admin = await requireSuperAdmin();
+
+  if (admin.doctor.id === doctorId) {
+    throw new Error("Self-approval operation is prohibited.");
+  }
 
   const doctor = await db.doctor.findUnique({
     where: { id: doctorId },
+    include: { tenant: true, registrationRequest: true },
   });
 
   if (!doctor) throw new Error("Doctor record not found.");
+  if (doctor.role === "SUPER_ADMIN") throw new Error("Cannot modify Super Admin via doctor approval.");
 
-  const ref = paymentReference?.trim() || "ADMIN_APPROVED";
+  const now = new Date();
+  const ref = approvalNote?.trim() || "SUPER_ADMIN_APPROVED";
 
-  // Update both Doctor and Tenant
-  await db.doctor.update({
-    where: { id: doctor.id },
-    data: {
+  await db.$transaction(async (tx) => {
+    await tx.doctor.update({
+      where: { id: doctor.id },
+      data: {
+        role: "DOCTOR",
+        status: "APPROVED",
+        active: true,
+        accountStatus: "active",
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+        rejectionReason: null,
+        paymentReference: ref,
+      },
+    });
+
+    await tx.tenant.update({
+      where: { id: doctor.tenantId },
+      data: {
+        accountStatus: "active",
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+        rejectionReason: null,
+        paymentReference: ref,
+      },
+    });
+
+    if (doctor.registrationRequest) {
+      await tx.registrationRequest.update({
+        where: { id: doctor.registrationRequest.id },
+        data: {
+          status: "APPROVED",
+          reviewedBy: admin.actorUid,
+          reviewedAt: now,
+          rejectionReason: null,
+        },
+      });
+    }
+  });
+
+  if (doctor.firebaseUid) {
+    await setDoctorCustomClaims(doctor.firebaseUid, {
+      role: "DOCTOR",
+      accountStatus: "active",
+      tenantId: doctor.tenantId,
+    }).catch((err) => console.warn("[Admin] Custom claims sync note:", err?.message));
+
+    await revokeDoctorFirebaseAccess(doctor.firebaseUid, false).catch(() => {});
+
+    await syncDoctorLifecycleToFirestore({
+      uid: doctor.firebaseUid,
+      email: doctor.email,
+      displayName: doctor.name,
+      role: "DOCTOR",
+      accountStatus: "active",
       status: "APPROVED",
-      active: true,
-      accountStatus: "active",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
-      paymentReference: ref,
-    },
-  });
+      emailVerified: doctor.emailVerified,
+      tenantId: doctor.tenantId,
+      clinicName: doctor.tenant.clinicName || doctor.tenant.name,
+      clinicAddress: doctor.clinicAddress || doctor.tenant.address,
+      country: doctor.country || doctor.tenant.country,
+      phone: doctor.phone,
+      qualifications: doctor.qualification,
+      registrationNumber: doctor.registrationNumber,
+      googleEmail: doctor.googleEmail,
+      requestId: doctor.registrationRequest?.id,
+      reviewedBy: admin.actorUid,
+      rejectionReason: null,
+    }).catch(() => {});
+  }
 
-  await db.tenant.update({
-    where: { id: doctor.tenantId },
-    data: {
-      accountStatus: "active",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
-      paymentReference: ref,
+  await recordAuditLog({
+    actorUid: admin.actorUid,
+    targetUid: doctor.firebaseUid || doctor.id,
+    eventType: "DOCTOR_APPROVED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: doctor.id,
+      email: doctor.email,
+      tenantId: doctor.tenantId,
+      note: ref,
     },
   });
 
   revalidatePath("/admin");
-  revalidatePath("/");
-  return { success: true, message: `Account for ${doctor.name} approved and activated successfully!` };
+  revalidatePath("/dashboard");
+  return { success: true, message: `Doctor ${doctor.name} approved and granted workspace access.` };
 }
 
+/**
+ * Super Admin rejects a doctor registration atomically with mandatory reason,
+ * revoking active tokens and denying workspace access.
+ */
 export async function rejectDoctorUpgrade(doctorId: string, rejectionReason: string) {
-  const admin = await ensureSuperAdmin();
+  await ensureDbSchema();
+  const admin = await requireSuperAdmin();
+
+  const reason = rejectionReason?.trim();
+  if (!reason || reason.length < 3) {
+    throw new Error("A rejection reason is required.");
+  }
 
   const doctor = await db.doctor.findUnique({
     where: { id: doctorId },
+    include: { tenant: true, registrationRequest: true },
   });
 
   if (!doctor) throw new Error("Doctor record not found.");
+  if (doctor.role === "SUPER_ADMIN") throw new Error("Cannot reject Super Admin account.");
 
-  await db.doctor.update({
-    where: { id: doctor.id },
-    data: {
-      status: "PENDING",
-      active: false,
-      accountStatus: "rejected",
-      rejectionReason: rejectionReason?.trim() || "Information could not be verified.",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
-    },
+  const now = new Date();
+
+  await db.$transaction(async (tx) => {
+    await tx.doctor.update({
+      where: { id: doctor.id },
+      data: {
+        status: "REJECTED",
+        active: false,
+        accountStatus: "rejected",
+        rejectionReason: reason,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+        revokedAt: now,
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    await tx.tenant.update({
+      where: { id: doctor.tenantId },
+      data: {
+        accountStatus: "rejected",
+        rejectionReason: reason,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+      },
+    });
+
+    if (doctor.registrationRequest) {
+      await tx.registrationRequest.update({
+        where: { id: doctor.registrationRequest.id },
+        data: {
+          status: "REJECTED",
+          reviewedBy: admin.actorUid,
+          reviewedAt: now,
+          rejectionReason: reason,
+        },
+      });
+    }
   });
 
-  await db.tenant.update({
-    where: { id: doctor.tenantId },
-    data: {
+  if (doctor.firebaseUid) {
+    await setDoctorCustomClaims(doctor.firebaseUid, {
+      role: "DOCTOR",
       accountStatus: "rejected",
-      rejectionReason: rejectionReason?.trim() || "Information could not be verified.",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
+      tenantId: doctor.tenantId,
+    }).catch(() => {});
+    await revokeDoctorFirebaseAccess(doctor.firebaseUid, false).catch(() => {});
+  }
+
+  await recordAuditLog({
+    actorUid: admin.actorUid,
+    targetUid: doctor.firebaseUid || doctor.id,
+    eventType: "DOCTOR_REJECTED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: doctor.id,
+      email: doctor.email,
+      reason,
     },
   });
 
   revalidatePath("/admin");
-  revalidatePath("/");
-  return { success: true, message: `Account for ${doctor.name} marked as rejected.` };
+  return { success: true, message: `Application for ${doctor.name} has been rejected.` };
 }
 
+/**
+ * Super Admin suspends a doctor account, immediately invalidating active session cookies
+ * and revoking Firebase refresh tokens.
+ */
 export async function suspendDoctorAccount(doctorId: string, reason?: string) {
-  const admin = await ensureSuperAdmin();
+  await ensureDbSchema();
+  const admin = await requireSuperAdmin();
 
   const doctor = await db.doctor.findUnique({
     where: { id: doctorId },
+    include: { tenant: true, registrationRequest: true },
   });
 
   if (!doctor) throw new Error("Doctor record not found.");
   if (doctor.role === "SUPER_ADMIN") throw new Error("Cannot suspend Super Admin.");
 
-  await db.doctor.update({
-    where: { id: doctor.id },
-    data: {
-      status: "SUSPENDED",
-      active: false,
-      accountStatus: "suspended",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
-    },
+  const now = new Date();
+  const suspensionReason = reason?.trim() || "Suspended by Super Administrator";
+
+  await db.$transaction(async (tx) => {
+    await tx.doctor.update({
+      where: { id: doctor.id },
+      data: {
+        status: "SUSPENDED",
+        active: false,
+        accountStatus: "suspended",
+        rejectionReason: suspensionReason,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+        revokedAt: now,
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    await tx.tenant.update({
+      where: { id: doctor.tenantId },
+      data: {
+        accountStatus: "suspended",
+        rejectionReason: suspensionReason,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+      },
+    });
+
+    if (doctor.registrationRequest) {
+      await tx.registrationRequest.update({
+        where: { id: doctor.registrationRequest.id },
+        data: {
+          status: "SUSPENDED",
+          reviewedBy: admin.actorUid,
+          reviewedAt: now,
+        },
+      });
+    }
   });
 
-  await db.tenant.update({
-    where: { id: doctor.tenantId },
-    data: {
+  if (doctor.firebaseUid) {
+    await setDoctorCustomClaims(doctor.firebaseUid, {
+      role: "DOCTOR",
       accountStatus: "suspended",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
+      tenantId: doctor.tenantId,
+    }).catch(() => {});
+    await revokeDoctorFirebaseAccess(doctor.firebaseUid, true).catch(() => {});
+  }
+
+  await recordAuditLog({
+    actorUid: admin.actorUid,
+    targetUid: doctor.firebaseUid || doctor.id,
+    eventType: "DOCTOR_SUSPENDED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: doctor.id,
+      email: doctor.email,
+      reason: suspensionReason,
     },
   });
 
   revalidatePath("/admin");
-  revalidatePath("/");
-  return { success: true, message: `Account for ${doctor.name} has been suspended.` };
+  return { success: true, message: `Account for ${doctor.name} suspended and active sessions revoked.` };
 }
 
+/**
+ * Super Admin reactivates a previously suspended/rejected doctor account.
+ */
 export async function reinstateDoctorAccount(doctorId: string) {
-  const admin = await ensureSuperAdmin();
+  await ensureDbSchema();
+  const admin = await requireSuperAdmin();
 
   const doctor = await db.doctor.findUnique({
     where: { id: doctorId },
+    include: { tenant: true, registrationRequest: true },
   });
 
   if (!doctor) throw new Error("Doctor record not found.");
+  if (doctor.role === "SUPER_ADMIN") throw new Error("Super Admin account does not need reactivation.");
 
-  await db.doctor.update({
-    where: { id: doctor.id },
-    data: {
-      status: "APPROVED",
-      active: true,
-      accountStatus: "active",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
-    },
+  const now = new Date();
+
+  await db.$transaction(async (tx) => {
+    await tx.doctor.update({
+      where: { id: doctor.id },
+      data: {
+        status: "APPROVED",
+        active: true,
+        accountStatus: "active",
+        rejectionReason: null,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+      },
+    });
+
+    await tx.tenant.update({
+      where: { id: doctor.tenantId },
+      data: {
+        accountStatus: "active",
+        rejectionReason: null,
+        accountStatusUpdatedAt: now,
+        accountStatusUpdatedBy: admin.actorUid,
+      },
+    });
+
+    if (doctor.registrationRequest) {
+      await tx.registrationRequest.update({
+        where: { id: doctor.registrationRequest.id },
+        data: {
+          status: "APPROVED",
+          reviewedBy: admin.actorUid,
+          reviewedAt: now,
+          rejectionReason: null,
+        },
+      });
+    }
   });
 
-  await db.tenant.update({
-    where: { id: doctor.tenantId },
-    data: {
+  if (doctor.firebaseUid) {
+    await revokeDoctorFirebaseAccess(doctor.firebaseUid, false).catch(() => {});
+    await setDoctorCustomClaims(doctor.firebaseUid, {
+      role: "DOCTOR",
       accountStatus: "active",
-      accountStatusUpdatedAt: new Date(),
-      accountStatusUpdatedBy: admin.id,
+      tenantId: doctor.tenantId,
+    }).catch(() => {});
+  }
+
+  await recordAuditLog({
+    actorUid: admin.actorUid,
+    targetUid: doctor.firebaseUid || doctor.id,
+    eventType: "DOCTOR_REACTIVATED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: doctor.id,
+      email: doctor.email,
     },
   });
 
   revalidatePath("/admin");
-  revalidatePath("/");
-  return { success: true, message: `Account for ${doctor.name} reinstated.` };
-}
-
-export async function updateDoctorStatus(doctorId: string, status: "APPROVED" | "PENDING" | "SUSPENDED") {
-  await ensureSuperAdmin();
-
-  const doctor = await db.doctor.update({
-    where: { id: doctorId },
-    data: {
-      status,
-      active: status === "APPROVED",
-      accountStatus: status === "APPROVED" ? "active" : "pending_approval",
-    },
-  });
-
-  revalidatePath("/admin");
-  revalidatePath("/clinic");
-  return { success: true, doctor };
+  return { success: true, message: `Account for ${doctor.name} reactivated.` };
 }
 
 export async function deleteDoctorAccount(doctorId: string) {
-  await ensureSuperAdmin();
+  await ensureDbSchema();
+  const admin = await requireSuperAdmin();
 
   const doctor = await db.doctor.findUnique({
     where: { id: doctorId },
@@ -349,22 +478,60 @@ export async function deleteDoctorAccount(doctorId: string) {
     throw new Error("Cannot delete primary Super Admin account.");
   }
 
-  // Delete Tenant cascade
   await db.tenant.delete({
     where: { id: doctor.tenantId },
+  });
+
+  if (doctor.firebaseUid) {
+    await revokeDoctorFirebaseAccess(doctor.firebaseUid, true).catch(() => {});
+  }
+
+  await recordAuditLog({
+    actorUid: admin.actorUid,
+    targetUid: doctor.firebaseUid || doctor.id,
+    eventType: "DOCTOR_DELETED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: doctor.id,
+      email: doctor.email,
+      tenantId: doctor.tenantId,
+    },
   });
 
   revalidatePath("/admin");
   return { success: true };
 }
 
+export async function getAuditLogs(limit = 50) {
+  await ensureDbSchema();
+  await requireSuperAdmin();
+
+  const logs = await db.auditLog.findMany({
+    orderBy: { createdAt: "desc" },
+    take: Math.min(200, Math.max(10, limit)),
+  });
+
+  return logs.map((l) => ({
+    id: l.id,
+    actorUid: l.actorUid,
+    targetUid: l.targetUid,
+    eventType: l.eventType,
+    outcome: l.outcome,
+    metadata: l.metadata,
+    ipAddress: l.ipAddress,
+    createdAt: l.createdAt,
+  }));
+}
+
 export async function getAdminMetrics() {
-  await ensureSuperAdmin();
+  await ensureDbSchema();
+  await requireSuperAdmin();
 
   const [
     totalDoctors,
-    pendingUpgrades,
-    demoDoctors,
+    pendingRequests,
+    rejectedDoctors,
+    suspendedDoctors,
     activeDoctors,
     totalClinics,
     totalPrescriptions,
@@ -374,11 +541,12 @@ export async function getAdminMetrics() {
     db.doctor.count({
       where: {
         role: { not: "SUPER_ADMIN" },
-        OR: [{ accountStatus: "pending_approval" }, { status: "PENDING" }, { active: false }],
+        OR: [{ accountStatus: "pending_approval" }, { status: "PENDING" }],
       },
     }),
-    db.doctor.count({ where: { accountStatus: "demo" } }),
-    db.doctor.count({ where: { accountStatus: "active" } }),
+    db.doctor.count({ where: { accountStatus: "rejected" } }),
+    db.doctor.count({ where: { accountStatus: "suspended" } }),
+    db.doctor.count({ where: { accountStatus: "active", active: true } }),
     db.tenant.count(),
     db.prescription.count(),
     db.patient.count(),
@@ -386,8 +554,9 @@ export async function getAdminMetrics() {
 
   return {
     totalDoctors,
-    pendingUpgrades,
-    demoDoctors,
+    pendingUpgrades: pendingRequests,
+    rejectedDoctors,
+    suspendedDoctors,
     activeDoctors,
     totalClinics,
     totalPrescriptions,

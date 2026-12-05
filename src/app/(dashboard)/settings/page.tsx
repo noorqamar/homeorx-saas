@@ -2,6 +2,7 @@ import { getPrescriptionOptions } from "@/app/actions/medicines";
 import { getTenantContext } from "@/lib/tenant";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { MfaSecurityPanel } from "@/components/settings/mfa-security-panel";
 import {
   Sliders,
   ShieldCheck,
@@ -58,6 +59,9 @@ export default async function SettingsPage() {
           </Badge>
         </CardContent>
       </Card>
+
+      {/* Free WebAuthn Passkeys & Self-Hosted TOTP MFA */}
+      <MfaSecurityPanel />
 
       {/* Master Configuration Tables */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

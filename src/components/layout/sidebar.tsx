@@ -10,34 +10,30 @@ import {
   PlusCircle,
   Database,
   BookOpen,
-  CreditCard,
   User,
   Settings,
   LogOut,
   ShieldCheck,
-  Zap,
-  Clock,
   Sparkles,
   X,
-  AlertCircle,
   Crown,
   HeartPulse,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { logoutDoctor, getCurrentDoctor } from "@/app/actions/auth";
+import { getCurrentDoctor } from "@/app/actions/auth";
 import { signOutFirebaseUser } from "@/lib/firebase";
-import { UpgradeModal } from "@/components/upgrade-modal";
 
 const navigationItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutGrid },
   { name: "Public Website", href: "/", icon: Sparkles },
-  { name: "Appointment", href: "/patients", icon: CalendarDays },
-  { name: "Appointment Page", href: "/prescriptions", icon: FileText },
+  { name: "Patients", href: "/patients", icon: CalendarDays },
+  { name: "Prescriptions", href: "/prescriptions", icon: FileText },
   { name: "New Prescription", href: "/prescriptions/new", icon: PlusCircle, highlight: true },
   { name: "Medicine Database", href: "/medicines", icon: Database },
+  { name: "Clinical Libraries", href: "/clinical-library", icon: Layers },
   { name: "Repertory", href: "/repertory", icon: BookOpen },
-  { name: "Payment", href: "/clinic", icon: CreditCard },
-  { name: "Profile", href: "/clinic", icon: User },
+  { name: "Clinic Profile", href: "/clinic", icon: User },
   { name: "Super Admin Portal", href: "/admin", icon: ShieldCheck, adminOnly: true },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
@@ -54,7 +50,6 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [doctorInfo, setDoctorInfo] = useState<any>(null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   useEffect(() => {
     async function loadDoctor() {
@@ -71,13 +66,12 @@ export function Sidebar({
   const handleLogout = async () => {
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
       await signOutFirebaseUser();
-      await logoutDoctor();
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       router.push("/login");
       router.refresh();
     }
   };
 
-  const accountStatus = doctorInfo?.accountStatus || "demo";
   const isSuperAdmin = doctorInfo?.role === "SUPER_ADMIN";
 
   return (
@@ -130,46 +124,17 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Account Status Badge / Upgrade Banner */}
+        {/* Account Status Badge */}
         <div className="px-4 pt-3">
           {isSuperAdmin ? (
             <div className="p-2.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 flex items-center gap-2 text-xs font-bold shadow-xs">
               <Crown className="h-4 w-4 text-amber-600 shrink-0" />
               <span className="truncate">Super Admin Authority</span>
             </div>
-          ) : accountStatus === "demo" ? (
-            <div className="p-3 rounded-2xl bg-[#EEF4FF] border border-blue-100 text-slate-900 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#1E50DE] text-[10px] font-bold uppercase tracking-wider">
-                  <Sparkles className="h-3 w-3" />
-                  Trial Mode
-                </span>
-                <span className="text-[10px] text-slate-600 font-bold">5 Rx / Day</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowUpgradeModal(true)}
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#1E50DE] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all"
-              >
-                <Zap className="h-3.5 w-3.5 text-amber-300" />
-                <span>Request Upgrade</span>
-              </button>
-            </div>
-          ) : accountStatus === "pending_approval" ? (
-            <div className="p-2.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 space-y-1 text-xs shadow-xs">
-              <div className="flex items-center gap-1.5 font-bold text-indigo-800">
-                <Clock className="h-3.5 w-3.5 text-indigo-600 animate-spin" />
-                <span>Approval Pending</span>
-              </div>
-            </div>
-          ) : accountStatus === "rejected" ? (
-            <div className="p-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 text-xs shadow-xs">
-              <span className="font-bold text-rose-800">Upgrade Rejected</span>
-            </div>
           ) : (
             <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 flex items-center gap-2 text-xs font-bold shadow-xs">
               <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span className="truncate">Active Clinic Plan</span>
+              <span className="truncate">Verified Active Clinic</span>
             </div>
           )}
         </div>
@@ -244,18 +209,6 @@ export function Sidebar({
           </Link>
         </div>
       </aside>
-
-      {/* Upgrade Request Modal */}
-      <UpgradeModal
-        isOpen={showUpgradeModal}
-        onClose={() => setShowUpgradeModal(false)}
-        currentStatus={accountStatus}
-        rejectionReason={doctorInfo?.rejectionReason}
-        onSuccess={async () => {
-          const doc = await getCurrentDoctor();
-          if (doc) setDoctorInfo(doc);
-        }}
-      />
     </>
   );
 }

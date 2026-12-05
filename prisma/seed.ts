@@ -1,129 +1,37 @@
 import { PrismaClient } from "@prisma/client";
-import crypto from "crypto";
+import { seedClinicalMasterLibraries } from "../src/lib/clinical-library-seed";
+import { seedChiefComplaintsLibrary } from "../src/lib/chief-complaints-seed";
 
 const prisma = new PrismaClient();
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derivedKey = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derivedKey}`;
-}
-
 async function main() {
-  console.log("🌱 Starting HomeoRx Expanded Master Seeding (600+ Remedies & Urdu Support)...");
+  console.log("🌱 Starting HomeoRx Master Seeding (769+ Remedies, Bilingual Schedules & Repertory)...");
 
-  const adminPassHash = hashPassword("admin123456");
-  const demoPassHash = hashPassword("demo12345");
-
-  // 1. Tenant & Doctor
-  const tenant = await prisma.tenant.upsert({
-    where: { id: "tenant-demo-001" },
-    update: {
-      prescriptionHeader: "HOLISTIC HOMEOPATHIC HEALTHCARE & RESEARCH CENTRE",
-      prescriptionFooter: "Classical Homeopathy • ہومیوپیتھک علاج: قدرتی، محفوظ، مستقل اور بے ضرر",
-    },
+  // Ensure singleton bootstrap record exists (uninitialized until secure server-side Super Admin bootstrap)
+  await prisma.systemBootstrap.upsert({
+    where: { id: "bootstrap_singleton" },
+    update: {},
     create: {
-      id: "tenant-demo-001",
-      name: "Dr. Demo Homeopathic Clinic & Research Centre",
-      clinicName: "HomeoRx Wellness & Cure Clinic",
-      address: "Suite 402, Medical Arts Building, Health Avenue",
-      phone: "+92 300 1234567 / +1 (555) 234-5678",
-      whatsapp: "+92 300 1234567",
-      email: "clinic@homeorx.health",
-      website: "https://homeorx.health",
-      timings: "Mon - Sat: 9:00 AM - 8:00 PM (صبح 9 تا شام 8)",
-      currency: "PKR",
-      prescriptionHeader: "HOLISTIC HOMEOPATHIC HEALTHCARE & RESEARCH CENTRE",
-      prescriptionFooter: "Classical Homeopathy • ہومیوپیتھک علاج: قدرتی، محفوظ، مستقل اور بے ضرر",
-      accountStatus: "demo",
-      doctors: {
-        create: {
-          id: "doc-demo-001",
-          name: "Dr. Demo Hahnemann, MD (Hom)",
-          qualification: "MD (Homeopathy), BHMS, Gold Medalist",
-          registrationNumber: "HOM-REG-2026-8942",
-          email: "dr.demo@homeorx.health",
-          passwordHash: demoPassHash,
-          phone: "+92 300 1234567",
-          role: "DOCTOR",
-          status: "APPROVED",
-          accountStatus: "demo",
-          active: true,
-        },
+      id: "bootstrap_singleton",
+      initialized: false,
+    },
+  });
+
+  // Neutralize legacy seeded demo/hardcoded default credentials if present in database
+  await prisma.doctor.updateMany({
+    where: {
+      email: {
+        in: ["dr.demo@homeorx.health", "admin@homeorx.health"],
       },
     },
-    include: { doctors: true },
-  });
-
-  // Ensure demo doctor passwordHash is updated if existing
-  await prisma.doctor.upsert({
-    where: { email: "dr.demo@homeorx.health" },
-    update: {
-      passwordHash: demoPassHash,
-      status: "APPROVED",
-      active: true,
-      accountStatus: "demo",
-    },
-    create: {
-      id: "doc-demo-001",
-      tenantId: tenant.id,
-      name: "Dr. Demo Hahnemann, MD (Hom)",
-      qualification: "MD (Homeopathy), BHMS, Gold Medalist",
-      registrationNumber: "HOM-REG-2026-8942",
-      email: "dr.demo@homeorx.health",
-      passwordHash: demoPassHash,
-      phone: "+92 300 1234567",
-      role: "DOCTOR",
-      status: "APPROVED",
-      accountStatus: "demo",
-      active: true,
+    data: {
+      active: false,
+      status: "SUSPENDED",
+      accountStatus: "suspended",
     },
   });
 
-  // Seed Super Administrator (Doctor Admin with full platform authority)
-  const superAdminTenant = await prisma.tenant.upsert({
-    where: { id: "tenant-superadmin" },
-    update: {
-      accountStatus: "active",
-    },
-    create: {
-      id: "tenant-superadmin",
-      name: "HomeoRx SaaS Central Administration",
-      clinicName: "HomeoRx Central Administration",
-      email: "admin@homeorx.health",
-      phone: "+92 300 1234567",
-      currency: "PKR",
-      accountStatus: "active",
-    },
-  });
-
-  await prisma.doctor.upsert({
-    where: { email: "admin@homeorx.health" },
-    update: {
-      passwordHash: adminPassHash,
-      status: "APPROVED",
-      accountStatus: "active",
-      active: true,
-      role: "SUPER_ADMIN",
-    },
-    create: {
-      id: "doc-superadmin-001",
-      tenantId: superAdminTenant.id,
-      name: "Dr. Qamar (Super Admin / سسٹم ایڈمن)",
-      qualification: "Chief Medical Officer & Platform Admin",
-      registrationNumber: "HOM-ADMIN-001",
-      email: "admin@homeorx.health",
-      passwordHash: adminPassHash,
-      role: "SUPER_ADMIN",
-      status: "APPROVED",
-      accountStatus: "active",
-      active: true,
-    },
-  });
-
-  const doctorId = tenant.doctors[0]?.id || "doc-demo-001";
-
-  // 2. Master Potencies
+  // 1. Master Potencies
   const potencies = [
     { name: "Q (Mother Tincture)", system: "Mother Tincture", sortOrder: 1 },
     { name: "3X", system: "Decimal", sortOrder: 2 },
@@ -1073,8 +981,13 @@ async function main() {
   }
 
   const finalRemedyCount = await prisma.medicine.count();
+  const clinicalCounts = await seedClinicalMasterLibraries(prisma);
+  const chiefComplaintCount = await seedChiefComplaintsLibrary(prisma);
   console.log(`✅ Seeded ${finalRemedyCount} Homeopathic Remedies into Database!`);
   console.log(`✅ Seeded Bilingual Urdu + English Master Doses, Frequencies, and Instructions!`);
+  console.log(
+    `✅ Seeded Clinical Libraries: ${clinicalCounts.aggravatingFactors} Aggravating Factors, ${clinicalCounts.relievingFactors} Relieving Factors, ${clinicalCounts.investigations} Investigations, ${chiefComplaintCount} Chief Complaints.`
+  );
 }
 
 main()

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Mulish, Manrope, DM_Serif_Display, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Mulish, Manrope, DM_Serif_Display, Lora, Noto_Nastaliq_Urdu, Kristi } from "next/font/google";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -23,11 +23,24 @@ const dmSerifDisplay = DM_Serif_Display({
   weight: "400",
 });
 
+const lora = Lora({
+  subsets: ["latin"],
+  variable: "--font-clinical-serif",
+  display: "swap",
+});
+
 const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
   subsets: ["arabic"],
   variable: "--font-urdu",
   display: "swap",
   weight: ["400", "500", "600", "700"],
+});
+
+const kristi = Kristi({
+  subsets: ["latin"],
+  variable: "--font-signature",
+  display: "swap",
+  weight: "400",
 });
 
 export const viewport: Viewport = {
@@ -158,7 +171,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full scroll-smooth ${manrope.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${notoNastaliqUrdu.variable}`}
+      className={`h-full scroll-smooth ${manrope.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${lora.variable} ${notoNastaliqUrdu.variable} ${kristi.variable}`}
       suppressHydrationWarning
     >
       <body className="h-full bg-white text-[#444444] antialiased font-sans selection:bg-[#dff1fd] selection:text-[#006699]" suppressHydrationWarning>

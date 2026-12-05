@@ -58,6 +58,14 @@ body {
   letter-spacing: -0.015em;
 }
 
+.font-clinical-serif {
+  font-family: var(--font-clinical-serif), "Lora", Georgia, "Times New Roman", serif;
+}
+
+.font-signature {
+  font-family: var(--font-signature), "Kristi", "Zeyada", cursive;
+}
+
 .wellness-card {
   border: 1px solid #e5e5e5;
   border-radius: 3px;
@@ -142,29 +150,58 @@ body {
 .urdu-text,
 .urdu-font,
 .font-nastaliq {
-  font-family: var(--font-urdu), "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Nafees Web Naskh", Tahoma, Arial, sans-serif !important;
+  font-family: "Jameel Noori Nastaleeq", var(--font-urdu), "Noto Nastaliq Urdu", serif !important;
   line-height: 2.1 !important;
   letter-spacing: 0px !important;
   direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
 }
 
 .urdu-inline {
-  font-family: var(--font-urdu), "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", sans-serif !important;
+  font-family: "Jameel Noori Nastaleeq", var(--font-urdu), "Noto Nastaliq Urdu", serif !important;
+  unicode-bidi: plaintext;
 }
 
 /* Print Overrides */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 6mm;
+    margin: 0;
   }
+  html,
   body {
-    background: white !important;
-    color: black !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
   .no-print {
     display: none !important;
+  }
+  .a4-preview-stage,
+  .a4-preview-viewport {
+    background: white !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+  .a4-preview-scaled-box {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .a4-preview-paper-scaler {
+    width: 100% !important;
+    transform: none !important;
+  }
+  .a4-print-sheet {
+    break-after: page;
+  }
+  .a4-print-sheet:last-child {
+    break-after: auto;
   }
 }

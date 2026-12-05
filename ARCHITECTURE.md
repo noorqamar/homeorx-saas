@@ -12,11 +12,11 @@
 - **Architecture Pattern**: Dual-Tier Architecture:
   1. **Public Patient Medical Portal**: High-speed, SEO-optimized, responsive public clinic website (SSG/SSR, Schema markup, WhatsApp engine, 66 clinical condition guides).
   2. **Protected Doctor SaaS Suite**: Multi-tenant clinical management suite, patient records, master homeopathic repertory, and luxury Single-Page A4 PDF prescription generator.
-- **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, SQLite
+- **Primary Tech Stack**: Next.js 15 (App Router), React 19, TypeScript, TailwindCSS, Prisma ORM, PostgreSQL (Vercel Serverless Pooled Connection + Prisma Migrations)
 - **Visual Design Identity**: Medical Health Clinic UI aesthetic: crisp White (`#ffffff`) & Clinical Light Grey (`#f2f3f4` / `#f6f6f6`), Primary Sky Blue (`#5bb7ed` / `#0195e5`), Secondary Cobalt Indigo (`#4d5fcb`), Pastel Mint accents (`#95e095`), Charcoal headings (`#333333` / `#444444`), and Slate Blue-Grey footer (`#4f6070`). Typography: `Mulish` headings (`--font-heading`), `Open Sans` body (`--font-sans`), `DM Serif Display` preserved for A4 clinical prescription print letterheads (`--font-serif`), and `Noto Nastaliq Urdu` (`--font-urdu`).
 - **Layout Proportions Invariant**: Public pages standardize on a compact `max-w-6xl` (`1152px`) container with compact 3-tier header (`SiteHeader`) and space-efficient boxed `max-w-6xl` subpage hero banners (`py-4 sm:py-6`), ensuring primary content fits clearly in a single desktop viewport.
 
-- **Last Synchronized**: 2026-11-30 (Audited all 101 treatment primary images and replaced mismatched/duplicate photos with royalty-free disease-accurate visuals; standardized 30-minute consultation slots `CONSULTATION_SLOTS`)
+- **Last Synchronized**: 2026-12-02 (Replaced ephemeral SQLite with persistent PostgreSQL + Prisma Migrations, added idempotent SQLite-to-PostgreSQL reconciliation utility, verified Firebase Emulator rules & PG security suite)
 - **Visual Asset Architecture**:
   - 100% self-hosted local WebP/JPEG images under `public/images/`.
   - **Clinical Photography & Deduplication Invariant**: All 148 non-bottle site visuals have unique MD5 hashes (`scripts/check-image-uniqueness.js` reports `Duplicate groups: 0`). Visuals depict authentic clinical pathology, non-graphic diagnostic imaging (ultrasound, CT, EEG, spirometry, pulse oximetry, gastroscopy), and dignified consultations with strict male/female condition alignment and zero inappropriate or repeated stock imagery.
@@ -62,7 +62,7 @@ flowchart TD
     subgraph StorageLayer [Persistence & Models]
         StaticRepositories[src/data/ - Treatments, Kits, FAQs, Clinic Info]
         PrismaORM[Prisma Client ORM]
-        SQLiteDB[(SQLite Database)]
+        PostgresDB[(PostgreSQL Database)]
     end
 
     PatientVisitor -->|Public HTTP| EdgeRouting
@@ -74,7 +74,7 @@ flowchart TD
 
     PublicPortal --> StaticRepositories
     DoctorSaaS --> PrismaORM
-    PrismaORM --> SQLiteDB
+    PrismaORM --> PostgresDB
 ```
 
 ---
@@ -108,11 +108,11 @@ flowchart TD
 
 7. **Enterprise Security & Defense-in-Depth Invariant**:
    - Next.js configured with `poweredByHeader: false` to eliminate technology fingerprinting.
-   - Comprehensive HTTP security headers applied across all routes: Strict HSTS (`max-age=63072000; includeSubDomains; preload`), CSP (strict source directives for Google Fonts, Maps, Firebase Auth, and WhatsApp), X-Frame-Options (`SAMEORIGIN`), X-Content-Type-Options (`nosniff`), X-XSS-Protection (`1; mode=block`), Referrer-Policy (`strict-origin-when-cross-origin`), and COOP (`same-origin-allow-popups`).
-   - Edge Middleware enforces path traversal and exploit scanner blocking (403 on malicious signatures).
-   - In-memory sliding-window IP rate limiter protects authentication routes (max 20 req/min) and general endpoints (max 200 req/min) against brute-force and scraping attacks.
-   - Session HMAC tokens use constant-time comparisons (`crypto.timingSafeEqual`) to eliminate timing side-channel attacks.
-   - Passwords use scrypt hashing with 16-byte random salt. All Prisma ORM queries are parameterized to eliminate SQL injection.
+   - Zero public Demo Mode and zero hardcoded credentials or email-based privilege escalation (`SUPER_ADMIN` requires verified Firebase UID, one-time atomic server bootstrap with `SUPER_ADMIN_BOOTSTRAP_SECRET`, and server-enforced RBAC / Custom Claims).
+   - Edge Middleware (`src/middleware.ts`) cryptographically validates `homeorx_session_token` signatures via Web Crypto HMAC-SHA256 and blocks unauthenticated/unauthorized workspace access.
+   - `getVerifiedSession()`, `requireApprovedDoctor()`, `requireSuperAdmin()`, and `getTenantContext()` enforce authoritative database status (`APPROVED`, `active`, `emailVerified`), role binding, and `tokenVersion`/`revokedAt` session revocation with zero unauthenticated fallbacks.
+   - State-changing auth API routes enforce Origin/Referer CSRF validation and sliding-window rate limiting.
+   - Passwords use scrypt hashing with 16-byte random salt (`crypto.timingSafeEqual`). All Prisma ORM queries are parameterized. Immutable audit events are logged to PostgreSQL `AuditLog` and Firestore `auditLogs`.
 
 8. **Medical Authority SEO Architecture (Benchmarked)**:
    - Built to match and exceed top medical doctor authority websites (e.g., `drtariqkhan.com`).

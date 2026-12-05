@@ -1,9 +1,25 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireApprovedDoctor, requireSuperAdmin } from "@/lib/rbac";
+import { getClinicalLibraryOptions } from "@/app/actions/clinical-libraries";
+import { getChiefComplaintOptions } from "@/app/actions/chief-complaints";
+import { normalizeAbbreviationPunctuation } from "@/lib/medicine-abbreviation";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+const createMedicineSchema = z.object({
+  name: z.string().trim().min(2, "Medicine name must be at least 2 characters").max(120),
+  latinName: z.string().trim().max(120).optional(),
+  commonName: z.string().trim().max(120).optional(),
+  abbreviation: z.string().trim().max(30).optional(),
+  category: z.string().trim().max(50).optional(),
+  description: z.string().trim().max(500).optional(),
+});
 
 export async function searchMedicines(term: string) {
+  await requireApprovedDoctor();
+
   if (!term || term.trim().length === 0) {
     return db.medicine.findMany({
       where: { active: true },
@@ -13,16 +29,14 @@ export async function searchMedicines(term: string) {
   }
 
   const clean = term.trim();
-
-  // Search across name, abbreviation, commonName, latinName
   const results = await db.medicine.findMany({
     where: {
       active: true,
       OR: [
-        { name: { contains: clean } },
-        { abbreviation: { contains: clean } },
-        { commonName: { contains: clean } },
-        { latinName: { contains: clean } },
+        { name: { contains: clean, mode: "insensitive" } },
+        { abbreviation: { contains: clean, mode: "insensitive" } },
+        { commonName: { contains: clean, mode: "insensitive" } },
+        { latinName: { contains: clean, mode: "insensitive" } },
       ],
     },
     take: 50,
@@ -30,11 +44,6 @@ export async function searchMedicines(term: string) {
   });
 
   const query = clean.toLowerCase();
-
-  // Smart sort:
-  // 1. Exact start with name
-  // 2. Exact start with abbreviation
-  // 3. Alphabetical
   return results.sort((a, b) => {
     const aNameStart = a.name.toLowerCase().startsWith(query);
     const bNameStart = b.name.toLowerCase().startsWith(query);
@@ -51,14 +60,16 @@ export async function searchMedicines(term: string) {
 }
 
 export async function getMedicines(query?: string, page = 1, pageSize = 40) {
+  await requireApprovedDoctor();
+
   const where: any = {};
   if (query && query.trim().length > 0) {
     const clean = query.trim();
     where.OR = [
-      { name: { contains: clean } },
-      { abbreviation: { contains: clean } },
-      { commonName: { contains: clean } },
-      { category: { contains: clean } },
+      { name: { contains: clean, mode: "insensitive" } },
+      { abbreviation: { contains: clean, mode: "insensitive" } },
+      { commonName: { contains: clean, mode: "insensitive" } },
+      { category: { contains: clean, mode: "insensitive" } },
     ];
   }
 
@@ -83,14 +94,17 @@ export async function createMedicine(data: {
   category?: string;
   description?: string;
 }) {
+  await requireApprovedDoctor();
+  const validated = createMedicineSchema.parse(data);
+
   const med = await db.medicine.create({
     data: {
-      name: data.name.trim(),
-      latinName: data.latinName?.trim() || null,
-      commonName: data.commonName?.trim() || null,
-      abbreviation: data.abbreviation?.trim() || null,
-      category: data.category?.trim() || null,
-      description: data.description?.trim() || null,
+      name: validated.name,
+      latinName: validated.latinName || null,
+      commonName: validated.commonName || null,
+      abbreviation: validated.abbreviation || null,
+      category: validated.category || null,
+      description: validated.description || null,
     },
   });
 
@@ -98,13 +112,54 @@ export async function createMedicine(data: {
   return med;
 }
 
+/**
+ * Allows Super Admin to manually configure or correct a medicine's bottle-label abbreviation
+ * without altering historical prescription text or automatic fallback rules.
+ */
+export async function updateMedicineAbbreviation(
+  medicineId: string,
+  abbreviation: string
+) {
+  await requireSuperAdmin();
+  const clean = abbreviation.trim();
+  const normalized = clean ? normalizeAbbreviationPunctuation(clean) : null;
+
+  const updated = await db.medicine.update({
+    where: { id: medicineId },
+    data: { abbreviation: normalized },
+  });
+
+  try {
+    revalidatePath("/medicines");
+    revalidatePath("/prescriptions/new");
+  } catch {}
+
+  return updated;
+}
+
 export async function getPrescriptionOptions() {
-  const [potencies, forms, doses, frequencies, instructions] = await Promise.all([
+  await requireApprovedDoctor();
+
+  const [potencies, forms, doses, frequencies, instructions, medicines, clinical, chiefComplaints] = await Promise.all([
     db.potency.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     db.medicineForm.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
     db.dose.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
     db.frequency.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
     db.instruction.findMany({ where: { active: true }, orderBy: { id: "asc" } }),
+    db.medicine.findMany({
+      where: { active: true },
+      select: {
+        id: true,
+        name: true,
+        abbreviation: true,
+        commonName: true,
+        latinName: true,
+        category: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    getClinicalLibraryOptions(),
+    getChiefComplaintOptions(),
   ]);
 
   return {
@@ -113,10 +168,17 @@ export async function getPrescriptionOptions() {
     doses: doses.map((d) => d.name),
     frequencies: frequencies.map((freq) => freq.name),
     instructions: instructions.map((i) => i.name),
+    medicines,
+    aggravatingFactors: clinical.aggravatingFactors,
+    relievingFactors: clinical.relievingFactors,
+    investigations: clinical.investigations,
+    chiefComplaints,
   };
 }
 
 export async function searchRepertoryRubrics(term?: string, section?: string) {
+  await requireApprovedDoctor();
+
   const where: any = { active: true };
   if (section && section !== "ALL") {
     where.section = section;
@@ -124,9 +186,9 @@ export async function searchRepertoryRubrics(term?: string, section?: string) {
   if (term && term.trim().length > 0) {
     const clean = term.trim();
     where.OR = [
-      { rubric: { contains: clean } },
-      { relatedMedicines: { contains: clean } },
-      { section: { contains: clean } },
+      { rubric: { contains: clean, mode: "insensitive" } },
+      { relatedMedicines: { contains: clean, mode: "insensitive" } },
+      { section: { contains: clean, mode: "insensitive" } },
     ];
   }
 

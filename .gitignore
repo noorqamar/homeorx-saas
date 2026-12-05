@@ -38,8 +38,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# prisma sqlite journals
+# prisma sqlite journals & backups
 *.db-journal
 prisma/*.db-journal
+.backups/
+firebase-debug.log*
+firestore-debug.log*
 
 .vercel

@@ -17,11 +17,11 @@ export async function getPatients(query?: string) {
   if (query && query.trim().length > 0) {
     const term = query.trim();
     whereClause.OR = [
-      { name: { contains: term } },
-      { patientNumber: { contains: term } },
-      { phone: { contains: term } },
-      { whatsapp: { contains: term } },
-      { city: { contains: term } },
+      { name: { contains: term, mode: "insensitive" } },
+      { patientNumber: { contains: term, mode: "insensitive" } },
+      { phone: { contains: term, mode: "insensitive" } },
+      { whatsapp: { contains: term, mode: "insensitive" } },
+      { city: { contains: term, mode: "insensitive" } },
     ];
   }
 
@@ -48,10 +48,10 @@ export async function searchPatients(term: string) {
   const clean = term.trim();
   const whereClause: any = {
     OR: [
-      { name: { contains: clean } },
-      { patientNumber: { contains: clean } },
-      { phone: { contains: clean } },
-      { whatsapp: { contains: clean } },
+      { name: { contains: clean, mode: "insensitive" } },
+      { patientNumber: { contains: clean, mode: "insensitive" } },
+      { phone: { contains: clean, mode: "insensitive" } },
+      { whatsapp: { contains: clean, mode: "insensitive" } },
     ],
   };
 

@@ -5,6 +5,9 @@ const PROTECTED_PREFIXES = [
   "/patients",
   "/prescriptions",
   "/medicines",
+  "/medicine-database",
+  "/clinical-library",
+  "/clinical-libraries",
   "/repertory",
   "/clinic",
   "/admin",
@@ -46,9 +49,8 @@ function isRateLimited(ip: string, limit: number, windowMs: number): boolean {
   return record.count > limit;
 }
 
-// Clean up stale IP records periodically to prevent memory leaks
 if (typeof setInterval !== "undefined") {
-  setInterval(() => {
+  const timer = setInterval(() => {
     const now = Date.now();
     for (const [key, record] of rateLimitMap.entries()) {
       if (now > record.resetAt) {
@@ -56,16 +58,81 @@ if (typeof setInterval !== "undefined") {
       }
     }
   }, 5 * 60 * 1000);
+  if (timer && typeof (timer as any).unref === "function") {
+    (timer as any).unref();
+  }
 }
 
-export function middleware(request: NextRequest) {
+const KNOWN_PLACEHOLDER_SECRETS = new Set([
+  "your-32-character-secret-key-placeholder",
+  "homeorx-secret-key-production-2026-secure-auth-jwt",
+  "changeme",
+  "secret",
+]);
+
+function base64UrlToUint8Array(str: string): Uint8Array {
+  const base64 = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4);
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function base64UrlToUtf8(str: string): string {
+  const bytes = base64UrlToUint8Array(str);
+  return new TextDecoder().decode(bytes);
+}
+
+async function verifyEdgeSessionToken(
+  token: string
+): Promise<{ valid: boolean; role?: string }> {
+  if (!token || !token.includes(".")) return { valid: false };
+  const parts = token.split(".");
+  if (parts.length !== 2) return { valid: false };
+  const [data, signature] = parts;
+  if (!data || !signature) return { valid: false };
+
+  const secret = (process.env.SESSION_SECRET || process.env.AUTH_SECRET || "").trim();
+  if (!secret || secret.length < 32 || KNOWN_PLACEHOLDER_SECRETS.has(secret)) {
+    return { valid: false };
+  }
+
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const sigBytes = base64UrlToUint8Array(signature);
+    const dataBytes = new TextEncoder().encode(data);
+    const isValidSig = await crypto.subtle.verify("HMAC", key, sigBytes as BufferSource, dataBytes as BufferSource);
+    if (!isValidSig) return { valid: false };
+
+    const payload = JSON.parse(base64UrlToUtf8(data));
+    if (!payload?.doctorId || !payload?.tenantId || !payload?.role || !payload?.exp) {
+      return { valid: false };
+    }
+    if (typeof payload.exp !== "number" || payload.exp < Date.now()) {
+      return { valid: false };
+    }
+    return { valid: true, role: String(payload.role) };
+  } catch {
+    return { valid: false };
+  }
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
     "127.0.0.1";
 
-  // 1. Exploit & Attack Pattern Shield (Defense-in-Depth)
+  // 1. Exploit & Attack Pattern Shield
   for (const pattern of MALICIOUS_PATTERNS) {
     if (pattern.test(pathname) || pattern.test(request.nextUrl.search)) {
       return new NextResponse("Access Denied: Malformed or prohibited request.", {
@@ -78,7 +145,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // 2. Allow static assets, images, and fonts immediately
+  // 2. Allow static assets immediately
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/static") ||
@@ -88,15 +155,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Rate Limiting on Sensitive Authentication Endpoints
+  // 3. Rate Limiting on Sensitive Authentication & Bootstrap Endpoints
   const isAuthRoute =
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/setup-super-admin" ||
     pathname.startsWith("/api/auth");
 
   if (isAuthRoute) {
-    // Max 20 auth requests per 60 seconds per IP
-    if (isRateLimited(`auth:${ip}`, 20, 60 * 1000)) {
+    if (isRateLimited(`auth:${ip}`, 30, 60 * 1000)) {
       return new NextResponse(
         JSON.stringify({
           error: "Too many authentication attempts. Please try again in 1 minute.",
@@ -112,7 +179,6 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // General traffic rate limit: max 200 requests per 60 seconds per IP
   if (isRateLimited(`gen:${ip}`, 200, 60 * 1000)) {
     return new NextResponse("Too Many Requests. Please slow down.", {
       status: 429,
@@ -121,41 +187,47 @@ export function middleware(request: NextRequest) {
   }
 
   const sessionCookie = request.cookies.get("homeorx_session_token")?.value;
+  const sessionCheck = sessionCookie
+    ? await verifyEdgeSessionToken(sessionCookie)
+    : { valid: false };
+
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 
-  // If visiting login/register with an active session, redirect to dashboard
-  if ((pathname === "/login" || pathname === "/register") && sessionCookie) {
+  // Redirect already cryptographically verified users away from login/register
+  if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid) {
+    const target = sessionCheck.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
+    return NextResponse.redirect(new URL(target, request.url));
+  }
+
+  // Strictly block protected clinical & admin workspaces when no valid cryptographic session exists
+  if (isProtected && !sessionCheck.valid) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("callbackUrl", pathname);
+    const res = NextResponse.redirect(loginUrl);
+    if (sessionCookie) {
+      res.cookies.delete("homeorx_session_token");
+    }
+    return res;
+  }
+
+  // Edge guard for Super Admin portal
+  if (
+    (pathname === "/admin" || pathname.startsWith("/admin/")) &&
+    sessionCheck.role !== "SUPER_ADMIN"
+  ) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // If route is protected and no session cookie exists, redirect to login
-  if (isProtected && !sessionCookie) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("callbackUrl", pathname);
-    return NextResponse.redirect(loginUrl);
-  }
-
   const response = NextResponse.next();
-
-  // 4. Enforce Security Headers on all dynamic responses
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "SAMEORIGIN");
   response.headers.set("X-XSS-Protection", "1; mode=block");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-
   return response;
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

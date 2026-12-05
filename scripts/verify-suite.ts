@@ -1,8 +1,28 @@
 import { PrismaClient } from "@prisma/client";
+import { startEphemeralPostgres } from "../tests/helpers/pg-test-server";
+import { runSqliteToPostgresMigration } from "./migrate-sqlite-to-postgres";
 
-const prisma = new PrismaClient();
+let prisma: PrismaClient;
 
 async function runVerification() {
+  const envUrl = (process.env.DATABASE_URL || "").trim();
+  let ephemeralServer: Awaited<ReturnType<typeof startEphemeralPostgres>> | null = null;
+
+  if (!envUrl || envUrl.startsWith("file:") || process.argv.includes("--ephemeral")) {
+    ephemeralServer = await startEphemeralPostgres();
+    process.env.DATABASE_URL = ephemeralServer.databaseUrl;
+    process.env.DIRECT_URL = ephemeralServer.databaseUrl;
+    await runSqliteToPostgresMigration({
+      databaseUrl: ephemeralServer.databaseUrl,
+      skipBackup: true,
+    });
+  }
+
+  prisma = new PrismaClient({
+    datasources: { db: { url: process.env.DATABASE_URL } },
+  });
+
+  try {
   console.log("==================================================");
   console.log("🧪 HOMEO-RX ARCHITECTURE & QA VERIFICATION SUITE");
   console.log("==================================================\n");
@@ -191,13 +211,15 @@ async function runVerification() {
   } else {
     process.exit(1);
   }
+  } finally {
+    await prisma.$disconnect();
+    if (ephemeralServer) {
+      await ephemeralServer.stop();
+    }
+  }
 }
 
-runVerification()
-  .catch((e) => {
-    console.error("Test execution failed:", e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+runVerification().catch((e) => {
+  console.error("Test execution failed:", e);
+  process.exit(1);
+});

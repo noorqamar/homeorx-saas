@@ -1,0 +1,49 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isEmailVerified()
+        && request.auth.token.role == 'SUPER_ADMIN'
+        && request.auth.token.accountStatus == 'active';
+    }
+
+    function isTenantMember(tenantId) {
+      return isEmailVerified()
+        && request.auth.token.role == 'DOCTOR'
+        && request.auth.token.accountStatus == 'active'
+        && request.auth.token.tenantId == tenantId;
+    }
+
+    function isValidClinicImage() {
+      return request.resource != null
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|jpg|webp|svg\\+xml)');
+    }
+
+    // Tenant-isolated clinic branding assets (logos, digital signatures)
+    match /clinics/{tenantId}/{allPaths=**} {
+      allow read: if isSuperAdmin() || isTenantMember(tenantId);
+      allow write: if (isSuperAdmin() || isTenantMember(tenantId)) && isValidClinicImage();
+    }
+
+    // Doctor profile assets scoped by Firebase UID
+    match /doctors/{uid}/{allPaths=**} {
+      allow read: if isSuperAdmin() || (isEmailVerified() && request.auth.uid == uid && request.auth.token.accountStatus == 'active');
+      allow write: if (isSuperAdmin() || (isEmailVerified() && request.auth.uid == uid && request.auth.token.accountStatus == 'active')) && isValidClinicImage();
+    }
+
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

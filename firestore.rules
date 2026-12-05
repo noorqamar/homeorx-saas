@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Core identity helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function hasUserRecord() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRecord() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Authoritative Super Admin verification via Custom Claims + server-managed user record
+    function isSuperAdmin() {
+      return isEmailVerified()
+        && request.auth.token.role == 'SUPER_ADMIN'
+        && request.auth.token.accountStatus == 'active'
+        && hasUserRecord()
+        && userRecord().role == 'SUPER_ADMIN'
+        && userRecord().accountStatus == 'active';
+    }
+
+    // Approved & active Doctor verification via Custom Claims + server-managed user record
+    function isApprovedDoctor() {
+      return isEmailVerified()
+        && request.auth.token.role == 'DOCTOR'
+        && request.auth.token.accountStatus == 'active'
+        && hasUserRecord()
+        && userRecord().role == 'DOCTOR'
+        && userRecord().accountStatus == 'active';
+    }
+
+    function belongsToTenant(tenantId) {
+      return isApprovedDoctor()
+        && request.auth.token.tenantId == tenantId
+        && userRecord().tenantId == tenantId;
+    }
+
+    // 1. Users collection (server Admin SDK writes only; no client role/status mutation)
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // 2. Doctor profiles (owner may read; only Super Admin or verified owner non-privileged fields)
+    match /doctorProfiles/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create, delete: if false;
+      allow update: if isSuperAdmin()
+        || (
+          isApprovedDoctor()
+          && request.auth.uid == uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'uid', 'tenantId', 'role', 'accountStatus', 'status', 'email', 'googleEmail'
+          ])
+        );
+    }
+
+    // 3. Registration requests (owner can read own application; Super Admin can read all; writes Admin SDK only)
+    match /registrationRequests/{requestId} {
+      allow read: if isSuperAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // 4. Tenants and isolated clinical subcollections
+    match /tenants/{tenantId} {
+      allow read: if isSuperAdmin() || belongsToTenant(tenantId);
+      allow create, delete: if false;
+      allow update: if isSuperAdmin()
+        || (
+          belongsToTenant(tenantId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'tenantId', 'ownerUid', 'status', 'accountStatus', 'createdAt'
+          ])
+        );
+
+      match /patients/{patientId} {
+        allow read, write: if isSuperAdmin() || belongsToTenant(tenantId);
+      }
+
+      match /prescriptions/{prescriptionId} {
+        allow read, write: if isSuperAdmin() || belongsToTenant(tenantId);
+      }
+
+      match /visits/{visitId} {
+        allow read, write: if isSuperAdmin() || belongsToTenant(tenantId);
+      }
+    }
+
+    // 5. Top-level tenant-scoped clinical collections (defense-in-depth if queried directly)
+    match /patients/{patientId} {
+      allow read: if isSuperAdmin() || (resource.data.tenantId is string && belongsToTenant(resource.data.tenantId));
+      allow create: if isSuperAdmin() || (request.resource.data.tenantId is string && belongsToTenant(request.resource.data.tenantId));
+      allow update, delete: if isSuperAdmin()
+        || (
+          resource.data.tenantId is string
+          && belongsToTenant(resource.data.tenantId)
+          && request.resource.data.tenantId == resource.data.tenantId
+        );
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read: if isSuperAdmin() || (resource.data.tenantId is string && belongsToTenant(resource.data.tenantId));
+      allow create: if isSuperAdmin() || (request.resource.data.tenantId is string && belongsToTenant(request.resource.data.tenantId));
+      allow update, delete: if isSuperAdmin()
+        || (
+          resource.data.tenantId is string
+          && belongsToTenant(resource.data.tenantId)
+          && request.resource.data.tenantId == resource.data.tenantId
+        );
+    }
+
+    // 6. Immutable Audit Logs (Super Admin read-only; strictly server Admin SDK write)
+    match /auditLogs/{eventId} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 7. System Configuration / Bootstrap lock (completely inaccessible to clients)
+    match /systemConfig/{docId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -32,8 +32,27 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
+import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
+import {
+  MAX_PREVIEW_ZOOM,
+  MIN_PREVIEW_ZOOM,
+  stepZoomScale,
+} from "@/lib/a4-preview";
+import {
+  ClinicalSelectionSections,
+  type SelectedFactorItem,
+  type SelectedInvestigationItem,
+} from "@/components/prescriptions/clinical-selection-sections";
+import { ChiefComplaintSelector } from "@/components/prescriptions/chief-complaint-selector";
+import type { ClinicalLibraryOption } from "@/app/actions/clinical-libraries";
+import type { ChiefComplaintOption } from "@/lib/complaint-search";
+import { containsUrdu } from "@/lib/urdu-text";
 import { searchPatients, getPatientById } from "@/app/actions/patients";
 import { searchMedicines } from "@/app/actions/medicines";
+import {
+  filterMedicineCatalog,
+  type MedicineCatalogItem,
+} from "@/lib/medicine-search";
 import {
   createPrescription,
   updatePrescription,
@@ -61,13 +80,13 @@ const QUICK_ADVICE_OPTIONS = [
   },
   {
     id: "bare_hands",
-    label: "👅 گولیاں ننگے ہاتھ نہ لگائیں",
-    text: "👅 گولیاں ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)",
+    label: "👅 گولیوں کو ننگے ہاتھ نہ لگائیں",
+    text: "👅 گولیوں کو ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)",
   },
   {
     id: "tongue",
-    label: "🍬 زبان پر چوسیں",
-    text: "🍬 زبان پر چوسیں (آہستہ آہستہ چوس کر کھائیں)",
+    label: "🍬 زبان پر رکھ کے چوسیں",
+    text: "🍬 زبان پر رکھ کے چوسیں (آہستہ آہستہ چوس کر کھائیں)",
   },
   {
     id: "sour",
@@ -112,8 +131,8 @@ const QUICK_ADVICE_OPTIONS = [
 ];
 
 const DEFAULT_INITIAL_ADVICE = `🌿 تیز خوشبو سے پرہیز (الائچی، پودینہ، کچا پیاز، لہسن، کافی)
-👅 گولیاں ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)
-🍬 زبان پر چوسیں (آہستہ آہستہ چوس کر کھائیں)`;
+👅 گولیوں کو ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)
+🍬 زبان پر رکھ کے چوسیں (آہستہ آہستہ چوس کر کھائیں)`;
 
 export function PrescriptionFormClient({
   preloadedOptions,
@@ -127,6 +146,11 @@ export function PrescriptionFormClient({
     doses: string[];
     frequencies: string[];
     instructions: string[];
+    medicines?: MedicineCatalogItem[];
+    aggravatingFactors?: ClinicalLibraryOption[];
+    relievingFactors?: ClinicalLibraryOption[];
+    investigations?: ClinicalLibraryOption[];
+    chiefComplaints?: ChiefComplaintOption[];
   };
   initialRxNumber?: string;
   initialData?: any;
@@ -137,8 +161,11 @@ export function PrescriptionFormClient({
   const preselectedPatientId = searchParams.get("patientId");
   const duplicateFromId = searchParams.get("duplicateFrom");
 
-  // Suggestion list container refs for auto-scrolling
+  // Suggestion list & active autocomplete wrapper refs
   const suggestionsListRef = useRef<HTMLDivElement>(null);
+  const activeAutocompleteRef = useRef<HTMLDivElement>(null);
+  const medicineSearchSeqRef = useRef(0);
+  const medicineInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Defaults
   const defaultFrequency =
@@ -173,6 +200,33 @@ export function PrescriptionFormClient({
   );
   const [followUpDays, setFollowUpDays] = useState<number | "">(
     initialData?.followUpDays ?? 14
+  );
+
+  // Clinical Factors & Investigations (empty by default unless editing/duplicating)
+  const [selectedAggravating, setSelectedAggravating] = useState<SelectedFactorItem[]>(
+    initialData?.aggravatingFactors?.map((f: any) => ({
+      factorId: f.factorId ?? null,
+      name: f.name,
+      category: f.category ?? null,
+      isCustom: Boolean(f.isCustom),
+    })) || []
+  );
+  const [selectedRelieving, setSelectedRelieving] = useState<SelectedFactorItem[]>(
+    initialData?.relievingFactors?.map((f: any) => ({
+      factorId: f.factorId ?? null,
+      name: f.name,
+      category: f.category ?? null,
+      isCustom: Boolean(f.isCustom),
+    })) || []
+  );
+  const [selectedInvestigations, setSelectedInvestigations] = useState<SelectedInvestigationItem[]>(
+    initialData?.investigations?.map((inv: any) => ({
+      investigationId: inv.investigationId ?? null,
+      name: inv.name,
+      category: inv.category ?? null,
+      notes: inv.notes ?? "",
+      isCustom: Boolean(inv.isCustom),
+    })) || []
   );
 
   // Initialize medicine rows
@@ -212,6 +266,10 @@ export function PrescriptionFormClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitAction, setSubmitAction] = useState<"save" | "print" | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewZoomMode, setPreviewZoomMode] = useState<"fit-width" | "manual">("fit-width");
+  const [previewManualScale, setPreviewManualScale] = useState<number>(1);
+  const [previewResolvedScale, setPreviewResolvedScale] = useState<number>(1);
+  const [previewZoomPercent, setPreviewZoomPercent] = useState<number>(100);
   const [error, setError] = useState<string | null>(null);
   const [savedPrescription, setSavedPrescription] = useState<any>(null);
 
@@ -226,6 +284,34 @@ export function PrescriptionFormClient({
       }
     }
   }, [highlightedIndex, activeRowIndex]);
+
+  const closeMedicineDropdown = () => {
+    medicineSearchSeqRef.current += 1;
+    setActiveRowIndex(null);
+    setMedicineSuggestions([]);
+    setHighlightedIndex(0);
+  };
+
+  // Close medicine autocomplete dropdown on outside click (cleaned up on unmount)
+  useEffect(() => {
+    if (activeRowIndex === null) return;
+
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        activeAutocompleteRef.current &&
+        target &&
+        !activeAutocompleteRef.current.contains(target)
+      ) {
+        closeMedicineDropdown();
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+    };
+  }, [activeRowIndex]);
 
   // Handle URL params for new prescriptions
   useEffect(() => {
@@ -298,20 +384,40 @@ export function PrescriptionFormClient({
     }
   };
 
-  // Instant 1-character Remedy Autocomplete handler
-  const handleMedicineSearch = async (term: string, rowIndex: number) => {
-    updateMedicineRow(rowIndex, "medicineName", term);
-    setActiveRowIndex(rowIndex);
-    setHighlightedIndex(0);
+  // Instant 1-character Remedy Autocomplete handler (0ms local catalog filter + stale-safe fallback)
+  const runMedicineFilter = async (term: string, rowIndex: number) => {
+    const clean = term.trim();
+    const seq = ++medicineSearchSeqRef.current;
 
-    if (!term || term.trim().length === 0) {
-      const topResults = await searchMedicines("");
-      setMedicineSuggestions(topResults);
+    if (!clean) {
+      setActiveRowIndex(null);
+      setMedicineSuggestions([]);
+      setHighlightedIndex(0);
       return;
     }
 
-    const results = await searchMedicines(term);
-    setMedicineSuggestions(results);
+    setActiveRowIndex(rowIndex);
+    setHighlightedIndex(0);
+
+    const catalog = preloadedOptions.medicines;
+    if (catalog && catalog.length > 0) {
+      const results = filterMedicineCatalog(catalog, clean, 30);
+      if (seq === medicineSearchSeqRef.current) {
+        setMedicineSuggestions(results);
+      }
+      return;
+    }
+
+    const results = await searchMedicines(clean);
+    if (seq === medicineSearchSeqRef.current) {
+      setMedicineSuggestions(results);
+    }
+  };
+
+  const handleMedicineSearch = (term: string, rowIndex: number) => {
+    updateMedicineRow(rowIndex, "medicineName", term);
+    updateMedicineRow(rowIndex, "medicineId", "");
+    void runMedicineFilter(term, rowIndex);
   };
 
   // Keyboard navigation inside remedy input (WITH LIVE INPUT PREVIEW)
@@ -319,6 +425,21 @@ export function PrescriptionFormClient({
     e: React.KeyboardEvent<HTMLInputElement>,
     rowIndex: number
   ) => {
+    if (e.key === "Escape") {
+      if (activeRowIndex === rowIndex) {
+        e.preventDefault();
+        closeMedicineDropdown();
+      }
+      return;
+    }
+
+    if (e.key === "Tab") {
+      if (activeRowIndex === rowIndex) {
+        closeMedicineDropdown();
+      }
+      return;
+    }
+
     if (activeRowIndex !== rowIndex || medicineSuggestions.length === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -368,17 +489,13 @@ export function PrescriptionFormClient({
       if (medicineSuggestions[highlightedIndex]) {
         selectMedicineSuggestion(medicineSuggestions[highlightedIndex], rowIndex);
       }
-    } else if (e.key === "Escape") {
-      setActiveRowIndex(null);
-      setMedicineSuggestions([]);
     }
   };
 
   const selectMedicineSuggestion = (suggestion: any, rowIndex: number) => {
     updateMedicineRow(rowIndex, "medicineName", suggestion.name);
     updateMedicineRow(rowIndex, "medicineId", suggestion.id);
-    setActiveRowIndex(null);
-    setMedicineSuggestions([]);
+    closeMedicineDropdown();
   };
 
   const updateMedicineRow = (
@@ -486,6 +603,25 @@ export function PrescriptionFormClient({
           instructions: item.instructions || null,
           sortOrder: idx + 1,
         })),
+        aggravatingFactors: selectedAggravating.map((f) => ({
+          factorId: f.factorId ?? null,
+          name: f.name,
+          category: f.category ?? null,
+          isCustom: Boolean(f.isCustom),
+        })),
+        relievingFactors: selectedRelieving.map((f) => ({
+          factorId: f.factorId ?? null,
+          name: f.name,
+          category: f.category ?? null,
+          isCustom: Boolean(f.isCustom),
+        })),
+        investigations: selectedInvestigations.map((inv) => ({
+          investigationId: inv.investigationId ?? null,
+          name: inv.name,
+          category: inv.category ?? null,
+          notes: inv.notes ?? null,
+          isCustom: Boolean(inv.isCustom),
+        })),
       };
 
       if (isEditMode && initialData?.id) {
@@ -560,17 +696,28 @@ export function PrescriptionFormClient({
     },
     items: medicines
       .filter((m) => m.medicineName && m.medicineName.trim().length > 0)
-      .map((item, idx) => ({
-        id: item.id,
-        medicineName: item.medicineName.trim(),
-        potency: item.potency || "30C",
-        form: item.form,
-        dose: item.dose,
-        frequency: item.frequency,
-        duration: item.duration,
-        instructions: item.instructions,
-        sortOrder: idx + 1,
-      })),
+      .map((item, idx) => {
+        const matchedMed = preloadedOptions.medicines?.find(
+          (m) =>
+            (item.medicineId && m.id === item.medicineId) ||
+            m.name.toLowerCase() === item.medicineName.trim().toLowerCase()
+        );
+        return {
+          id: item.id,
+          medicineName: item.medicineName.trim(),
+          abbreviation: matchedMed?.abbreviation ?? null,
+          potency: item.potency || "30C",
+          form: item.form,
+          dose: item.dose,
+          frequency: item.frequency,
+          duration: item.duration,
+          instructions: item.instructions,
+          sortOrder: idx + 1,
+        };
+      }),
+    aggravatingFactors: selectedAggravating,
+    relievingFactors: selectedRelieving,
+    investigations: selectedInvestigations,
   };
 
   // Saved Success Screen
@@ -645,7 +792,7 @@ export function PrescriptionFormClient({
   return (
     <div className="max-w-6xl mx-auto space-y-5 pb-12">
       {/* Top Action & Command Header */}
-      <div className="bg-white/95 backdrop-blur-md sticky top-0 z-30 -mx-2 sm:-mx-4 px-3 sm:px-5 py-3 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="bg-white/95 backdrop-blur-md sticky top-0 z-40 -mx-2 sm:-mx-4 px-3 sm:px-5 py-3 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex items-center justify-between sm:justify-start gap-3">
           <Link
             href={isEditMode ? `/prescriptions/${initialData?.id}` : "/prescriptions"}
@@ -714,8 +861,8 @@ export function PrescriptionFormClient({
         )}
 
         {/* 1. COMPACT PATIENT & CONSULTATION BAR */}
-        <Card className="border-indigo-200 shadow-md overflow-hidden">
-          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-indigo-500/20">
+        <Card className="border-indigo-200 shadow-md overflow-visible relative z-30">
+          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-indigo-500/20 rounded-t-xl">
             <div className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs">
                 1
@@ -824,15 +971,13 @@ export function PrescriptionFormClient({
               </div>
             </div>
 
-            {/* Bottom row: Compact Chief Complaint & Clinical Diagnosis */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            {/* Bottom row: Dynamic Chief Complaints Selector & Clinical Diagnosis */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 items-start">
               <div>
-                <input
-                  type="text"
+                <ChiefComplaintSelector
+                  library={preloadedOptions.chiefComplaints || []}
                   value={chiefComplaint}
-                  onChange={(e) => setChiefComplaint(e.target.value)}
-                  placeholder="Chief Complaint / Presenting Condition..."
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  onChange={setChiefComplaint}
                 />
               </div>
               <div>
@@ -849,8 +994,8 @@ export function PrescriptionFormClient({
         </Card>
 
         {/* 2. HIGH-PRODUCTIVITY PRESCRIBED MEDICINES SECTION */}
-        <Card className="border-emerald-200 shadow-md overflow-visible">
-          <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-emerald-500/20">
+        <Card className="border-emerald-200 shadow-md overflow-visible relative z-20">
+          <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-emerald-500/20 rounded-t-xl">
             <div className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs">
                 2
@@ -895,7 +1040,10 @@ export function PrescriptionFormClient({
                   {/* Row Top: Medicine Name (Live Arrow Preview Autocomplete) + Potency + Form + Dose + Delete */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
                     {/* Index & Medicine Search */}
-                    <div className="sm:col-span-5 relative">
+                    <div
+                      ref={isActive ? activeAutocompleteRef : undefined}
+                      className="sm:col-span-5 relative"
+                    >
                       <div className="flex items-center gap-2">
                         <span className="h-6 w-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200">
                           #{idx + 1}
@@ -903,11 +1051,20 @@ export function PrescriptionFormClient({
 
                         <div className="relative flex-1">
                           <input
+                            ref={(el) => {
+                              medicineInputRefs.current[row.id] = el;
+                            }}
                             type="text"
                             value={row.medicineName}
                             onChange={(e) => handleMedicineSearch(e.target.value, idx)}
                             onKeyDown={(e) => handleKeyDown(e, idx)}
-                            onFocus={() => handleMedicineSearch(row.medicineName, idx)}
+                            onFocus={() => {
+                              if (row.medicineName.trim().length > 0) {
+                                void runMedicineFilter(row.medicineName, idx);
+                              } else {
+                                closeMedicineDropdown();
+                              }
+                            }}
                             placeholder="Type 1 letter e.g. S, N, A, Puls, Nux..."
                             className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 placeholder:font-normal focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-2xs"
                             required
@@ -916,9 +1073,12 @@ export function PrescriptionFormClient({
                           {row.medicineName && (
                             <button
                               type="button"
+                              aria-label="Clear medicine"
                               onClick={() => {
                                 updateMedicineRow(idx, "medicineName", "");
                                 updateMedicineRow(idx, "medicineId", "");
+                                closeMedicineDropdown();
+                                medicineInputRefs.current[row.id]?.focus();
                               }}
                               className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
                             >
@@ -932,6 +1092,7 @@ export function PrescriptionFormClient({
                       {isActive && medicineSuggestions.length > 0 && (
                         <div
                           ref={suggestionsListRef}
+                          role="listbox"
                           className="absolute left-8 right-0 top-full mt-1.5 bg-white rounded-xl border border-slate-200 shadow-2xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-100 ring-1 ring-slate-900/10"
                         >
                           <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between sticky top-0 border-b border-slate-100 z-10">
@@ -944,12 +1105,10 @@ export function PrescriptionFormClient({
                             return (
                               <div
                                 key={sug.id}
+                                role="option"
+                                aria-selected={isHighlighted}
                                 onClick={() => selectMedicineSuggestion(sug, idx)}
-                                onMouseEnter={() => {
-                                  setHighlightedIndex(sIdx);
-                                  updateMedicineRow(idx, "medicineName", sug.name);
-                                  updateMedicineRow(idx, "medicineId", sug.id);
-                                }}
+                                onMouseEnter={() => setHighlightedIndex(sIdx)}
                                 className={`p-2.5 cursor-pointer flex items-center justify-between text-xs transition-colors ${
                                   isHighlighted
                                     ? "bg-emerald-600 text-white font-medium"
@@ -1143,6 +1302,19 @@ export function PrescriptionFormClient({
           </CardContent>
         </Card>
 
+        {/* 2.5 DYNAMIC CLINICAL MODALITIES & SUGGESTED INVESTIGATIONS */}
+        <ClinicalSelectionSections
+          aggravatingLibrary={preloadedOptions.aggravatingFactors || []}
+          relievingLibrary={preloadedOptions.relievingFactors || []}
+          investigationLibrary={preloadedOptions.investigations || []}
+          selectedAggravating={selectedAggravating}
+          selectedRelieving={selectedRelieving}
+          selectedInvestigations={selectedInvestigations}
+          onAggravatingChange={setSelectedAggravating}
+          onRelievingChange={setSelectedRelieving}
+          onInvestigationsChange={setSelectedInvestigations}
+        />
+
         {/* 3. MULTIPLE GENERAL INSTRUCTIONS & DIETARY ADVICE */}
         <Card className="border-amber-200 shadow-md overflow-hidden">
           <div className="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-amber-500/20">
@@ -1178,15 +1350,16 @@ export function PrescriptionFormClient({
                     <button
                       key={opt.id}
                       type="button"
+                      dir="rtl"
                       onClick={() => toggleQuickAdvice(opt.text)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all urdu-font ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all urdu-inline text-right ${
                         isSelected
                           ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm ring-2 ring-emerald-500/30 scale-[1.02]"
                           : "bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200/80"
                       }`}
                     >
                       {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
-                      <span>{opt.label}</span>
+                      <span style={{ unicodeBidi: "plaintext" }}>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -1203,9 +1376,12 @@ export function PrescriptionFormClient({
                   value={generalInstructions}
                   onChange={(e) => setGeneralInstructions(e.target.value)}
                   rows={5}
-                  dir="rtl"
+                  dir="auto"
+                  style={{ unicodeBidi: "plaintext" }}
                   placeholder="🌿 تیز خوشبو سے پرہیز..."
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none urdu-font leading-loose shadow-2xs"
+                  className={`w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none leading-loose shadow-2xs ${
+                    containsUrdu(generalInstructions) ? "urdu-font" : ""
+                  }`}
                 />
               </div>
 
@@ -1290,25 +1466,92 @@ export function PrescriptionFormClient({
 
       {/* Live Prescription Preview Modal */}
       {showPreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-5xl max-h-[95vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200 a4-preview-modal print:static print:bg-white print:p-0 print:backdrop-blur-none">
+          <div className="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-6xl h-[94vh] flex flex-col overflow-hidden a4-preview-dialog print:h-auto print:max-w-none print:rounded-none print:border-0 print:shadow-none print:bg-white">
             {/* Modal Header */}
-            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+            <div className="no-print bg-slate-900 text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-8 w-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold shrink-0">
                   <Eye className="h-4 w-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2 flex-wrap">
                     Prescription Live Preview
                     <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30">
-                      A4 Standard
+                      A4 (210×297mm)
                     </span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-400 truncate">
                     Patient: {selectedPatient ? selectedPatient.name : "Not selected yet"} • {prescriptionDate}
                   </p>
                 </div>
+              </div>
+
+              {/* Compact Zoom Controls */}
+              <div
+                className="flex items-center gap-1 bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-1"
+                aria-label="Preview zoom controls"
+              >
+                <button
+                  type="button"
+                  title="Zoom Out"
+                  aria-label="Zoom Out"
+                  disabled={previewResolvedScale <= MIN_PREVIEW_ZOOM + 0.01}
+                  onClick={() => {
+                    const next = stepZoomScale(previewResolvedScale, "out");
+                    setPreviewZoomMode("manual");
+                    setPreviewManualScale(next);
+                  }}
+                  className="h-6 w-6 rounded text-slate-200 hover:bg-slate-700 disabled:opacity-35 font-bold text-xs flex items-center justify-center transition-colors"
+                >
+                  −
+                </button>
+                <span
+                  data-testid="preview-zoom-percent"
+                  className="text-[11px] font-mono font-bold text-emerald-300 px-1.5 min-w-[42px] text-center"
+                >
+                  {previewZoomPercent}%
+                </span>
+                <button
+                  type="button"
+                  title="Zoom In"
+                  aria-label="Zoom In"
+                  disabled={previewResolvedScale >= MAX_PREVIEW_ZOOM - 0.01}
+                  onClick={() => {
+                    const next = stepZoomScale(previewResolvedScale, "in");
+                    setPreviewZoomMode("manual");
+                    setPreviewManualScale(next);
+                  }}
+                  className="h-6 w-6 rounded text-slate-200 hover:bg-slate-700 disabled:opacity-35 font-bold text-xs flex items-center justify-center transition-colors"
+                >
+                  +
+                </button>
+                <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoomMode("fit-width")}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                    previewZoomMode === "fit-width"
+                      ? "bg-emerald-600 text-white"
+                      : "text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  Fit Width
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewZoomMode("manual");
+                    setPreviewManualScale(1);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                    previewZoomMode === "manual" && Math.abs(previewManualScale - 1) < 0.01
+                      ? "bg-emerald-600 text-white"
+                      : "text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  100%
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1342,6 +1585,7 @@ export function PrescriptionFormClient({
                 </Button>
                 <button
                   type="button"
+                  aria-label="Close preview"
                   onClick={() => setShowPreviewModal(false)}
                   className="h-8 w-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center ml-1 transition-colors"
                 >
@@ -1350,12 +1594,22 @@ export function PrescriptionFormClient({
               </div>
             </div>
 
-            {/* Modal Scrollable Body */}
-            <div className="overflow-y-auto flex-1 p-3 sm:p-6 flex justify-center bg-slate-200/60">
-              <div className="shadow-2xl rounded-sm overflow-hidden bg-white max-w-[210mm] w-full transform origin-top">
-                <PrescriptionRenderer rx={previewRx} preset="sage" showVerification={true} />
-              </div>
-            </div>
+            {/* True A4 Zoomed Preview Stage with Vertical Scrolling */}
+            <A4PreviewStage
+              zoomMode={previewZoomMode}
+              manualScale={previewManualScale}
+              onScaleChange={(scale, pct) => {
+                setPreviewResolvedScale(scale);
+                setPreviewZoomPercent(pct);
+              }}
+            >
+              <PrescriptionRenderer
+                rx={previewRx}
+                preset="sage"
+                showVerification={true}
+                fixedA4={true}
+              />
+            </A4PreviewStage>
           </div>
         </div>
       )}

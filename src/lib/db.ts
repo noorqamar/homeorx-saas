@@ -1,115 +1,48 @@
 import { PrismaClient } from "@prisma/client";
-import fs from "fs";
-import path from "path";
-import { SEED_DB_BASE64, SEED_DB_HASH } from "./db-seed-binary";
 
-function resolveDatabaseUrl(): string {
-  if (process.env.VERCEL) {
-    try {
-      const tmpDbPath = path.join("/tmp", "dev.db");
-      const tmpHashPath = path.join("/tmp", "dev.db.hash");
-
-      let currentHash = "";
-      if (fs.existsSync(tmpHashPath)) {
-        try {
-          currentHash = fs.readFileSync(tmpHashPath, "utf8").trim();
-        } catch {
-          currentHash = "";
-        }
-      }
-
-      // Check if fresh copy is required
-      const needsFreshCopy =
-        !fs.existsSync(tmpDbPath) ||
-        !currentHash ||
-        (SEED_DB_HASH && currentHash !== SEED_DB_HASH);
-
-      if (needsFreshCopy) {
-        const localDbPath = path.join(process.cwd(), "prisma", "dev.db");
-        if (fs.existsSync(localDbPath)) {
-          fs.copyFileSync(localDbPath, tmpDbPath);
-          if (SEED_DB_HASH) fs.writeFileSync(tmpHashPath, SEED_DB_HASH, "utf8");
-          console.log(`[HomeoRx DB] Copied local prisma/dev.db to /tmp/dev.db`);
-        } else if (SEED_DB_BASE64) {
-          const buffer = Buffer.from(SEED_DB_BASE64, "base64");
-          fs.writeFileSync(tmpDbPath, buffer);
-          if (SEED_DB_HASH) fs.writeFileSync(tmpHashPath, SEED_DB_HASH, "utf8");
-          console.log(`[HomeoRx DB] Wrote /tmp/dev.db from embedded base64 (${buffer.length} bytes, hash: ${SEED_DB_HASH})`);
-        }
-      }
-
-      if (fs.existsSync(tmpDbPath)) {
-        const fullUrl = `file:${tmpDbPath}`;
-        process.env.DATABASE_URL = fullUrl;
-        return fullUrl;
-      }
-    } catch (err) {
-      console.error("[HomeoRx DB] Vercel SQLite init notice:", err);
-    }
-  }
-
-  const defaultUrl = process.env.DATABASE_URL || "file:./prisma/dev.db";
-  process.env.DATABASE_URL = defaultUrl;
-  return defaultUrl;
-}
-
-const activeDbUrl = resolveDatabaseUrl();
+/**
+ * Authoritative PostgreSQL database connection layer (Vercel serverless-safe).
+ *
+ * Uses `DATABASE_URL` from environment variables (pooled Postgres / PgBouncer URL
+ * recommended in serverless production, e.g. `?pgbouncer=true&connection_limit=1`).
+ * Never falls back to ephemeral SQLite `/tmp/dev.db` or embedded base64 seed binaries.
+ */
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
   schemaMigrated: boolean | undefined;
 };
 
-export const db =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    datasources: {
-      db: {
-        url: activeDbUrl,
-      },
-    },
+function createPrismaClient(): PrismaClient {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    console.warn(
+      "[HomeoRx DB] DATABASE_URL is not set. Configure a PostgreSQL connection string before executing database queries."
+    );
+  } else if (url.startsWith("file:")) {
+    console.warn(
+      "[HomeoRx DB] DATABASE_URL starts with 'file:', which is incompatible with the PostgreSQL Prisma provider."
+    );
+  }
+
+  return new PrismaClient({
+    ...(url ? { datasources: { db: { url } } } : {}),
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+}
 
 /**
- * Self-healing runtime schema migrator:
- * Executes safe ALTER TABLE commands to ensure all required columns exist in SQLite database.
+ * Reuse PrismaClient across hot reloads in development and warm invocations in serverless runtimes.
  */
-export async function ensureDbSchema() {
+export const db: PrismaClient = globalForPrisma.prisma ?? createPrismaClient();
+
+globalForPrisma.prisma = db;
+
+/**
+ * Schema lifecycle is managed by Prisma Migrations (`npx prisma migrate deploy`).
+ * Retained as a fast idempotent no-op for existing server-action call sites.
+ */
+export async function ensureDbSchema(): Promise<void> {
   if (globalForPrisma.schemaMigrated) return;
-
-  try {
-    const migrations = [
-      `ALTER TABLE "Doctor" ADD COLUMN "accountStatus" TEXT DEFAULT 'active'`,
-      `ALTER TABLE "Doctor" ADD COLUMN "accountStatusUpdatedAt" DATETIME`,
-      `ALTER TABLE "Doctor" ADD COLUMN "accountStatusUpdatedBy" TEXT`,
-      `ALTER TABLE "Doctor" ADD COLUMN "demoStartedAt" DATETIME`,
-      `ALTER TABLE "Doctor" ADD COLUMN "demoExpiresAt" DATETIME`,
-      `ALTER TABLE "Doctor" ADD COLUMN "paymentReference" TEXT`,
-      `ALTER TABLE "Doctor" ADD COLUMN "upgradeRequestedAt" DATETIME`,
-      `ALTER TABLE "Doctor" ADD COLUMN "rejectionReason" TEXT`,
-      `ALTER TABLE "Tenant" ADD COLUMN "accountStatus" TEXT DEFAULT 'active'`,
-      `ALTER TABLE "Tenant" ADD COLUMN "accountStatusUpdatedAt" DATETIME`,
-      `ALTER TABLE "Tenant" ADD COLUMN "accountStatusUpdatedBy" TEXT`,
-      `ALTER TABLE "Tenant" ADD COLUMN "demoStartedAt" DATETIME`,
-      `ALTER TABLE "Tenant" ADD COLUMN "demoExpiresAt" DATETIME`,
-      `ALTER TABLE "Tenant" ADD COLUMN "paymentReference" TEXT`,
-      `ALTER TABLE "Tenant" ADD COLUMN "upgradeRequestedAt" DATETIME`,
-      `ALTER TABLE "Tenant" ADD COLUMN "rejectionReason" TEXT`,
-    ];
-
-    for (const sql of migrations) {
-      try {
-        await db.$executeRawUnsafe(sql);
-      } catch {
-        // Ignored: Column already exists in SQLite
-      }
-    }
-
-    globalForPrisma.schemaMigrated = true;
-  } catch (err) {
-    console.error("[HomeoRx DB] Schema self-healing notice:", err);
-  }
+  globalForPrisma.schemaMigrated = true;
 }

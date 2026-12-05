@@ -5,8 +5,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Tenant {
@@ -15,6 +16,8 @@ model Tenant {
   clinicName         String?
   tagline            String?
   address            String?
+  country            String?
+  ownerUid           String?  // Authoritative Firebase Auth UID of clinic owner
   phone              String?
   whatsapp           String?
   email              String?
@@ -28,10 +31,10 @@ model Tenant {
   currency           String   @default("PKR")
   prescriptionHeader String?
   prescriptionFooter String?
-  accountStatus      String   @default("demo") // demo, pending_approval, active, rejected, suspended
+  accountStatus      String   @default("pending_approval") // pending_approval, active, rejected, suspended
   accountStatusUpdatedAt DateTime?
   accountStatusUpdatedBy String?
-  demoStartedAt      DateTime? @default(now())
+  demoStartedAt      DateTime?
   demoExpiresAt      DateTime?
   paymentReference   String?
   upgradeRequestedAt DateTime?
@@ -39,47 +42,149 @@ model Tenant {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  doctors       Doctor[]
-  patients      Patient[]
-  visits        Visit[]
-  prescriptions Prescription[]
+  doctors              Doctor[]
+  patients             Patient[]
+  visits               Visit[]
+  prescriptions        Prescription[]
+  registrationRequests RegistrationRequest[]
 
   @@index([name])
   @@index([accountStatus])
+  @@index([ownerUid])
 }
 
 model Doctor {
   id                 String   @id @default(cuid())
+  firebaseUid        String?  @unique // Authoritative Firebase Authentication UID
   tenantId           String
   tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   name               String
   qualification      String?
   registrationNumber String?
   email              String   @unique
+  googleEmail        String?  // Verified Google OAuth email linked to this account
+  emailVerified      Boolean  @default(false)
   passwordHash       String?
   phone              String?
+  clinicAddress      String?
+  country            String?
   avatar             String?  // Personal doctor avatar, strictly separated from clinic logo
-  role               String   @default("DOCTOR") // SUPER_ADMIN, DOCTOR, ASSISTANT, RECEPTIONIST
-  status             String   @default("APPROVED") // APPROVED, PENDING, SUSPENDED, REJECTED
-  accountStatus      String   @default("demo") // demo, pending_approval, active, rejected, suspended
+  role               String   @default("DOCTOR") // SUPER_ADMIN, ADMIN, DOCTOR
+  status             String   @default("PENDING") // APPROVED, PENDING, SUSPENDED, REJECTED
+  accountStatus      String   @default("pending_approval") // pending_approval, active, rejected, suspended
   accountStatusUpdatedAt DateTime?
   accountStatusUpdatedBy String?
-  demoStartedAt      DateTime? @default(now())
+  demoStartedAt      DateTime?
   demoExpiresAt      DateTime?
   paymentReference   String?
   upgradeRequestedAt DateTime?
   rejectionReason    String?
-  active             Boolean  @default(true)
+  active             Boolean  @default(false)
+  tokenVersion       Int      @default(1) // Incremented on suspension, role change, or revocation
+  revokedAt          DateTime? // Any session issued prior to revokedAt is rejected
+  totpEnabled        Boolean  @default(false)
+  totpSecretEncrypted String?
+  recoveryCodesHashed String?
+  mfaLastVerifiedAt  DateTime?
+  lastLoginAt        DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  visits        Visit[]
-  prescriptions Prescription[]
-  sessions      Session[]
+  visits              Visit[]
+  prescriptions       Prescription[]
+  sessions            Session[]
+  registrationRequest RegistrationRequest?
+  webAuthnCredentials WebAuthnCredential[]
+  authChallenges      AuthChallenge[]
 
   @@index([tenantId])
   @@index([email])
+  @@index([firebaseUid])
   @@index([accountStatus])
+  @@index([status])
+}
+
+model WebAuthnCredential {
+  id           String    @id @default(cuid())
+  doctorId     String
+  doctor       Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String?
+  deviceType   String?
+  backedUp     Boolean   @default(false)
+  label        String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([doctorId])
+}
+
+model AuthChallenge {
+  id         String    @id @default(cuid())
+  doctorId   String
+  doctor     Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  purpose    String
+  challenge  String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([doctorId, purpose])
+  @@index([expiresAt])
+}
+
+model RegistrationRequest {
+  id                 String    @id @default(cuid())
+  uid                String    @unique // Firebase UID or unique request reference
+  doctorId           String    @unique
+  doctor             Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  tenantId           String
+  tenant             Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fullName           String
+  email              String
+  googleEmail        String?
+  phone              String?
+  qualifications     String?
+  registrationNumber String?
+  clinicName         String
+  clinicAddress      String?
+  country            String?
+  emailVerified      Boolean   @default(false)
+  status             String    @default("PENDING") // PENDING, APPROVED, REJECTED, SUSPENDED
+  submittedAt        DateTime  @default(now())
+  reviewedBy         String?
+  reviewedAt         DateTime?
+  rejectionReason    String?
+
+  @@index([status])
+  @@index([submittedAt])
+}
+
+model SystemBootstrap {
+  id                 String    @id @default("bootstrap_singleton")
+  initialized        Boolean   @default(false)
+  superAdminUid      String?
+  superAdminDoctorId String?
+  initializedAt      DateTime?
+  updatedAt          DateTime  @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorUid  String
+  targetUid String?
+  eventType String
+  outcome   String   @default("SUCCESS") // SUCCESS, DENIED, FAILURE
+  metadata  String?  // JSON metadata (never contains tokens or passwords)
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([actorUid])
+  @@index([targetUid])
+  @@index([eventType])
+  @@index([createdAt])
 }
 
 model Session {
@@ -175,7 +280,10 @@ model Prescription {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  items PrescriptionItem[]
+  items              PrescriptionItem[]
+  aggravatingFactors PrescriptionAggravatingFactor[]
+  relievingFactors   PrescriptionRelievingFactor[]
+  investigations     PrescriptionInvestigation[]
 
   @@unique([tenantId, prescriptionNumber])
   @@index([tenantId, patientId])
@@ -264,4 +372,128 @@ model RepertoryRubric {
 
   @@index([section])
   @@index([rubric])
+}
+
+model AggravatingFactor {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  name      String
+  category  String
+  scopeKey  String   @unique
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prescriptionLinks PrescriptionAggravatingFactor[]
+
+  @@index([tenantId])
+  @@index([category])
+  @@index([active])
+  @@index([name])
+}
+
+model RelievingFactor {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  name      String
+  category  String
+  scopeKey  String   @unique
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prescriptionLinks PrescriptionRelievingFactor[]
+
+  @@index([tenantId])
+  @@index([category])
+  @@index([active])
+  @@index([name])
+}
+
+model Investigation {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  name      String
+  category  String
+  scopeKey  String   @unique
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prescriptionLinks PrescriptionInvestigation[]
+
+  @@index([tenantId])
+  @@index([category])
+  @@index([active])
+  @@index([name])
+}
+
+model PrescriptionAggravatingFactor {
+  id             String             @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription       @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  factorId       String?
+  factor         AggravatingFactor? @relation(fields: [factorId], references: [id], onDelete: SetNull)
+  name           String
+  category       String?
+  isCustom       Boolean            @default(false)
+  sortOrder      Int                @default(0)
+
+  @@index([prescriptionId])
+  @@index([factorId])
+}
+
+model PrescriptionRelievingFactor {
+  id             String           @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription     @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  factorId       String?
+  factor         RelievingFactor? @relation(fields: [factorId], references: [id], onDelete: SetNull)
+  name           String
+  category       String?
+  isCustom       Boolean          @default(false)
+  sortOrder      Int              @default(0)
+
+  @@index([prescriptionId])
+  @@index([factorId])
+}
+
+model PrescriptionInvestigation {
+  id              String         @id @default(cuid())
+  prescriptionId  String
+  prescription    Prescription   @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  investigationId String?
+  investigation   Investigation? @relation(fields: [investigationId], references: [id], onDelete: SetNull)
+  name            String
+  category        String?
+  notes           String?
+  isCustom        Boolean        @default(false)
+  sortOrder       Int            @default(0)
+
+  @@index([prescriptionId])
+  @@index([investigationId])
+}
+
+model ChiefComplaint {
+  id           String   @id @default(cuid())
+  tenantId     String?
+  name         String
+  urduName     String?
+  category     String
+  description  String?
+  synonyms     String?
+  language     String   @default("bilingual")
+  scopeKey     String   @unique
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@index([name])
 }

@@ -40,6 +40,25 @@ export const prescriptionItemSchema = z.object({
 
 export type PrescriptionItemFormData = z.infer<typeof prescriptionItemSchema>;
 
+export const selectedFactorSchema = z.object({
+  factorId: z.string().optional().nullable(),
+  name: z.string().trim().min(1, "Factor name is required").max(160),
+  category: z.string().trim().max(100).optional().nullable(),
+  isCustom: z.boolean().optional().default(false),
+});
+
+export type SelectedFactorData = z.infer<typeof selectedFactorSchema>;
+
+export const selectedInvestigationSchema = z.object({
+  investigationId: z.string().optional().nullable(),
+  name: z.string().trim().min(1, "Investigation name is required").max(160),
+  category: z.string().trim().max(120).optional().nullable(),
+  notes: z.string().trim().max(300).optional().nullable(),
+  isCustom: z.boolean().optional().default(false),
+});
+
+export type SelectedInvestigationData = z.infer<typeof selectedInvestigationSchema>;
+
 export const prescriptionSchema = z.object({
   patientId: z.string().min(1, "Please select a patient"),
   prescriptionDate: z.string().min(1, "Prescription date is required"),
@@ -49,6 +68,9 @@ export const prescriptionSchema = z.object({
   generalInstructions: z.string().optional().nullable(),
   followUpDays: z.coerce.number().min(0).optional().nullable(),
   items: z.array(prescriptionItemSchema).min(1, "Add at least one medicine to the prescription"),
+  aggravatingFactors: z.array(selectedFactorSchema).optional().default([]),
+  relievingFactors: z.array(selectedFactorSchema).optional().default([]),
+  investigations: z.array(selectedInvestigationSchema).optional().default([]),
 });
 
 export type PrescriptionFormData = z.infer<typeof prescriptionSchema>;
@@ -75,3 +97,28 @@ export const clinicProfileSchema = z.object({
 });
 
 export type ClinicProfileFormData = z.infer<typeof clinicProfileSchema>;
+
+export const doctorRegistrationSchema = z.object({
+  idToken: z.string().min(20, "Verified authentication token is required"),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  professionalEmail: z.string().trim().email("Valid professional email address is required"),
+  phone: z.string().trim().min(7, "Valid phone number is required").max(30),
+  qualification: z.string().trim().min(2, "Professional qualification is required").max(150),
+  registrationNumber: z.string().trim().min(2, "Medical registration number is required").max(80),
+  clinicName: z.string().trim().min(2, "Clinic name is required").max(150),
+  clinicAddress: z.string().trim().min(4, "Clinic address is required").max(300),
+  country: z.string().trim().min(2, "Country is required").max(80),
+});
+
+export type DoctorRegistrationData = z.infer<typeof doctorRegistrationSchema>;
+
+export const superAdminBootstrapSchema = z.object({
+  idToken: z.string().min(20, "Verified Firebase ID token is required"),
+  bootstrapSecret: z.string().min(8, "Bootstrap secret is required"),
+  fullName: z.string().trim().min(2, "Administrator name is required").max(120).optional(),
+});
+
+export const adminRejectionSchema = z.object({
+  doctorId: z.string().min(1, "Doctor ID is required"),
+  reason: z.string().trim().min(5, "Please provide a clear rejection reason").max(500),
+});

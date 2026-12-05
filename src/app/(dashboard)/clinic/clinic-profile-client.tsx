@@ -24,16 +24,16 @@ import { TEMPLATE_PRESETS, type TemplatePresetId } from "@/components/prescripti
 
 export function ClinicProfileClient({ initialData }: { initialData: any }) {
   const [formData, setFormData] = useState({
-    name: initialData.doctorName || "Dr. Demo Hahnemann",
-    qualification: initialData.qualification || "MD (Homeopathy), BHMS",
-    registrationNumber: initialData.registrationNumber || "HOM-REG-2026-8942",
-    clinicName: initialData.clinicName || "HomeoRx Wellness & Cure Clinic",
+    name: initialData.doctorName || "",
+    qualification: initialData.qualification || "",
+    registrationNumber: initialData.registrationNumber || "",
+    clinicName: initialData.clinicName || "",
     tagline: initialData.tagline || "Holistic Homeopathic Health Care & Research",
-    address: initialData.address || "Suite 402, Medical Arts Building, Health Avenue",
-    phone: initialData.phone || "+1 (555) 234-5678",
-    whatsapp: initialData.whatsapp || "+1 (555) 234-5678",
-    email: initialData.email || "clinic@homeorx.health",
-    website: initialData.website || "https://homeorx.health",
+    address: initialData.address || "",
+    phone: initialData.phone || "",
+    whatsapp: initialData.whatsapp || "",
+    email: initialData.email || "",
+    website: initialData.website || "",
     timings: initialData.timings || "Mon - Sat: 9:00 AM - 6:00 PM",
     prescriptionHeader: initialData.prescriptionHeader || "HOLISTIC HOMEOPATHIC CARE & CURE",
     prescriptionFooter:

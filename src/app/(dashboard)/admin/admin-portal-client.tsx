@@ -1,31 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ShieldCheck,
   UserCheck,
   UserX,
   Trash2,
-  Building2,
   Users,
-  FileText,
   Clock,
   Search,
   CheckCircle2,
   AlertTriangle,
-  Stethoscope,
-  Sparkles,
-  Phone,
-  Mail,
-  Calendar,
-  CreditCard,
-  Zap,
-  Check,
-  X,
-  RefreshCw,
   Crown,
   AlertCircle,
+  Eye,
+  FileCheck,
+  Activity,
+  RotateCcw,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,19 +26,24 @@ import {
   approveDoctorUpgrade,
   rejectDoctorUpgrade,
   suspendDoctorAccount,
+  reinstateDoctorAccount,
   deleteDoctorAccount,
-  updateDoctorStatus,
 } from "@/app/actions/admin";
 
 export function AdminPortalClient({
   initialDoctors,
+  initialRequests,
+  initialAuditLogs,
   metrics,
 }: {
   initialDoctors: any[];
+  initialRequests: any[];
+  initialAuditLogs: any[];
   metrics: {
     totalDoctors: number;
     pendingUpgrades?: number;
-    demoDoctors?: number;
+    rejectedDoctors?: number;
+    suspendedDoctors?: number;
     activeDoctors?: number;
     totalClinics: number;
     totalPrescriptions: number;
@@ -55,133 +51,173 @@ export function AdminPortalClient({
   };
 }) {
   const [doctors, setDoctors] = useState<any[]>(initialDoctors);
-  const [activeTab, setActiveTab] = useState<"PENDING_UPGRADES" | "ALL_DOCTORS">("PENDING_UPGRADES");
+  const [requests, setRequests] = useState<any[]>(initialRequests);
+  const [auditLogs] = useState<any[]>(initialAuditLogs);
+  const [activeTab, setActiveTab] = useState<"REGISTRATION_REQUESTS" | "ALL_DOCTORS" | "AUDIT_LOGS">(
+    "REGISTRATION_REQUESTS"
+  );
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [paymentRefs, setPaymentRefs] = useState<Record<string, string>>({});
+  const [viewApplication, setViewApplication] = useState<any | null>(null);
   const [rejectModalData, setRejectModalData] = useState<{ doctorId: string; doctorName: string } | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState("");
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Filter for Pending Upgrades / Registrations tab
-  const pendingUpgrades = doctors.filter(
-    (doc) =>
-      doc.role !== "SUPER_ADMIN" &&
-      (doc.accountStatus === "pending_approval" || doc.status === "PENDING" || !doc.active)
-  );
+  const pendingCount = requests.filter((r) => r.status === "PENDING").length;
 
-  // Filter for All Doctors tab
   const filteredDoctors = doctors.filter((doc) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      doc.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      doc.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (doc.clinicName && doc.clinicName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (doc.registrationNumber && doc.registrationNumber.toLowerCase().includes(searchTerm.toLowerCase()));
+      doc.name.toLowerCase().includes(q) ||
+      doc.email.toLowerCase().includes(q) ||
+      (doc.clinicName && doc.clinicName.toLowerCase().includes(q)) ||
+      (doc.registrationNumber && doc.registrationNumber.toLowerCase().includes(q));
 
     const matchesStatus =
-      statusFilter === "ALL" ||
-      doc.accountStatus === statusFilter ||
-      (statusFilter === "demo" && (!doc.accountStatus || doc.accountStatus === "demo"));
+      statusFilter === "ALL" || doc.accountStatus === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
 
-  const handleApproveUpgrade = async (doctorId: string, doctorName: string) => {
-    const pRef = (paymentRefs[doctorId] || "").trim() || "Approved by Super Admin";
-
+  const handleApprove = async (doctorId: string, doctorName: string) => {
     setLoadingId(doctorId);
     setMessage(null);
     try {
-      const res = await approveDoctorUpgrade(doctorId, pRef);
+      const res = await approveDoctorUpgrade(doctorId, "Approved by Super Admin");
       if (res.success) {
         setDoctors((prev) =>
           prev.map((d) =>
             d.id === doctorId
-              ? { ...d, accountStatus: "active", status: "APPROVED", active: true, paymentReference: pRef }
+              ? { ...d, accountStatus: "active", status: "APPROVED", active: true }
               : d
+          )
+        );
+        setRequests((prev) =>
+          prev.map((r) =>
+            r.doctorId === doctorId
+              ? { ...r, status: "APPROVED", accountStatus: "active", doctorActive: true }
+              : r
           )
         );
         setMessage({
           type: "success",
-          text: `ڈاکٹر ${doctorName} کا اکاؤنٹ کامیابی سے منظور اور فعال (Activated) کر دیا گیا ہے۔`,
+          text: `Doctor ${doctorName} approved and assigned DOCTOR privileges.`,
         });
-        setTimeout(() => setMessage(null), 5000);
       }
     } catch (err: any) {
-      setMessage({ type: "error", text: err?.message || "اپروول میں خرابی پیش آئی۔" });
+      setMessage({ type: "error", text: err?.message || "Failed to approve registration." });
     } finally {
       setLoadingId(null);
     }
   };
 
-  const handleRejectUpgrade = async (e: React.FormEvent) => {
+  const handleReject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rejectModalData) return;
-
-    if (!rejectionReasonInput.trim()) {
-      alert("براہ کرم مسترد کرنے کی وجہ درج کریں۔");
-      return;
-    }
+    if (!rejectModalData || !rejectionReasonInput.trim()) return;
 
     setLoadingId(rejectModalData.doctorId);
     setMessage(null);
     try {
-      const res = await rejectDoctorUpgrade(rejectModalData.doctorId, rejectionReasonInput.trim());
+      const reason = rejectionReasonInput.trim();
+      const res = await rejectDoctorUpgrade(rejectModalData.doctorId, reason);
       if (res.success) {
         setDoctors((prev) =>
           prev.map((d) =>
             d.id === rejectModalData.doctorId
-              ? { ...d, accountStatus: "rejected", rejectionReason: rejectionReasonInput.trim() }
+              ? { ...d, accountStatus: "rejected", status: "REJECTED", active: false, rejectionReason: reason }
               : d
+          )
+        );
+        setRequests((prev) =>
+          prev.map((r) =>
+            r.doctorId === rejectModalData.doctorId
+              ? { ...r, status: "REJECTED", accountStatus: "rejected", rejectionReason: reason }
+              : r
           )
         );
         setMessage({
           type: "success",
-          text: `ڈاکٹر ${rejectModalData.doctorName} کی درخواست مسترد کر دی گئی۔`,
+          text: `Application for ${rejectModalData.doctorName} rejected.`,
         });
         setRejectModalData(null);
         setRejectionReasonInput("");
-        setTimeout(() => setMessage(null), 5000);
       }
     } catch (err: any) {
-      setMessage({ type: "error", text: err?.message || "مسترد کرنے میں خرابی۔" });
+      setMessage({ type: "error", text: err?.message || "Failed to reject application." });
     } finally {
       setLoadingId(null);
     }
   };
 
   const handleSuspend = async (doctorId: string, doctorName: string) => {
-    if (!confirm(`کیا آپ واقعی ${doctorName} کا اکاؤنٹ معطل (Suspend) کرنا چاہتے ہیں؟`)) return;
+    if (!confirm(`Suspend ${doctorName}? Active sessions and refresh tokens will be revoked immediately.`)) return;
 
     setLoadingId(doctorId);
     setMessage(null);
     try {
-      await suspendDoctorAccount(doctorId, "Admin Action");
+      await suspendDoctorAccount(doctorId, "Suspended by Super Admin");
       setDoctors((prev) =>
-        prev.map((d) => (d.id === doctorId ? { ...d, accountStatus: "suspended", active: false } : d))
+        prev.map((d) =>
+          d.id === doctorId
+            ? { ...d, accountStatus: "suspended", status: "SUSPENDED", active: false }
+            : d
+        )
       );
-      setMessage({ type: "success", text: `${doctorName} کا اکاؤنٹ معطل کر دیا گیا۔` });
-      setTimeout(() => setMessage(null), 4000);
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.doctorId === doctorId
+            ? { ...r, status: "SUSPENDED", accountStatus: "suspended", doctorActive: false }
+            : r
+        )
+      );
+      setMessage({ type: "success", text: `${doctorName} suspended and sessions revoked.` });
     } catch (err: any) {
-      setMessage({ type: "error", text: err?.message || "معطلی میں خرابی۔" });
+      setMessage({ type: "error", text: err?.message || "Failed to suspend account." });
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  const handleReactivate = async (doctorId: string, doctorName: string) => {
+    setLoadingId(doctorId);
+    setMessage(null);
+    try {
+      await reinstateDoctorAccount(doctorId);
+      setDoctors((prev) =>
+        prev.map((d) =>
+          d.id === doctorId
+            ? { ...d, accountStatus: "active", status: "APPROVED", active: true }
+            : d
+        )
+      );
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.doctorId === doctorId
+            ? { ...r, status: "APPROVED", accountStatus: "active", doctorActive: true }
+            : r
+        )
+      );
+      setMessage({ type: "success", text: `Account for ${doctorName} reactivated.` });
+    } catch (err: any) {
+      setMessage({ type: "error", text: err?.message || "Failed to reactivate account." });
     } finally {
       setLoadingId(null);
     }
   };
 
   const handleDelete = async (doctorId: string, doctorName: string) => {
-    if (!confirm(`کیا آپ واقعی "${doctorName}" اور اس کے تمام کلینک ڈیٹا کو مستقل ڈیلیٹ کرنا چاہتے ہیں؟`)) return;
+    if (!confirm(`Permanently delete ${doctorName} and their clinic records?`)) return;
 
     setLoadingId(doctorId);
     setMessage(null);
     try {
       await deleteDoctorAccount(doctorId);
       setDoctors((prev) => prev.filter((d) => d.id !== doctorId));
-      setMessage({ type: "success", text: `اکاؤنٹ "${doctorName}" ڈیلیٹ ہو گیا۔` });
-      setTimeout(() => setMessage(null), 4000);
+      setRequests((prev) => prev.filter((r) => r.doctorId !== doctorId));
+      setMessage({ type: "success", text: `Account "${doctorName}" removed.` });
     } catch (err: any) {
-      setMessage({ type: "error", text: err?.message || "ڈیلیٹ میں خرابی۔" });
+      setMessage({ type: "error", text: err?.message || "Delete failed." });
     } finally {
       setLoadingId(null);
     }
@@ -194,22 +230,21 @@ export function AdminPortalClient({
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
             <Crown className="h-6 w-6 text-amber-500 shrink-0" />
-            Super Admin Control Center (<span className="urdu-text text-base">سپر ایڈمن پورٹل</span>)
+            Super Admin Governance Center
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Doctor Demo Approvals, Payment Verification & Multi-Tenant Access Gates
+            Doctor Registration Requests, RBAC Claims Control, Session Revocation &amp; Immutable Audit Trail
           </p>
         </div>
 
         <Badge variant="warning" className="px-3 py-1.5 text-xs font-bold shadow-xs self-start sm:self-auto">
-          👑 Super Administrator
+          Super Admin Verified
         </Badge>
       </div>
 
-      {/* Alert Notifications */}
       {message && (
         <div
-          className={`p-3.5 rounded-xl text-xs font-medium flex items-center gap-2 border shadow-xs animate-in fade-in duration-200 ${
+          className={`p-3.5 rounded-xl text-xs font-medium flex items-center gap-2 border shadow-xs ${
             message.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
               : "bg-rose-50 border-rose-200 text-rose-900"
@@ -224,80 +259,65 @@ export function AdminPortalClient({
         </div>
       )}
 
-      {/* Metric Cards Row */}
+      {/* Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {/* Pending Upgrades */}
         <div
-          onClick={() => setActiveTab("PENDING_UPGRADES")}
-          className={`p-3.5 rounded-xl border transition-all cursor-pointer shadow-xs ${
-            activeTab === "PENDING_UPGRADES"
-              ? "bg-amber-50 border-amber-300 ring-2 ring-amber-400/40"
-              : "bg-amber-50/40 border-amber-200 hover:bg-amber-50"
-          }`}
+          onClick={() => setActiveTab("REGISTRATION_REQUESTS")}
+          className="p-3.5 rounded-xl border bg-amber-50/70 border-amber-200 hover:bg-amber-50 cursor-pointer shadow-xs"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending Upgrades</span>
-            <Clock className="h-4 w-4 text-amber-600 animate-pulse" />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending Requests</span>
+            <Clock className="h-4 w-4 text-amber-600" />
           </div>
-          <strong className="text-2xl font-black text-amber-900 mt-1 block">
-            {pendingUpgrades.length}
-          </strong>
-          <span className="text-[10px] text-amber-700 block mt-0.5">منظوری کے منتظر کلینکس</span>
+          <strong className="text-2xl font-black text-amber-900 mt-1 block">{pendingCount}</strong>
+          <span className="text-[10px] text-amber-700 block mt-0.5">Awaiting approval</span>
         </div>
 
-        {/* Active Full Accounts */}
         <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Active Paid</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Approved Active</span>
           <strong className="text-2xl font-black text-emerald-900 mt-1 block">
             {doctors.filter((d) => d.accountStatus === "active").length}
           </strong>
-          <span className="text-[10px] text-emerald-700 block mt-0.5">مکمل فعال اکاؤنٹس</span>
+          <span className="text-[10px] text-emerald-700 block mt-0.5">Active workspaces</span>
         </div>
 
-        {/* Demo Trial Users */}
-        <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Demo Accounts</span>
-          <strong className="text-2xl font-black text-slate-900 mt-1 block">
-            {doctors.filter((d) => d.accountStatus === "demo" || !d.accountStatus).length}
+        <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/40 shadow-xs">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Suspended / Rejected</span>
+          <strong className="text-2xl font-black text-rose-900 mt-1 block">
+            {doctors.filter((d) => d.accountStatus === "suspended" || d.accountStatus === "rejected").length}
           </strong>
-          <span className="text-[10px] text-slate-500 block mt-0.5">ٹرائل ڈاکٹرز (5 Rx/day)</span>
+          <span className="text-[10px] text-rose-700 block mt-0.5">Access revoked</span>
         </div>
 
-        {/* Total Clinics */}
         <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Total Clinics</span>
-          <strong className="text-2xl font-black text-slate-900 mt-1 block">
-            {metrics.totalClinics}
-          </strong>
-          <span className="text-[10px] text-slate-500 block mt-0.5">رجسٹرڈ ہومیوپیتھک کلینکس</span>
+          <strong className="text-2xl font-black text-slate-900 mt-1 block">{metrics.totalClinics}</strong>
+          <span className="text-[10px] text-slate-500 block mt-0.5">Isolated tenants</span>
         </div>
 
-        {/* Prescriptions Issued */}
         <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Prescriptions</span>
-          <strong className="text-2xl font-black text-emerald-700 mt-1 block">
-            {metrics.totalPrescriptions}
-          </strong>
-          <span className="text-[10px] text-slate-500 block mt-0.5">کل جاری کردہ نسخہ جات</span>
+          <strong className="text-2xl font-black text-emerald-700 mt-1 block">{metrics.totalPrescriptions}</strong>
+          <span className="text-[10px] text-slate-500 block mt-0.5">Clinical records</span>
         </div>
       </div>
 
-      {/* Main Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
-          onClick={() => setActiveTab("PENDING_UPGRADES")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
-            activeTab === "PENDING_UPGRADES"
+          onClick={() => setActiveTab("REGISTRATION_REQUESTS")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[42px] ${
+            activeTab === "REGISTRATION_REQUESTS"
               ? "bg-amber-500 text-slate-950 shadow-xs"
               : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
           }`}
         >
-          <Clock className="h-4 w-4" />
-          <span>Pending Upgrade Requests ({pendingUpgrades.length})</span>
-          {pendingUpgrades.length > 0 && (
-            <span className="px-1.5 py-0.2 bg-rose-600 text-white rounded-full text-[10px] font-black">
-              {pendingUpgrades.length}
+          <FileCheck className="h-4 w-4" />
+          <span>Doctor Registration Requests ({requests.length})</span>
+          {pendingCount > 0 && (
+            <span className="px-1.5 py-0.5 bg-rose-600 text-white rounded-full text-[10px] font-black">
+              {pendingCount}
             </span>
           )}
         </button>
@@ -305,155 +325,199 @@ export function AdminPortalClient({
         <button
           type="button"
           onClick={() => setActiveTab("ALL_DOCTORS")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[44px] ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[42px] ${
             activeTab === "ALL_DOCTORS"
               ? "bg-slate-900 text-white shadow-xs"
               : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
           }`}
         >
           <Users className="h-4 w-4" />
-          <span>All Registered Doctors ({doctors.length})</span>
+          <span>All Practitioners ({doctors.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("AUDIT_LOGS")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all min-h-[42px] ${
+            activeTab === "AUDIT_LOGS"
+              ? "bg-indigo-700 text-white shadow-xs"
+              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+          }`}
+        >
+          <Activity className="h-4 w-4" />
+          <span>Immutable Audit Logs ({auditLogs.length})</span>
         </button>
       </div>
 
-      {/* ================= TAB 1: PENDING UPGRADES & PAYMENT GATE ================= */}
-      {activeTab === "PENDING_UPGRADES" && (
+      {/* TAB 1: DOCTOR REGISTRATION REQUESTS */}
+      {activeTab === "REGISTRATION_REQUESTS" && (
         <Card className="border-slate-200 shadow-xs overflow-hidden">
-          <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 bg-amber-50/50">
-            <CardTitle className="text-sm sm:text-base font-bold text-amber-950 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-600" />
-              Pending Demo-to-Paid Upgrade Requests ({pendingUpgrades.length})
+          <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 bg-amber-50/40">
+            <CardTitle className="text-sm sm:text-base font-bold text-slate-900">
+              Doctor Registration Requests
             </CardTitle>
-            <CardDescription className="text-xs text-amber-800/80">
-              Verify payment transaction ID and approve account to unlock unlimited prescriptions, clean A4 print, and live QR verification.
+            <CardDescription className="text-xs text-slate-600">
+              Review practitioner credentials, verification status, and approve or decline access atomically.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="p-3 sm:p-4 space-y-3">
-            {pendingUpgrades.map((doc) => {
-              const isLoading = loadingId === doc.id;
-              const currentPRef = paymentRefs[doc.id] !== undefined ? paymentRefs[doc.id] : doc.paymentReference || "";
-
-              return (
-                <div
-                  key={doc.id}
-                  className="p-4 rounded-xl border border-amber-200/80 bg-white hover:border-amber-300 transition-all space-y-3 shadow-xs"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-900 font-bold flex items-center justify-center shrink-0">
-                        {doc.name.charAt(0)}
-                      </div>
-                      <div>
-                        <strong className="text-sm font-bold text-slate-900 block">{doc.name}</strong>
-                        <p className="text-xs text-slate-500">
-                          {doc.clinicName} • {doc.qualification || "Homeopathic Physician"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs text-slate-600">
-                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                        Pending Approval
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {doc.upgradeRequestedAt ? formatDate(doc.upgradeRequestedAt) : "Just now"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Details Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg">
-                    <div>
-                      <span className="text-[10px] uppercase text-slate-400 font-bold block">Email & Phone</span>
-                      <p className="font-medium truncate">{doc.email}</p>
-                      <p className="text-slate-500">{doc.phone || "No phone"}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] uppercase text-slate-400 font-bold block">Activity Record</span>
-                      <p className="font-medium">{doc.totalPatients} Patients Registered</p>
-                      <p className="text-slate-500">{doc.totalPrescriptions} Prescriptions Issued</p>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] uppercase text-slate-400 font-bold block">Submitted Payment Ref</span>
-                      <p className="font-mono font-bold text-emerald-700 truncate">
-                        {doc.paymentReference || "Entered manually below"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Payment Reference Input & Action Buttons */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                    <div className="flex-1 flex items-center gap-2 max-w-md">
-                      <CreditCard className="h-4 w-4 text-slate-400 shrink-0" />
-                      <input
-                        type="text"
-                        value={currentPRef}
-                        onChange={(e) => setPaymentRefs({ ...paymentRefs, [doc.id]: e.target.value })}
-                        placeholder="Enter confirmed Txn ID / Bank Reference..."
-                        className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-500 font-mono"
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={isLoading}
-                        onClick={() => handleApproveUpgrade(doc.id, doc.name)}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold min-h-[38px] px-3.5"
-                      >
-                        <UserCheck className="h-3.5 w-3.5 mr-1" />
-                        Approve & Activate (منظور کریں)
-                      </Button>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isLoading}
-                        onClick={() => setRejectModalData({ doctorId: doc.id, doctorName: doc.name })}
-                        className="text-rose-700 hover:bg-rose-50 border-rose-200 text-xs font-bold min-h-[38px]"
-                      >
-                        <UserX className="h-3.5 w-3.5 mr-1" />
-                        Reject
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {pendingUpgrades.length === 0 && (
+          <CardContent className="p-0">
+            {requests.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-                <h4 className="text-sm font-bold text-slate-800">کوئی درخواست زیر التواء نہیں ہے</h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  تمام ڈاکٹرز کے اکاؤنٹس تصدیق شدہ ہیں یا کوئی نئی اپ گریڈ درخواست موصول نہیں ہوئی۔
-                </p>
+                <h4 className="text-sm font-bold text-slate-800">No registration requests submitted yet</h4>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[10.5px]">
+                    <tr>
+                      <th className="py-2.5 px-3">Doctor &amp; Clinic</th>
+                      <th className="py-2.5 px-3">Emails (Prof / Google)</th>
+                      <th className="py-2.5 px-3">Phone &amp; Reg. No</th>
+                      <th className="py-2.5 px-3">Verification</th>
+                      <th className="py-2.5 px-3">Submitted</th>
+                      <th className="py-2.5 px-3">Approval Status</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {requests.map((req) => {
+                      const isLoading = loadingId === req.doctorId;
+                      return (
+                        <tr key={req.id} className="hover:bg-slate-50/60">
+                          <td className="py-3 px-3">
+                            <strong className="font-bold text-slate-900 block">{req.fullName}</strong>
+                            <span className="text-[11px] text-slate-600 block">{req.clinicName}</span>
+                            <span className="text-[10px] text-slate-400 block">{req.qualifications || "—"}</span>
+                          </td>
+                          <td className="py-3 px-3 space-y-0.5">
+                            <p className="text-[11px] font-medium text-slate-800">{req.email}</p>
+                            <p className="text-[10px] text-slate-500">
+                              Google: {req.googleEmail || "Email/Password signup"}
+                            </p>
+                          </td>
+                          <td className="py-3 px-3 space-y-0.5">
+                            <p className="text-[11px] text-slate-700">{req.phone || "—"}</p>
+                            <p className="text-[10px] font-mono text-slate-500">{req.registrationNumber || "—"}</p>
+                          </td>
+                          <td className="py-3 px-3">
+                            {req.emailVerified ? (
+                              <Badge variant="success" className="text-[10px]">Email Verified</Badge>
+                            ) : (
+                              <Badge variant="warning" className="text-[10px]">Unverified</Badge>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap text-[11px] text-slate-500">
+                            {formatDate(req.submittedAt)}
+                          </td>
+                          <td className="py-3 px-3">
+                            {req.status === "APPROVED" ? (
+                              <Badge variant="success" className="text-[10px]">APPROVED</Badge>
+                            ) : req.status === "REJECTED" ? (
+                              <Badge variant="danger" className="text-[10px]">REJECTED</Badge>
+                            ) : req.status === "SUSPENDED" ? (
+                              <Badge variant="secondary" className="text-[10px]">SUSPENDED</Badge>
+                            ) : (
+                              <Badge variant="warning" className="text-[10px]">PENDING</Badge>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setViewApplication(req)}
+                                className="text-[11px] py-1 px-2"
+                              >
+                                <Eye className="h-3.5 w-3.5 mr-1" />
+                                View
+                              </Button>
+
+                              {req.status === "PENDING" || req.status === "REJECTED" ? (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() => handleApprove(req.doctorId, req.fullName)}
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] py-1 px-2 font-bold"
+                                >
+                                  <UserCheck className="h-3.5 w-3.5 mr-1" />
+                                  Approve
+                                </Button>
+                              ) : null}
+
+                              {req.status === "PENDING" ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() =>
+                                    setRejectModalData({ doctorId: req.doctorId, doctorName: req.fullName })
+                                  }
+                                  className="text-rose-700 border-rose-200 hover:bg-rose-50 text-[11px] py-1 px-2 font-bold"
+                                >
+                                  <UserX className="h-3.5 w-3.5 mr-1" />
+                                  Reject
+                                </Button>
+                              ) : null}
+
+                              {req.status === "APPROVED" ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() => handleSuspend(req.doctorId, req.fullName)}
+                                  className="text-amber-700 hover:bg-amber-50 text-[11px] py-1 px-2"
+                                >
+                                  Suspend
+                                </Button>
+                              ) : null}
+
+                              {req.status === "SUSPENDED" ? (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  disabled={isLoading}
+                                  onClick={() => handleReactivate(req.doctorId, req.fullName)}
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] py-1 px-2 font-bold"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                                  Reactivate
+                                </Button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* ================= TAB 2: ALL DOCTORS & CLINIC DIRECTORY ================= */}
+      {/* TAB 2: ALL DOCTORS & CLINICS */}
       {activeTab === "ALL_DOCTORS" && (
         <Card className="border-slate-200 shadow-xs overflow-hidden">
           <CardHeader className="py-3 px-4 border-b border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Users className="h-4 w-4 text-emerald-600" />
-                Registered Doctors & Clinics ({filteredDoctors.length})
+              <CardTitle className="text-sm font-bold text-slate-900">
+                All Practitioners ({filteredDoctors.length})
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Full platform directory and subscription lifecycle control
+                Complete tenant lifecycle management and RBAC status enforcement
               </CardDescription>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Search */}
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
@@ -461,27 +525,24 @@ export function AdminPortalClient({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search doctor, email, clinic..."
-                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-500 w-44 shadow-2xs"
+                  className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
                 />
               </div>
 
-              {/* Status Filter */}
               <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
                 {[
                   { key: "ALL", label: "All" },
                   { key: "active", label: "Active" },
-                  { key: "demo", label: "Demo" },
                   { key: "pending_approval", label: "Pending" },
+                  { key: "rejected", label: "Rejected" },
                   { key: "suspended", label: "Suspended" },
                 ].map((st) => (
                   <button
                     key={st.key}
                     type="button"
                     onClick={() => setStatusFilter(st.key)}
-                    className={`px-2 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                      statusFilter === st.key
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-600 hover:text-slate-900"
+                    className={`px-2 py-1 rounded-md font-semibold text-[11px] ${
+                      statusFilter === st.key ? "bg-slate-900 text-white" : "text-slate-600"
                     }`}
                   >
                     {st.label}
@@ -491,187 +552,221 @@ export function AdminPortalClient({
             </div>
           </CardHeader>
 
-          <CardContent className="p-0">
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[11px]">
-                  <tr>
-                    <th className="py-2.5 px-3">Doctor & Credentials</th>
-                    <th className="py-2.5 px-3">Clinic</th>
-                    <th className="py-2.5 px-3">Contact</th>
-                    <th className="py-2.5 px-3">Plan Status</th>
-                    <th className="py-2.5 px-3">Activity</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {filteredDoctors.map((doc) => {
-                    const isLoading = loadingId === doc.id;
-                    const isSuperAdmin = doc.role === "SUPER_ADMIN";
-
-                    return (
-                      <tr key={doc.id} className="hover:bg-slate-50/60">
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                                isSuperAdmin ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"
-                              }`}
-                            >
-                              {doc.name.charAt(0)}
-                            </div>
-                            <div>
-                              <strong className="font-bold text-slate-900 block text-xs">{doc.name}</strong>
-                              <span className="text-[11px] text-slate-500 block">
-                                {doc.qualification || "Homeopathic Physician"}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3">
-                          <span className="font-semibold text-slate-900 block truncate max-w-[140px]">
-                            {doc.clinicName}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-3 space-y-0.5">
-                          <p className="text-[11px] text-slate-700 truncate max-w-[130px]">{doc.email}</p>
-                          {doc.phone && <p className="text-[10px] text-slate-400">{doc.phone}</p>}
-                        </td>
-
-                        <td className="py-3 px-3">
-                          {isSuperAdmin ? (
-                            <Badge variant="warning" className="text-[10px]">Super Admin</Badge>
-                          ) : doc.accountStatus === "active" ? (
-                            <Badge variant="success" className="text-[10px]">Active Full Plan</Badge>
-                          ) : doc.accountStatus === "pending_approval" ? (
-                            <Badge variant="warning" className="text-[10px]">Pending Approval</Badge>
-                          ) : doc.accountStatus === "rejected" ? (
-                            <Badge variant="danger" className="text-[10px]">Rejected</Badge>
-                          ) : doc.accountStatus === "suspended" ? (
-                            <Badge variant="secondary" className="text-[10px]">Suspended</Badge>
-                          ) : (
-                            <Badge variant="warning" className="text-[10px]">
-                              Demo Trial
-                            </Badge>
-                          )}
-                        </td>
-
-                        <td className="py-3 px-3 whitespace-nowrap text-[11px] text-slate-600">
-                          <span>{doc.totalPatients} Patients</span>
-                          <span className="block text-slate-400">{doc.totalPrescriptions} Rx</span>
-                        </td>
-
-                        <td className="py-3 px-3 text-right">
-                          {isSuperAdmin ? (
-                            <span className="text-[11px] text-slate-400 italic">Primary Admin</span>
-                          ) : (
-                            <div className="flex items-center justify-end gap-1.5">
-                              {doc.accountStatus === "suspended" ? (
-                                <Button
-                                  variant="primary"
-                                  size="sm"
-                                  disabled={isLoading}
-                                  onClick={() => handleApproveUpgrade(doc.id, doc.name)}
-                                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] py-1 px-2 font-bold"
-                                >
-                                  Reinstate
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={isLoading}
-                                  onClick={() => handleSuspend(doc.id, doc.name)}
-                                  className="text-amber-700 hover:bg-amber-50 text-[11px] py-1 px-2"
-                                >
-                                  Suspend
-                                </Button>
-                              )}
-
-                              <button
+          <CardContent className="p-0 overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[11px]">
+                <tr>
+                  <th className="py-2.5 px-3">Doctor</th>
+                  <th className="py-2.5 px-3">Clinic</th>
+                  <th className="py-2.5 px-3">Email &amp; Reg No</th>
+                  <th className="py-2.5 px-3">Role / Status</th>
+                  <th className="py-2.5 px-3">Activity</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {filteredDoctors.map((doc) => {
+                  const isSuper = doc.role === "SUPER_ADMIN";
+                  const isLoading = loadingId === doc.id;
+                  return (
+                    <tr key={doc.id} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-3">
+                        <strong className="font-bold text-slate-900 block">{doc.name}</strong>
+                        <span className="text-[11px] text-slate-500 block">{doc.qualification || "Physician"}</span>
+                      </td>
+                      <td className="py-3 px-3">{doc.clinicName}</td>
+                      <td className="py-3 px-3">
+                        <p className="text-slate-800">{doc.email}</p>
+                        <p className="text-[10px] text-slate-400 font-mono">{doc.registrationNumber || "—"}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        {isSuper ? (
+                          <Badge variant="warning" className="text-[10px]">SUPER_ADMIN</Badge>
+                        ) : doc.accountStatus === "active" ? (
+                          <Badge variant="success" className="text-[10px]">APPROVED • ACTIVE</Badge>
+                        ) : doc.accountStatus === "rejected" ? (
+                          <Badge variant="danger" className="text-[10px]">REJECTED</Badge>
+                        ) : doc.accountStatus === "suspended" ? (
+                          <Badge variant="secondary" className="text-[10px]">SUSPENDED</Badge>
+                        ) : (
+                          <Badge variant="warning" className="text-[10px]">PENDING</Badge>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-[11px] text-slate-600">
+                        {doc.totalPatients} Patients • {doc.totalPrescriptions} Rx
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {isSuper ? (
+                          <span className="text-[11px] text-slate-400 italic">Protected Super Admin</span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            {doc.accountStatus === "active" ? (
+                              <Button
                                 type="button"
+                                variant="outline"
+                                size="sm"
                                 disabled={isLoading}
-                                onClick={() => handleDelete(doc.id, doc.name)}
-                                title="Delete Doctor"
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                onClick={() => handleSuspend(doc.id, doc.name)}
+                                className="text-amber-700 text-[11px] py-1 px-2"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Responsive Card List View */}
-            <div className="md:hidden divide-y divide-slate-100 p-3 space-y-3">
-              {filteredDoctors.map((doc) => {
-                const isSuperAdmin = doc.role === "SUPER_ADMIN";
-
-                return (
-                  <div key={doc.id} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-xs font-bold text-slate-900">{doc.name}</strong>
-                      {isSuperAdmin ? (
-                        <Badge variant="warning" className="text-[9px]">Super Admin</Badge>
-                      ) : doc.accountStatus === "active" ? (
-                        <Badge variant="success" className="text-[9px]">Active Plan</Badge>
-                      ) : (
-                        <Badge variant="warning" className="text-[9px]">
-                          {doc.accountStatus || "Demo"}
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="text-[11px] text-slate-600 space-y-0.5">
-                      <p><strong>Clinic: </strong>{doc.clinicName}</p>
-                      <p><strong>Email: </strong>{doc.email}</p>
-                      <p><strong>Activity: </strong>{doc.totalPatients} Patients • {doc.totalPrescriptions} Prescriptions</p>
-                    </div>
-
-                    {!isSuperAdmin && (
-                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-200">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleSuspend(doc.id, doc.name)}
-                          className="text-[11px] py-1 px-2.5 text-amber-700 min-h-[38px]"
-                        >
-                          Suspend
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDelete(doc.id, doc.name)}
-                          className="text-[11px] py-1 px-2.5 text-rose-700 min-h-[38px]"
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                                Suspend
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                disabled={isLoading}
+                                onClick={() => handleReactivate(doc.id, doc.name)}
+                                className="bg-emerald-600 text-white text-[11px] py-1 px-2"
+                              >
+                                Activate
+                              </Button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isLoading}
+                              onClick={() => handleDelete(doc.id, doc.name)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              title="Delete Practitioner"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </CardContent>
         </Card>
       )}
 
-      {/* Rejection Reason Modal */}
+      {/* TAB 3: IMMUTABLE AUDIT LOGS */}
+      {activeTab === "AUDIT_LOGS" && (
+        <Card className="border-slate-200 shadow-xs overflow-hidden">
+          <CardHeader className="py-3 px-4 border-b border-slate-100 bg-slate-50/70">
+            <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-indigo-600" />
+              Immutable Security Audit Log
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-500">
+              Append-only trail of authentication, bootstrap, registration approvals, suspensions, and access denials.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 text-slate-600 font-semibold uppercase border-b border-slate-200 text-[10.5px]">
+                <tr>
+                  <th className="py-2.5 px-3">Timestamp</th>
+                  <th className="py-2.5 px-3">Event Type</th>
+                  <th className="py-2.5 px-3">Outcome</th>
+                  <th className="py-2.5 px-3">Actor UID</th>
+                  <th className="py-2.5 px-3">Target UID</th>
+                  <th className="py-2.5 px-3">Metadata</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {auditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50/50">
+                    <td className="py-2.5 px-3 whitespace-nowrap text-[11px] text-slate-500">
+                      {new Date(log.createdAt).toLocaleString()}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[11px] text-slate-900">
+                      {log.eventType}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Badge
+                        variant={log.outcome === "SUCCESS" ? "success" : "danger"}
+                        className="text-[10px]"
+                      >
+                        {log.outcome}
+                      </Badge>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-[10.5px] text-slate-700">{log.actorUid}</td>
+                    <td className="py-2.5 px-3 font-mono text-[10.5px] text-slate-500">{log.targetUid || "—"}</td>
+                    <td className="py-2.5 px-3 font-mono text-[10px] text-slate-500 max-w-xs truncate">
+                      {log.metadata || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* VIEW APPLICATION MODAL */}
+      {viewApplication && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-black text-slate-900">Doctor Application Details</h3>
+              <button
+                type="button"
+                onClick={() => setViewApplication(null)}
+                className="text-slate-400 hover:text-slate-700 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Full Name</span>
+                <p className="font-bold text-slate-900">{viewApplication.fullName}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Qualifications</span>
+                <p className="font-semibold text-slate-800">{viewApplication.qualifications || "—"}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Professional Email</span>
+                <p className="text-slate-800">{viewApplication.email}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Google Account</span>
+                <p className="text-slate-800">{viewApplication.googleEmail || "Not Linked"}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Phone</span>
+                <p className="text-slate-800">{viewApplication.phone || "—"}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Registration Number</span>
+                <p className="font-mono text-slate-800">{viewApplication.registrationNumber || "—"}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Clinic Name</span>
+                <p className="font-semibold text-slate-900">{viewApplication.clinicName}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Country</span>
+                <p className="text-slate-800">{viewApplication.country || "—"}</p>
+              </div>
+              <div className="col-span-2">
+                <span className="text-[10px] uppercase font-bold text-slate-400">Clinic Address</span>
+                <p className="text-slate-800">{viewApplication.clinicAddress || "—"}</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setViewApplication(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REJECTION MODAL */}
       {rejectModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-rose-600" />
-                Reject Upgrade Request
+                Decline Doctor Application
               </h3>
               <button
                 type="button"
@@ -682,31 +777,24 @@ export function AdminPortalClient({
               </button>
             </div>
 
-            <form onSubmit={handleRejectUpgrade} className="space-y-3">
+            <form onSubmit={handleReject} className="space-y-3">
               <p className="text-xs text-slate-600">
-                براہ کرم ڈاکٹر <strong>{rejectModalData.doctorName}</strong> کی درخواست مسترد کرنے کی وجہ درج فرمائیں تاکہ ڈاکٹر کو رہنمائی مل سکے۔
+                Provide an audit-recorded rejection reason for <strong>{rejectModalData.doctorName}</strong>:
               </p>
-
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                  Rejection Reason (<span className="urdu-text text-[11px]">مسترد کرنے کی وجہ</span>) *
-                </label>
-                <textarea
-                  rows={3}
-                  value={rejectionReasonInput}
-                  onChange={(e) => setRejectionReasonInput(e.target.value)}
-                  placeholder="e.g. Transaction ID was invalid or payment not received in bank account."
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 focus:outline-none"
-                  required
-                />
-              </div>
-
+              <textarea
+                rows={3}
+                required
+                value={rejectionReasonInput}
+                onChange={(e) => setRejectionReasonInput(e.target.value)}
+                placeholder="e.g. Medical registration number could not be verified."
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-rose-500 outline-none"
+              />
               <div className="pt-2 flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setRejectModalData(null)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="danger" size="sm" className="font-bold">
-                  Confirm Rejection (مسترد کریں)
+                  Confirm Rejection
                 </Button>
               </div>
             </form>

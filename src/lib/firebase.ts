@@ -1,17 +1,24 @@
-import { initializeApp, getApps, getApp, FirebaseApp, deleteApp } from "firebase/app";
+import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import {
   getAuth,
   GoogleAuthProvider,
+  EmailAuthProvider,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  linkWithPopup,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
   updateProfile,
   signOut,
   User,
   Auth,
 } from "firebase/auth";
+import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from "firebase/app-check";
 
 export interface FirebaseClientConfig {
   apiKey: string;
@@ -23,51 +30,26 @@ export interface FirebaseClientConfig {
 }
 
 /**
- * In-memory runtime override cache for dynamic client updates without cleartext localStorage exposure
- */
-let runtimeFirebaseConfig: FirebaseClientConfig | null = null;
-
-/**
- * Retrieve active configuration safely from environment variables or in-memory runtime cache
+ * Retrieve active configuration strictly from NEXT_PUBLIC_FIREBASE_* environment variables.
+ * Never reads or persists configuration secrets in localStorage.
  */
 export function getActiveFirebaseConfig(): FirebaseClientConfig {
-  if (runtimeFirebaseConfig && runtimeFirebaseConfig.apiKey) {
-    return runtimeFirebaseConfig;
-  }
-
-  const apiKey = (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "").trim();
-  const authDomain = (
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "homeorx-4d877.firebaseapp.com"
-  ).trim();
-  const projectId = (
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "homeorx-4d877"
-  ).trim();
-  const storageBucket = (
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "homeorx-4d877.firebasestorage.app"
-  ).trim();
-  const messagingSenderId = (
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "650516803516"
-  ).trim();
-  const appId = (
-    process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:650516803516:web:13fc2a9068dbb1538f85b9"
-  ).trim();
-
   return {
-    apiKey,
-    authDomain,
-    projectId,
-    storageBucket,
-    messagingSenderId,
-    appId,
+    apiKey: (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "").trim(),
+    authDomain: (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim(),
+    projectId: (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "").trim(),
+    storageBucket: (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "").trim(),
+    messagingSenderId: (process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "").trim(),
+    appId: (process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "").trim(),
   };
 }
 
 /**
- * Checks if a live Firebase API Key has been configured
+ * Checks if a live Firebase Web Configuration is present in environment variables.
  */
 export function isFirebaseConfigured(): boolean {
   const config = getActiveFirebaseConfig();
-  if (!config.apiKey) return false;
+  if (!config.apiKey || !config.projectId || !config.authDomain) return false;
   if (
     config.apiKey === "NEXT_PUBLIC_FIREBASE_KEY_NOT_SET" ||
     config.apiKey.includes("DummyKey") ||
@@ -78,19 +60,7 @@ export function isFirebaseConfigured(): boolean {
   return true;
 }
 
-/**
- * Update runtime client configuration in-memory without cleartext localStorage exposure
- */
-export function saveClientFirebaseConfig(config: FirebaseClientConfig) {
-  runtimeFirebaseConfig = {
-    apiKey: (config.apiKey || "").trim(),
-    authDomain: (config.authDomain || `${config.projectId}.firebaseapp.com`).trim(),
-    projectId: (config.projectId || "homeorx-saas").trim(),
-    storageBucket: (config.storageBucket || `${config.projectId}.appspot.com`).trim(),
-    messagingSenderId: (config.messagingSenderId || "").trim(),
-    appId: (config.appId || "").trim(),
-  };
-}
+let appCheckInstance: AppCheck | null = null;
 
 /**
  * Initialize or retrieve the active Firebase App singleton
@@ -101,36 +71,36 @@ export function getOrInitFirebaseApp(): FirebaseApp {
   }
 
   const config = getActiveFirebaseConfig();
-  const safeApiKey = config.apiKey || "NEXT_PUBLIC_FIREBASE_KEY_NOT_SET";
-  const baseConfig = {
-    apiKey: safeApiKey,
-    authDomain: config.authDomain || "homeorx-4d877.firebaseapp.com",
-    projectId: config.projectId || "homeorx-4d877",
-    storageBucket: config.storageBucket || "homeorx-4d877.firebasestorage.app",
-    messagingSenderId: config.messagingSenderId || "650516803516",
-    appId: config.appId || "1:650516803516:web:13fc2a9068dbb1538f85b9",
-  };
+  const appInstance = initializeApp({
+    apiKey: config.apiKey || "NEXT_PUBLIC_FIREBASE_KEY_NOT_SET",
+    authDomain: config.authDomain || "unconfigured.firebaseapp.com",
+    projectId: config.projectId || "unconfigured",
+    storageBucket: config.storageBucket || undefined,
+    messagingSenderId: config.messagingSenderId || undefined,
+    appId: config.appId || undefined,
+  });
 
-  return initializeApp(baseConfig);
+  // Initialize Firebase App Check in browser when reCAPTCHA v3 site key is configured
+  const recaptchaSiteKey = (process.env.NEXT_PUBLIC_FIREBASE_APPCHECK_KEY || "").trim();
+  if (typeof window !== "undefined" && recaptchaSiteKey && !appCheckInstance) {
+    try {
+      appCheckInstance = initializeAppCheck(appInstance, {
+        provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch (err) {
+      console.warn("Firebase App Check initialization notice:", err);
+    }
+  }
+
+  return appInstance;
 }
 
-/**
- * Initialize Firebase Auth instance
- */
 export function getFirebaseAuth(): Auth {
-  const app = getOrInitFirebaseApp();
-  return getAuth(app);
+  const appInstance = getOrInitFirebaseApp();
+  return getAuth(appInstance);
 }
 
-/**
- * Export default app and auth singletons for backward compatibility
- */
-export const app: FirebaseApp = getOrInitFirebaseApp();
-export const auth: Auth = getFirebaseAuth();
-
-/**
- * Google Auth Provider configuration
- */
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: "select_account",
@@ -141,7 +111,7 @@ googleProvider.setCustomParameters({
  */
 export async function signInWithGooglePopup(): Promise<User> {
   if (!isFirebaseConfigured()) {
-    const error: any = new Error("FIREBASE_NOT_CONFIGURED");
+    const error: any = new Error("Firebase Authentication is not configured.");
     error.code = "auth/api-key-not-configured";
     throw error;
   }
@@ -151,11 +121,11 @@ export async function signInWithGooglePopup(): Promise<User> {
 }
 
 /**
- * Sign in with Google Redirect (Bypasses all browser pop-up blockers)
+ * Sign in with Google Redirect (Fallback when browser blocks popups)
  */
 export async function signInWithGoogleRedirect(): Promise<void> {
   if (!isFirebaseConfigured()) {
-    const error: any = new Error("FIREBASE_NOT_CONFIGURED");
+    const error: any = new Error("Firebase Authentication is not configured.");
     error.code = "auth/api-key-not-configured";
     throw error;
   }
@@ -164,7 +134,7 @@ export async function signInWithGoogleRedirect(): Promise<void> {
 }
 
 /**
- * Check if the user is returning from a Google Redirect authentication flow
+ * Check returning redirect authentication result from Google OAuth
  */
 export async function checkRedirectLoginResult(): Promise<User | null> {
   if (!isFirebaseConfigured()) return null;
@@ -181,46 +151,103 @@ export async function checkRedirectLoginResult(): Promise<User | null> {
 /**
  * Sign in with Email and Password via Firebase
  */
-export async function signInWithEmail(email: string, pass: string): Promise<User | null> {
+export async function signInWithEmail(email: string, pass: string): Promise<User> {
   if (!isFirebaseConfigured()) {
-    return null;
+    const error: any = new Error("Firebase Authentication is not configured.");
+    error.code = "auth/api-key-not-configured";
+    throw error;
   }
-  try {
-    const authInstance = getFirebaseAuth();
-    const result = await signInWithEmailAndPassword(authInstance, email, pass);
-    return result.user;
-  } catch (err: any) {
-    if (err?.code === "auth/api-key-not-valid" || err?.code === "auth/invalid-api-key") {
-      return null;
-    }
-    throw err;
-  }
+  const authInstance = getFirebaseAuth();
+  const result = await signInWithEmailAndPassword(authInstance, email, pass);
+  return result.user;
 }
 
 /**
- * Sign up with Email and Password via Firebase
+ * Sign up with Email and Password via Firebase and immediately send verification email
  */
 export async function signUpWithEmail(
   email: string,
   pass: string,
   displayName?: string
-): Promise<User | null> {
+): Promise<User> {
   if (!isFirebaseConfigured()) {
-    return null;
+    const error: any = new Error("Firebase Authentication is not configured.");
+    error.code = "auth/api-key-not-configured";
+    throw error;
   }
-  try {
-    const authInstance = getFirebaseAuth();
-    const result = await createUserWithEmailAndPassword(authInstance, email, pass);
-    if (displayName && result.user) {
-      await updateProfile(result.user, { displayName });
-    }
-    return result.user;
-  } catch (err: any) {
-    if (err?.code === "auth/api-key-not-valid" || err?.code === "auth/invalid-api-key") {
-      return null;
-    }
-    throw err;
+  const authInstance = getFirebaseAuth();
+  const result = await createUserWithEmailAndPassword(authInstance, email, pass);
+  if (displayName && result.user) {
+    await updateProfile(result.user, { displayName });
   }
+  if (result.user && !result.user.emailVerified) {
+    await sendEmailVerification(result.user);
+  }
+  return result.user;
+}
+
+/**
+ * Resend Firebase email verification link for current user
+ */
+export async function resendCurrentUserVerification(): Promise<void> {
+  const authInstance = getFirebaseAuth();
+  if (!authInstance.currentUser) {
+    throw new Error("No active authentication session to verify.");
+  }
+  await sendEmailVerification(authInstance.currentUser);
+}
+
+/**
+ * Send password reset email via Firebase Authentication
+ */
+export async function sendFirebasePasswordReset(email: string): Promise<void> {
+  if (!isFirebaseConfigured()) {
+    throw new Error("Firebase Authentication is not configured.");
+  }
+  const authInstance = getFirebaseAuth();
+  await sendPasswordResetEmail(authInstance, email.trim().toLowerCase());
+}
+
+/**
+ * Link Google OAuth provider to the currently signed-in email/password Firebase user
+ */
+export async function linkGoogleToCurrentUser(): Promise<User> {
+  const authInstance = getFirebaseAuth();
+  if (!authInstance.currentUser) {
+    throw new Error("Please sign in first before linking a Google account.");
+  }
+  const res = await linkWithPopup(authInstance.currentUser, googleProvider);
+  return res.user;
+}
+
+/**
+ * Reauthenticate current Firebase user prior to sensitive administrative actions
+ */
+export async function reauthenticateCurrentUser(password?: string): Promise<string> {
+  const authInstance = getFirebaseAuth();
+  const user = authInstance.currentUser;
+  if (!user) {
+    throw new Error("No active Firebase session.");
+  }
+  const usesPassword = user.providerData.some((p) => p.providerId === "password");
+  if (usesPassword && password && user.email) {
+    const cred = EmailAuthProvider.credential(user.email, password);
+    await reauthenticateWithCredential(user, cred);
+  } else {
+    await reauthenticateWithPopup(user, googleProvider);
+  }
+  return user.getIdToken(true);
+}
+
+/**
+ * Retrieve fresh Firebase ID token for backend verification
+ */
+export async function getCurrentIdToken(forceRefresh = true): Promise<string | null> {
+  if (!isFirebaseConfigured()) return null;
+  const authInstance = getFirebaseAuth();
+  const user = authInstance.currentUser;
+  if (!user) return null;
+  return user.getIdToken(forceRefresh);
 }
 
 /**

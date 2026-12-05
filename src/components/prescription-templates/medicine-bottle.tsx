@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
+import { formatBottleMedicineLabel } from "@/lib/medicine-abbreviation";
 
 export type BottleVariant =
   | "reckeweg"
@@ -20,6 +21,83 @@ const ALL_VARIANTS: BottleVariant[] = [
   "masood-biochemic",
 ];
 
+const BOTTLE_VARIANT_CONFIG: Record<
+  BottleVariant,
+  {
+    src: string;
+    altSuffix: string;
+    top: string;
+    left: string;
+    width: string;
+    curvePath: string;
+    potencyColor: string;
+  }
+> = {
+  reckeweg: {
+    src: "/images/homeo-bottle-reckeweg-transparent.webp",
+    altSuffix: "Homeopathic Medicine Bottle",
+    top: "69.0%",
+    left: "50%",
+    width: "70%",
+    curvePath: "M 3,10 Q 50,12.8 97,10",
+    potencyColor: "#1e3a8a",
+  },
+  schwabe: {
+    src: "/images/homeo-bottle-schwabe-dilution-transparent.webp",
+    altSuffix: "Dr. Willmar Schwabe Dilution Bottle",
+    top: "69.0%",
+    left: "52%",
+    width: "74%",
+    curvePath: "M 3,10 Q 50,12.5 97,10",
+    potencyColor: "#b91c1c",
+  },
+  "schwabe-tincture": {
+    src: "/images/homeo-bottle-schwabe-tincture-transparent.webp",
+    altSuffix: "Dr. Willmar Schwabe Mother Tincture Bottle",
+    top: "65.0%",
+    left: "52%",
+    width: "72%",
+    curvePath: "M 3,10 Q 50,12.5 97,10",
+    potencyColor: "#b91c1c",
+  },
+  "schwabe-biochemic": {
+    src: "/images/homeo-bottle-schwabe-biochemic-transparent.webp",
+    altSuffix: "Dr. Willmar Schwabe Biochemic Bottle",
+    top: "66.5%",
+    left: "52%",
+    width: "74%",
+    curvePath: "M 3,10 Q 50,12.5 97,10",
+    potencyColor: "#0284c7",
+  },
+  "masood-tincture": {
+    src: "/images/homeo-bottle-masood-tincture-transparent.webp",
+    altSuffix: "Masood Mother Tincture Bottle",
+    top: "68.5%",
+    left: "50%",
+    width: "68%",
+    curvePath: "M 3,10 Q 50,12.5 97,10",
+    potencyColor: "#0f766e",
+  },
+  "masood-dilution": {
+    src: "/images/homeo-bottle-masood-dilution-transparent.webp",
+    altSuffix: "Masood Dilution Bottle",
+    top: "66.0%",
+    left: "47%",
+    width: "68%",
+    curvePath: "M 3,10 Q 50,13.0 97,10",
+    potencyColor: "#15803d",
+  },
+  "masood-biochemic": {
+    src: "/images/homeo-bottle-masood-biochemic-transparent.webp",
+    altSuffix: "Masood Biochemic Bottle",
+    top: "67.5%",
+    left: "46%",
+    width: "68%",
+    curvePath: "M 3,10 Q 50,13.2 97,10",
+    potencyColor: "#b45309",
+  },
+};
+
 export function getDefaultBottleVariant(
   potency?: string | null,
   form?: string | null,
@@ -28,7 +106,6 @@ export function getDefaultBottleVariant(
   const pot = (potency || "").toLowerCase();
   const f = (form || "").toLowerCase();
 
-  // 1. Mother Tincture / Q / MT / Ø
   if (
     pot.includes("q") ||
     pot.includes("ø") ||
@@ -42,7 +119,6 @@ export function getDefaultBottleVariant(
     return "schwabe-tincture";
   }
 
-  // 2. Biochemic / 6X / 12X / Tablets
   if (
     pot.includes("x") ||
     pot.includes("bio") ||
@@ -56,12 +132,10 @@ export function getDefaultBottleVariant(
     return "schwabe-biochemic";
   }
 
-  // 3. Masood Green-Cap Dilution
   if (f.includes("masood") || f.includes("local") || f.includes("green")) {
     return "masood-dilution";
   }
 
-  // 4. Explicit German Brand preferences
   if (f.includes("schwabe")) {
     return "schwabe";
   }
@@ -69,7 +143,6 @@ export function getDefaultBottleVariant(
     return "reckeweg";
   }
 
-  // 5. Alternate aesthetically across imported German and local styles if index is provided
   if (typeof index === "number") {
     const cycle: BottleVariant[] = [
       "schwabe",
@@ -82,7 +155,6 @@ export function getDefaultBottleVariant(
     return cycle[index % cycle.length];
   }
 
-  // 6. Standard German Dilutions fallback
   return "schwabe";
 }
 
@@ -104,6 +176,7 @@ export function getBrandDisplayName(variant: BottleVariant): string {
 
 interface MedicineBottleProps {
   medicineName: string;
+  abbreviation?: string | null;
   potency: string;
   variant?: BottleVariant;
   form?: string;
@@ -114,51 +187,34 @@ interface MedicineBottleProps {
 }
 
 interface TypographyResult {
-  nameSize: number;
+  svgNameSize: number;
   potencySize: number;
 }
 
 /**
- * Dynamically computes pixel-accurate typography for bottle labels to guarantee
- * that remedy names and potencies fit strictly within the bottle's white label area
- * without horizontal overflow or awkward wrapping.
+ * Computes single-line SVG viewBox typography for bottle labels so the abbreviated medicine name
+ * fits strictly inside the 94-unit curved textPath (x=3..97) without clipping on either edge.
  */
-function getLabelTypography(
-  cleanName: string,
+function getSingleLineLabelTypography(
+  labelText: string,
   fontScale: number
 ): TypographyResult {
-  const words = cleanName.trim().split(/\s+/);
-  const maxWordLen = Math.max(...words.map((w) => w.length), 0);
-  const totalLen = cleanName.length;
+  const len = Math.max(labelText.length, 1);
+  // 84 viewBox units of safe text width inside 94-unit curved path (leaves ~5 units margin each side)
+  const svgNameSize = Number(Math.max(8.5, Math.min(14.5, 84 / (len * 0.64))).toFixed(1));
 
-  // Comfortable available width inside label with generous breathing margins
-  const availableWidth = 32;
-  const charFactor = 0.52;
-
-  // Precise sizing calculation
-  let ideal = availableWidth / (Math.max(maxWordLen, 1) * charFactor);
-
-  if (totalLen > 20) {
-    ideal = Math.min(ideal, (availableWidth * 1.6) / (totalLen * charFactor));
-  }
-
-  // Refined upper and lower bounds so labels are consistently bold and crisp across all brands
-  const maxFont = 5.4;
-  const minFont = 3.6;
-  const nameSize = Math.max(minFont, Math.min(maxFont, ideal)) * fontScale;
-
-  // Balanced potency font size
   const potBase = 4.8;
-  const potencySize = Math.max(3.8, potBase * fontScale);
+  const potencySize = Math.max(3.7, potBase * fontScale);
 
   return {
-    nameSize: Number(nameSize.toFixed(1)),
+    svgNameSize,
     potencySize: Number(potencySize.toFixed(1)),
   };
 }
 
 export function MedicineBottle({
   medicineName,
+  abbreviation,
   potency,
   variant,
   form,
@@ -167,18 +223,13 @@ export function MedicineBottle({
   className = "",
   showBrand = true,
 }: MedicineBottleProps) {
+  const curveId = useId();
   const initialVariant = variant || getDefaultBottleVariant(potency, form, index);
   const [activeVariant, setActiveVariant] = useState<BottleVariant>(initialVariant);
 
-  // Clean remedy name for label
   const cleanName = (medicineName || "REMEDY").trim();
   const cleanPotency = (potency || "200C").trim();
 
-  // Parse remedy name if it has multiple words
-  const words = cleanName.split(/\s+/);
-  const isMultiWord = words.length > 1;
-
-  // Compact, proportional sizes to maximize vertical space for multiple prescribed remedies
   const sizeClasses =
     size === "xs"
       ? "w-[30px] sm:w-[34px] h-[48px] sm:h-[54px]"
@@ -191,8 +242,15 @@ export function MedicineBottle({
   const fontScale =
     size === "xs" ? 0.70 : size === "sm" ? 0.78 : size === "lg" ? 1.05 : 0.86;
 
-  // Uniform typography across all brands for consistent bold contrast
-  const typo = getLabelTypography(cleanName, fontScale);
+  const labelText = formatBottleMedicineLabel({
+    medicineName: cleanName,
+    manualAbbreviation: abbreviation,
+    maxWidthPx: 32 * fontScale,
+    fontSizePx: 3.8 * fontScale,
+  });
+
+  const typo = getSingleLineLabelTypography(labelText, fontScale);
+  const cfg = BOTTLE_VARIANT_CONFIG[activeVariant];
 
   const handleNextVariant = () => {
     const curIdx = ALL_VARIANTS.indexOf(activeVariant);
@@ -206,296 +264,57 @@ export function MedicineBottle({
       title="Click to cycle bottle styles (Schwabe Dilution • Masood Dilution • Schwabe Tincture • Masood Tincture • Schwabe Tablets • Masood Tablets)"
       onClick={handleNextVariant}
     >
-      {/* Bottle Container with Crisp Drop-Shadow */}
       <div
         className={`relative ${sizeClasses} flex items-center justify-center transition-transform duration-200 group-hover:scale-105`}
       >
-        {/* 1. GERMAN: Dr. Reckeweg Amber Dropper Bottle (Fallback) */}
-        {activeVariant === "reckeweg" && (
-          <>
-            <img
-              src="/images/homeo-bottle-reckeweg-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Homeopathic Medicine Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "69.0%",
-                left: "50%",
-                width: "70%",
-                maxWidth: "70%",
-                transform: "translate(-50%, -50%)",
-              }}
+        <img
+          src={cfg.src}
+          alt={`${cleanName} ${cleanPotency} ${cfg.altSuffix}`}
+          className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
+        />
+        <div
+          className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
+          style={{
+            top: cfg.top,
+            left: cfg.left,
+            width: cfg.width,
+            maxWidth: cfg.width,
+            transform: "translate(-50%, -50%)",
+          }}
+        >
+          {/* Subtle cylindrical curvature following bottle label surface */}
+          <svg
+            viewBox="0 0 100 18"
+            className="w-full h-auto overflow-visible block"
+            aria-hidden="true"
+          >
+            <defs>
+              <path id={curveId} d={cfg.curvePath} fill="none" />
+            </defs>
+            <text
+              data-testid="bottle-medicine-label"
+              fill="#020617"
+              fontWeight="900"
+              fontFamily="var(--font-sans), Manrope, Arial, sans-serif"
+              fontSize={typo.svgNameSize}
+              letterSpacing="-0.2"
             >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
+              <textPath
+                href={`#${curveId}`}
+                startOffset="50%"
+                textAnchor="middle"
               >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#1e3a8a] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 2. GERMAN: Dr. Willmar Schwabe 10ml Dilution (Front-Facing) */}
-        {activeVariant === "schwabe" && (
-          <>
-            <img
-              src="/images/homeo-bottle-schwabe-dilution-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Dr. Willmar Schwabe Dilution Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "69.0%",
-                left: "50%",
-                width: "74%",
-                maxWidth: "74%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#b91c1c] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 3. GERMAN: Dr. Willmar Schwabe 20ml Mother Tincture (Front-Facing) */}
-        {activeVariant === "schwabe-tincture" && (
-          <>
-            <img
-              src="/images/homeo-bottle-schwabe-tincture-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Dr. Willmar Schwabe Mother Tincture Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "63.0%",
-                left: "50%",
-                width: "72%",
-                maxWidth: "72%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#b91c1c] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 4. GERMAN: Dr. Willmar Schwabe 20g Biochemic Tablets (Front-Facing) */}
-        {activeVariant === "schwabe-biochemic" && (
-          <>
-            <img
-              src="/images/homeo-bottle-schwabe-biochemic-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Dr. Willmar Schwabe Biochemic Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "67.0%",
-                left: "50%",
-                width: "74%",
-                maxWidth: "74%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#0284c7] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 5. LOCAL: Dr. Masood Mother Tincture 30ml (White Ribbed Cap) */}
-        {activeVariant === "masood-tincture" && (
-          <>
-            <img
-              src="/images/homeo-bottle-masood-tincture-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Masood Mother Tincture Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "67.0%",
-                left: "50%",
-                width: "66%",
-                maxWidth: "66%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#0f766e] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 6. LOCAL: Dr. Masood Dilution (Green Cap) */}
-        {activeVariant === "masood-dilution" && (
-          <>
-            <img
-              src="/images/homeo-bottle-masood-dilution-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Masood Dilution Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "64.0%",
-                left: "50%",
-                width: "66%",
-                maxWidth: "66%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#15803d] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 7. LOCAL: Dr. Masood Biochemic / Tablets 20gm (Yellow Cap) */}
-        {activeVariant === "masood-biochemic" && (
-          <>
-            <img
-              src="/images/homeo-bottle-masood-biochemic-transparent.webp"
-              alt={`${cleanName} ${cleanPotency} Masood Biochemic Bottle`}
-              className="w-full h-full object-contain filter drop-shadow-[0_2px_5px_rgba(0,0,0,0.18)]"
-            />
-            <div
-              className="absolute flex flex-col items-center justify-center text-center px-0.5 pointer-events-none overflow-hidden select-none"
-              style={{
-                top: "67.5%",
-                left: "50%",
-                width: "65%",
-                maxWidth: "65%",
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              <div
-                className="w-full max-w-full overflow-hidden flex flex-col items-center justify-center font-black text-slate-950 tracking-tight leading-[0.98] font-sans"
-                style={{ fontSize: `${typo.nameSize}px` }}
-              >
-                {isMultiWord ? (
-                  <>
-                    <span className="block w-full max-w-full truncate">{words[0]}</span>
-                    <span className="block w-full max-w-full truncate">{words.slice(1).join(" ")}</span>
-                  </>
-                ) : (
-                  <span className="block w-full max-w-full truncate">{cleanName}</span>
-                )}
-              </div>
-              <span
-                className="font-black text-[#b45309] tracking-wider leading-none mt-[1px] block font-sans truncate max-w-full w-full"
-                style={{ fontSize: `${typo.potencySize}px` }}
-              >
-                {cleanPotency}
-              </span>
-            </div>
-          </>
-        )}
+                {labelText}
+              </textPath>
+            </text>
+          </svg>
+          <span
+            className="font-black tracking-wider leading-none -mt-[1px] block font-sans truncate max-w-full w-full"
+            style={{ fontSize: `${typo.potencySize}px`, color: cfg.potencyColor }}
+          >
+            {cleanPotency}
+          </span>
+        </div>
       </div>
       {showBrand && (
         <span

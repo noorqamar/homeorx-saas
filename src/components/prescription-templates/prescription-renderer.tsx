@@ -2,6 +2,50 @@
 
 import React from "react";
 import { formatDate } from "@/lib/utils";
+import { containsUrdu } from "@/lib/urdu-text";
+
+function RxHeaderMark() {
+  return (
+    <span
+      className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-gradient-to-br from-amber-300/25 via-amber-400/15 to-amber-500/10 border border-amber-300/75 shadow-sm ring-1 ring-amber-200/25 shrink-0"
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 32 28"
+        className="h-4.5 w-4.5 text-amber-300"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        {/* Classic medical serif Rx monogram */}
+        <path
+          d="M5.5 6h2.2v14.5M5.5 6h6.4c2.9 0 4.8 1.55 4.8 4.05 0 2.35-1.75 3.8-4.4 4.05H7.7"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M11.6 14.1l9.8 10.2"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14.2 24.1l7.4-6.9"
+          stroke="currentColor"
+          strokeWidth="2.15"
+          strokeLinecap="round"
+        />
+        <path
+          d="M5.2 20.5h4.5"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  );
+}
 import { PrescriptionVerificationBadge } from "./qr-code";
 import { MedicineBottle } from "./medicine-bottle";
 import { TEMPLATE_PRESETS, type TemplatePresetId } from "./template-presets";
@@ -15,6 +59,7 @@ import {
   ClipboardList,
   FlaskConical,
   Leaf,
+  MapPin,
 } from "lucide-react";
 
 // Helper to cleanly parse bilingual data into Line 1 (English) and Line 2 (Urdu)
@@ -46,14 +91,28 @@ function parseBilingual(text?: string | null): { en: string; ur: string } {
   return { en: clean, ur: "" };
 }
 
+/**
+ * Removes administrative role suffixes (e.g. "(Super Admin)") and leading "Dr." prefix
+ * so clinical prescriptions display only the clean doctor name below "HOMEOPATHIC DOCTOR".
+ */
+export function formatClinicalDoctorName(rawName?: string | null): string {
+  const clean = (rawName || "")
+    .replace(/\s*\((?:super\s*admin|platform\s*admin|admin)\)\s*$/i, "")
+    .replace(/^\s*dr\.?\s+/i, "")
+    .trim();
+  return clean || "Noor ul Qamar";
+}
+
 export function PrescriptionRenderer({
   rx,
   preset = "sage",
   showVerification = true,
+  fixedA4 = false,
 }: {
   rx: any;
   preset?: TemplatePresetId;
   showVerification?: boolean;
+  fixedA4?: boolean;
 }) {
   const tenant = rx.tenant || {};
   const doctor = rx.doctor || {};
@@ -69,10 +128,12 @@ export function PrescriptionRenderer({
   const clinicTheme = {
     clinicName: tenant.clinicName || tenant.name || "FAZAL E NOOR HOMEOPATHIC CLINIC",
     tagline: tenant.tagline || "Gentle. Natural. Effective.",
-    doctorName: doctor.name || tenant.doctorName || "Dr. Noor ul Qamar",
+    doctorName: formatClinicalDoctorName(
+      doctor.name || tenant.doctorName || "Dr. Noor ul Qamar"
+    ),
     credentials: doctor.qualification || tenant.credentials || "DHMS, RHMP",
     regNo: doctor.registrationNumber || tenant.regNo || "HOM-REG-2026-8942",
-    phone: tenant.phone || "0300-1234567",
+    phone: doctor.phone || tenant.phone || "0300-1234567",
     email: tenant.email || "clinic@homeorx.health",
     address: tenant.address || "Main Medical Boulevard, Health City",
     logoUrl: tenant.logo || "",
@@ -121,69 +182,72 @@ export function PrescriptionRenderer({
   // Format complaints
   const complaintLines = rx.chiefComplaint
     ? rx.chiefComplaint.split("\n").filter((l: string) => l.trim().length > 0)
-    : [
-        "Right knee pain, backache worse after rest.",
-        "Stiffness on initial motion, relieved by continuous walking.",
-        "Pain aggravated in cold damp weather.",
-      ];
+    : [];
 
-  // Advice lines
+  // Advice lines (normalize legacy Urdu phrasing automatically)
   const rawAdvice = rx.generalInstructions
-    ? rx.generalInstructions.split("\n").filter((l: string) => l.trim().length > 0)
-    : [
-        "Warm compresses allowed. Avoid exposure to cold wet rain.",
-        "Gentle mobility exercises as tolerated.",
-        "Maintain good posture and stay well hydrated.",
-      ];
+    ? rx.generalInstructions
+        .split("\n")
+        .filter((l: string) => l.trim().length > 0)
+        .map((l: string) =>
+          l
+            .replace(/گولیاں ننگے ہاتھ نہ لگائیں/g, "گولیوں کو ننگے ہاتھ نہ لگائیں")
+            .replace(/زبان پر چوسیں/g, "زبان پر رکھ کے چوسیں")
+        )
+    : [];
+
+  // Dynamic Doctor-Selected Clinical Factors & Investigations (empty unless selected)
+  const aggravatingFactors: Array<{ name: string; category?: string | null }> =
+    Array.isArray(rx.aggravatingFactors) ? rx.aggravatingFactors : [];
+  const relievingFactors: Array<{ name: string; category?: string | null }> =
+    Array.isArray(rx.relievingFactors) ? rx.relievingFactors : [];
+  const investigations: Array<{ name: string; category?: string | null; notes?: string | null }> =
+    Array.isArray(rx.investigations) ? rx.investigations : [];
+  const hasRightColumnContent =
+    aggravatingFactors.length > 0 ||
+    relievingFactors.length > 0 ||
+    rawAdvice.length > 0 ||
+    investigations.length > 0;
 
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
     <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
-      <div className="flex flex-col sm:flex-row items-center sm:items-center justify-between gap-2.5 sm:gap-4 print:flex-row print:items-center print:justify-between">
-        {/* Left: Clinic Emblem & Title */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 w-full sm:w-auto sm:flex-1 min-w-0 justify-center sm:justify-start text-center sm:text-left print:justify-start print:text-left">
-          {clinicTheme.logoUrl ? (
-            <img
-              src={clinicTheme.logoUrl}
-              alt="Clinic Logo"
-              className="h-11 w-11 sm:h-16 sm:w-16 object-contain shrink-0 print:h-16 print:w-16"
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center shrink-0">
-              <div className="h-11 w-11 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-emerald-800 via-teal-700 to-emerald-600 p-0.5 shadow-md flex items-center justify-center border-2 border-emerald-900 print:h-14 print:w-14">
-                <div className="h-full w-full rounded-full bg-white flex flex-col items-center justify-center p-1 text-center">
-                  <div className="relative">
-                    <Leaf className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600 -top-1" />
-                    <div className="h-2.5 w-6 sm:h-3 sm:w-7 bg-emerald-900 rounded-b-full mx-auto -mt-1" />
-                  </div>
-                  <span className="text-[7px] sm:text-[8px] font-black text-emerald-950 tracking-wider font-serif">
-                    FNH
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
+      <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-center gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
+        {/* Left: Clinic Title, Tagline & Timings (Extreme Left, No Divider Line) */}
+        <div className={fixedA4 ? "min-w-0 text-left" : "w-full sm:w-auto min-w-0 text-center sm:text-left print:text-left"}>
           <div className="space-y-0.5 min-w-0">
-            <h1 className="text-sm sm:text-2xl font-black text-emerald-950 tracking-tight font-serif uppercase leading-tight print:text-2xl">
+            <h1 className="text-sm sm:text-[18px] font-black text-emerald-950 tracking-tight font-serif uppercase leading-tight print:text-[18px]">
               {clinicTheme.clinicName}
             </h1>
-            <div className="hidden sm:flex items-center gap-2 pt-0.5 print:flex">
-              <div className="h-px bg-emerald-700 flex-1 max-w-[80px]" />
-              <span className="text-emerald-800 text-[10px] select-none font-serif">❧ • ❧</span>
-              <div className="h-px bg-emerald-700 flex-1 max-w-[80px]" />
-            </div>
-            <p className="text-[9.5px] sm:text-[11px] text-slate-700 font-bold tracking-wide italic print:text-[11px]">
+            <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic print:text-[10px]">
               {clinicTheme.tagline}
             </p>
+            {clinicTheme.timings && (
+              <div className="flex items-center justify-center sm:justify-start gap-1 text-[8.5px] sm:text-[9px] text-emerald-900 font-semibold pt-0.5 print:justify-start print:text-[9px]">
+                <Clock className="h-3 w-3 text-emerald-700 shrink-0" />
+                <span>{clinicTheme.timings}</span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Doctor Avatar Photo & Credentials */}
-        <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0 justify-center sm:justify-end text-center sm:text-right border-t sm:border-t-0 border-slate-200 pt-2 sm:pt-0 print:border-t-0 print:pt-0 print:justify-end print:text-right">
-          <div className="space-y-0.5 text-center sm:text-right print:text-right">
-            <div className="flex items-center justify-center sm:justify-end gap-2 print:justify-end">
-              <h2 className="text-xs sm:text-lg font-black text-slate-900 font-serif leading-tight print:text-lg">
+        {/* Center: Official Homeopathy Emblem (True Horizontal Center) */}
+        <div className="flex items-center justify-center justify-self-center shrink-0">
+          <img
+            src="/images/homeopathy-center-emblem.png"
+            alt="Homeopathy Emblem — Similia Similibus Curentur"
+            className="h-14 w-14 sm:h-[74px] sm:w-[74px] object-contain shrink-0 print:h-[74px] print:w-[74px]"
+          />
+        </div>
+
+        {/* Right: Doctor Title & Credentials */}
+        <div className="flex items-center w-full sm:w-auto shrink-0 justify-start sm:justify-end justify-self-center sm:justify-self-end text-left border-t sm:border-t-0 border-slate-200 pt-2 sm:pt-0 print:border-t-0 print:pt-0 print:justify-end print:justify-self-end">
+          <div className="space-y-0.5 text-left">
+            <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight">
+              Homeopathic Doctor
+            </p>
+            <div className="flex items-center justify-start gap-2">
+              <h2 className="text-xl sm:text-[26px] font-black text-slate-900 font-serif leading-tight print:text-[26px]">
                 {clinicTheme.doctorName}
               </h2>
               {totalPages > 1 && (
@@ -192,32 +256,17 @@ export function PrescriptionRenderer({
                 </span>
               )}
             </div>
-            <div className="hidden sm:flex items-center justify-end gap-1.5 print:flex">
-              <div className="h-px bg-slate-400 w-12" />
-              <span className="text-slate-500 text-[8px]">❧</span>
-              <div className="h-px bg-slate-400 w-12" />
+            <div className="hidden sm:flex items-center w-full gap-1.5 print:flex">
+              <div className="h-px bg-slate-400 flex-1" />
+              <span className="text-slate-500 text-[8px] shrink-0">❧</span>
+              <div className="h-px bg-slate-400 flex-1" />
             </div>
-            <p className="text-[9px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider print:text-[10px]">
+            <p className="text-[9px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider text-right print:text-[10px]">
               {clinicTheme.credentials}
             </p>
-            <p className="text-[8.5px] sm:text-[9px] text-slate-500 font-medium">
+            <p className="text-[8.5px] sm:text-[9px] text-slate-500 font-medium text-right">
               Reg. No: <strong className="text-slate-700 font-mono">{clinicTheme.regNo}</strong>
             </p>
-          </div>
-
-          {/* Circular Doctor Avatar Photo */}
-          <div className="h-10 w-10 sm:h-14 sm:w-14 rounded-full p-0.5 bg-gradient-to-tr from-amber-600 via-emerald-600 to-teal-800 shadow-md shrink-0 overflow-hidden border border-slate-300 print:h-14 print:w-14">
-            {clinicTheme.doctorPhoto ? (
-              <img
-                src={clinicTheme.doctorPhoto}
-                alt={clinicTheme.doctorName}
-                className="h-full w-full object-cover rounded-full"
-              />
-            ) : (
-              <div className="h-full w-full rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
-                <User className="h-5 w-5 sm:h-7 sm:w-7 text-emerald-800 print:h-7 print:w-7" />
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -227,7 +276,7 @@ export function PrescriptionRenderer({
   // Reusable Prescription Footer Component
   const renderFooter = () => (
     <div className="pt-2 border-t-2 border-slate-800 relative mt-auto">
-      <div className="flex flex-col sm:flex-row items-center sm:items-end justify-between gap-3">
+      <div className={fixedA4 ? "flex flex-row items-end justify-between gap-3" : "flex flex-col sm:flex-row items-center sm:items-end justify-between gap-3"}>
         {/* Left: Disclaimer Note */}
         <div className="text-[9px] text-slate-600 max-w-sm space-y-0.5 leading-snug">
           <p>
@@ -244,10 +293,18 @@ export function PrescriptionRenderer({
           <Leaf className="h-4 w-4 fill-emerald-600 text-emerald-800 rotate-[15deg] -ml-2" />
         </div>
 
-        {/* Right: Authentic Doctor Signature */}
-        <div className="text-right space-y-0.5 shrink-0 min-w-[180px]">
+        {/* Right: Homeopathic Doctor Name (right-aligned) & Official Signature below */}
+        <div className="flex flex-col items-end text-right space-y-1 shrink-0">
+          <div className="inline-block text-right">
+            <p className="text-[7.5px] sm:text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight">
+              Homeopathic Doctor
+            </p>
+            <p className="text-xl sm:text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 print:text-[24px]">
+              {clinicTheme.doctorName}
+            </p>
+          </div>
           {clinicTheme.digitalSignature ? (
-            <div className="h-9 max-w-[150px] ml-auto flex items-center justify-end">
+            <div className="h-10 max-w-[192px] flex items-center justify-end pt-0.5">
               <img
                 src={clinicTheme.digitalSignature}
                 alt="Doctor Digital Signature"
@@ -255,17 +312,27 @@ export function PrescriptionRenderer({
               />
             </div>
           ) : (
-            <div className="font-serif italic text-xl font-bold text-emerald-950 font-signature tracking-wider pr-2 select-none">
-              {clinicTheme.doctorName}
+            <div className="pt-1 select-none text-right">
+              <div className="inline-flex items-center -rotate-6 origin-right">
+                <svg
+                  viewBox="0 0 28 32"
+                  className="h-6 w-5 -mr-1.5 text-[#0b46b5] shrink-0 overflow-visible"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 25 C 2 14, 16 2, 23 11 C 27 16, 20 28, 22 31"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="font-signature text-[20px] sm:text-[22px] leading-none text-[#0b46b5] tracking-normal print:text-[22px]">
+                  {clinicTheme.doctorName}
+                </span>
+              </div>
             </div>
           )}
-          <div className="h-0.5 bg-slate-800 w-40 ml-auto" />
-          <p className="text-xs font-black text-slate-900 font-serif leading-tight pt-0.5">
-            {clinicTheme.doctorName}
-          </p>
-          <p className="text-[9px] font-black text-slate-600 uppercase tracking-wider">
-            {clinicTheme.credentials}
-          </p>
         </div>
       </div>
 
@@ -274,6 +341,18 @@ export function PrescriptionRenderer({
         <div className="h-full w-1/3 bg-emerald-800" />
         <div className="h-full w-1/3 bg-[#0f2d59]" />
         <div className="h-full w-1/3 bg-teal-600" />
+      </div>
+
+      {/* Doctor Phone & Clinic Address below bottom bar */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 pt-1 text-[8.5px] sm:text-[9px] text-slate-700 font-semibold">
+        <span className="inline-flex items-center gap-1">
+          <Phone className="h-3 w-3 text-emerald-700 shrink-0" />
+          <span className="font-mono">{clinicTheme.phone}</span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-right">
+          <MapPin className="h-3 w-3 text-emerald-700 shrink-0" />
+          <span>{clinicTheme.address}</span>
+        </span>
       </div>
     </div>
   );
@@ -286,7 +365,11 @@ export function PrescriptionRenderer({
         return (
           <div
             key={pageIdx}
-            className="w-full max-w-[950px] mx-auto bg-white p-3 sm:p-5 md:p-6 shadow-2xl print:shadow-none print:p-0 print:m-0 print:w-full flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[275mm]"
+            className={
+              fixedA4
+                ? "w-[794px] min-h-[1123px] mx-auto bg-white p-6 shadow-2xl print:shadow-none print:p-[6mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
+                : "w-full max-w-[950px] mx-auto bg-white p-3 sm:p-5 md:p-6 shadow-2xl print:shadow-none print:p-[6mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
+            }
           >
             {/* Watermark for Demo Trial */}
             {isDemo && (
@@ -310,9 +393,9 @@ export function PrescriptionRenderer({
               {isFirstPage ? (
                 <>
                   {/* ================= 1. PATIENT INFORMATION & CHIEF COMPLAINTS ================= */}
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                  <div className={fixedA4 ? "grid grid-cols-12 gap-3 items-stretch" : "grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch"}>
                     {/* Left: Patient Information Card (5 Cols) */}
-                    <div className="md:col-span-5 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col">
+                    <div className={fixedA4 ? "col-span-5 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col" : "md:col-span-5 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col"}>
                       <div className="bg-[#0f2d59] text-white px-3.5 py-1 text-center font-bold text-[10px] uppercase tracking-wider rounded-b-xl mx-2 shadow-xs">
                         PATIENT INFORMATION
                       </div>
@@ -364,32 +447,61 @@ export function PrescriptionRenderer({
                     </div>
 
                     {/* Right: Chief Complaints Card (7 Cols) */}
-                    <div className="md:col-span-7 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col">
+                    <div className={fixedA4 ? "col-span-7 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col" : "md:col-span-7 rounded-2xl border-2 border-slate-300 bg-white shadow-xs overflow-hidden flex flex-col"}>
                       <div className="bg-[#0f2d59] text-white px-3.5 py-1 text-center font-bold text-[10px] uppercase tracking-wider rounded-b-xl mx-2 shadow-xs">
                         CHIEF COMPLAINTS
                       </div>
-                      <div className="p-3 text-[11px] text-slate-800 flex-1 flex flex-col justify-center space-y-1">
-                        <ul className="space-y-1 list-disc list-inside leading-snug">
-                          {complaintLines.map((line: string, i: number) => (
-                            <li key={i} className="text-slate-800 font-medium">
-                              {line}
-                            </li>
-                          ))}
-                        </ul>
+                      <div className="px-3 pt-2.5 pb-2.5 text-[11px] text-slate-800 flex-1 flex flex-col justify-start">
+                        {complaintLines.length > 0 ? (
+                          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 leading-snug list-none m-0 p-0">
+                            {complaintLines.map((line: string, i: number) => {
+                              const isUrdu = containsUrdu(line);
+                              return (
+                                <li
+                                  key={i}
+                                  dir={isUrdu ? "rtl" : "ltr"}
+                                  style={{ unicodeBidi: "plaintext" }}
+                                  className={`inline-flex items-center gap-1.5 text-slate-800 font-medium ${
+                                    isUrdu ? "urdu-text text-right" : "text-left"
+                                  }`}
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[#0f2d59] shrink-0" />
+                                  <span>{line}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="text-slate-400 italic text-[10.5px]">
+                            No chief complaints recorded.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* ================= 2. MAIN SECTION: ℞ PRESCRIPTION (LEFT) & MODALITIES / ADVICE (RIGHT) ================= */}
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch flex-1">
+                  <div className={fixedA4 ? "grid grid-cols-12 gap-3 items-stretch flex-1" : "grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch flex-1"}>
                     {/* LEFT COLUMN: ℞ PRESCRIPTION (Contains ALL Prescribed Remedies with Dynamic Bottles) */}
-                    <div className="md:col-span-7 rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex flex-col">
-                      <div className="bg-[#0f2d59] text-white px-3.5 py-1 flex items-center justify-between font-bold text-[11px] uppercase tracking-wider">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-serif font-black text-base text-amber-300 leading-none">℞</span>
-                          <span>PRESCRIPTION</span>
+                    <div
+                      className={
+                        hasRightColumnContent
+                          ? fixedA4
+                            ? "col-span-7 rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex flex-col"
+                            : "md:col-span-7 rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex flex-col"
+                          : fixedA4
+                          ? "col-span-12 rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex flex-col"
+                          : "md:col-span-12 rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex flex-col"
+                      }
+                    >
+                      <div className="bg-[#0f2d59] text-white px-3.5 py-1.5 flex items-center justify-between font-bold text-[11px] uppercase tracking-[0.14em] border-b border-amber-400/30">
+                        <div className="flex items-center gap-2.5">
+                          <RxHeaderMark />
+                          <span className="font-heading font-extrabold tracking-[0.16em] text-white">
+                            PRESCRIPTION
+                          </span>
                         </div>
-                        <span className="text-[9.5px] text-emerald-300 font-sans normal-case">
+                        <span className="text-[9.5px] text-emerald-300 font-sans normal-case tracking-normal">
                           {allItems.length} {allItems.length === 1 ? "Remedy Prescribed" : "Remedies Prescribed"}
                         </span>
                       </div>
@@ -412,12 +524,15 @@ export function PrescriptionRenderer({
                                   <span className="inline-flex items-center justify-center h-4.5 w-4.5 rounded-full bg-blue-100 text-[#0f2d59] text-[9.5px] font-black shrink-0 mt-0.5">
                                     {globalIdx}
                                   </span>
-                                  <div className="min-w-0">
+                                  <div className="min-w-0 flex-1">
                                     <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">
                                       MEDICINE &amp; POTENCY
                                     </span>
-                                    <h3 className="text-sm sm:text-base font-black text-[#0f2d59] font-serif tracking-tight leading-tight truncate">
-                                      {item.medicineName} <span className="text-blue-700 font-bold">{item.potency}</span>
+                                    <h3 className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-[15px] sm:text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug">
+                                      <span className="break-words">{item.medicineName}</span>
+                                      <span className="inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md bg-blue-50 text-[#1d4ed8] border border-blue-200 font-sans font-bold text-[10.5px] leading-none">
+                                        {item.potency}
+                                      </span>
                                     </h3>
                                   </div>
                                 </div>
@@ -446,6 +561,7 @@ export function PrescriptionRenderer({
                               <div className="shrink-0 flex flex-col items-center pl-1 sm:pl-2">
                                 <MedicineBottle
                                   medicineName={item.medicineName}
+                                  abbreviation={item.medicine?.abbreviation ?? item.abbreviation ?? null}
                                   potency={item.potency}
                                   form={item.form}
                                   index={idx}
@@ -459,63 +575,97 @@ export function PrescriptionRenderer({
                       </div>
                     </div>
 
-                    {/* RIGHT COLUMN: Aggravating, Relieving, Advice & Investigations (5 Cols) */}
-                    <div className="md:col-span-5 space-y-1.5 flex flex-col justify-between">
-                      {/* Aggravating Factors */}
-                      <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-rose-800 font-black text-[11px] uppercase tracking-wide">
-                          <div className="h-3.5 w-3.5 rounded-full bg-rose-100 flex items-center justify-center text-rose-700">
-                            <TrendingUp className="h-2.5 w-2.5" />
+                    {/* RIGHT COLUMN: Dynamic Aggravating, Relieving, Investigations (top) & Clinical Advice (aligned to bottom of Prescription box) */}
+                    {hasRightColumnContent && (
+                      <div className={fixedA4 ? "col-span-5 flex flex-col justify-between gap-2 h-full" : "md:col-span-5 flex flex-col justify-between gap-2 h-full"}>
+                        {(aggravatingFactors.length > 0 || relievingFactors.length > 0 || investigations.length > 0) && (
+                          <div className="space-y-1.5">
+                            {/* Aggravating Factors (hidden if none selected) */}
+                            {aggravatingFactors.length > 0 && (
+                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
+                                <div className="flex items-center gap-1.5 text-rose-800 font-black text-[11px] uppercase tracking-wide">
+                                  <div className="h-3.5 w-3.5 rounded-full bg-rose-100 flex items-center justify-center text-rose-700">
+                                    <TrendingUp className="h-2.5 w-2.5" />
+                                  </div>
+                                  <span>AGGRAVATING FACTORS</span>
+                                </div>
+                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                  {aggravatingFactors.map((factor, fIdx) => (
+                                    <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {/* Relieving Factors (hidden if none selected) */}
+                            {relievingFactors.length > 0 && (
+                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
+                                <div className="flex items-center gap-1.5 text-emerald-800 font-black text-[11px] uppercase tracking-wide">
+                                  <div className="h-3.5 w-3.5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                  </div>
+                                  <span>RELIEVING FACTORS</span>
+                                </div>
+                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                  {relievingFactors.map((factor, fIdx) => (
+                                    <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {/* Suggested Investigations (hidden if none selected) */}
+                            {investigations.length > 0 && (
+                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
+                                <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[10px] uppercase tracking-wider">
+                                  <FlaskConical className="h-3 w-3 text-blue-700" />
+                                  <span>SUGGESTED INVESTIGATIONS</span>
+                                </div>
+                                <ul className="text-[9px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                  {investigations.map((inv, iIdx) => (
+                                    <li key={`${inv.name}-${iIdx}`}>
+                                      <span>{inv.name}</span>
+                                      {inv.notes && inv.notes.trim().length > 0 && (
+                                        <span className="text-slate-500 italic"> — {inv.notes}</span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                           </div>
-                          <span>AGGRAVATING FACTORS</span>
-                        </div>
-                        <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                          <li>Riding motorcycle / travel vibration</li>
-                          <li>Lying down (especially at night)</li>
-                          <li>Prolonged awkward neck position</li>
-                        </ul>
-                      </div>
+                        )}
 
-                      {/* Relieving Factors */}
-                      <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-emerald-800 font-black text-[11px] uppercase tracking-wide">
-                          <div className="h-3.5 w-3.5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
-                            <CheckCircle2 className="h-2.5 w-2.5" />
+                        {/* Clinical Advice & Instructions (anchored at bottom-right matching Prescription box bottom) */}
+                        {rawAdvice.length > 0 && (
+                          <div className="mt-auto rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
+                            <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
+                              <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
+                              <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
+                            </div>
+                            <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-1 font-medium pl-1 leading-snug">
+                              {rawAdvice.map((a: string, aIdx: number) => {
+                                const isUrdu = containsUrdu(a);
+                                return (
+                                  <li
+                                    key={aIdx}
+                                    dir={isUrdu ? "rtl" : "ltr"}
+                                    style={{ unicodeBidi: "plaintext" }}
+                                    className={
+                                      isUrdu
+                                        ? "urdu-text text-right pr-1 leading-[1.95]"
+                                        : "text-left"
+                                    }
+                                  >
+                                    {a}
+                                  </li>
+                                );
+                              })}
+                            </ul>
                           </div>
-                          <span>RELIEVING FACTORS</span>
-                        </div>
-                        <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                          <li>Walking in fresh open air</li>
-                          <li>Routine light daily activities</li>
-                          <li>Gentle heat &amp; movement</li>
-                        </ul>
+                        )}
                       </div>
-
-                      {/* Clinical Advice & Instructions */}
-                      <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
-                          <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
-                          <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
-                        </div>
-                        <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                          {rawAdvice.slice(0, 3).map((a: string, aIdx: number) => (
-                            <li key={aIdx}>{a}</li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      {/* Suggested Investigations */}
-                      <div className="rounded-2xl border-2 border-slate-300 bg-white p-1.5 shadow-xs space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[10px] uppercase tracking-wider">
-                          <FlaskConical className="h-3 w-3 text-blue-700" />
-                          <span>SUGGESTED INVESTIGATIONS (IF NEEDED)</span>
-                        </div>
-                        <ul className="text-[9px] text-slate-700 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                          <li>X-Ray Cervical Spine / Lumbosacral (AP &amp; Lateral View)</li>
-                          <li>Vitamin B12, Vitamin D3, Serum Calcium &amp; Magnesium</li>
-                        </ul>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </>
               ) : (
@@ -536,12 +686,14 @@ export function PrescriptionRenderer({
 
                   {/* Medicines Card for Continued Page */}
                   <div className="rounded-2xl border-2 border-[#0f2d59] bg-white shadow-md overflow-hidden flex-1 flex flex-col">
-                    <div className="bg-[#0f2d59] text-white px-4 py-1.5 flex items-center justify-between font-bold text-xs uppercase tracking-wider">
-                      <div className="flex items-center gap-2">
-                        <span className="font-serif font-black text-lg text-amber-300 leading-none">℞</span>
-                        <span>CONTINUED REMEDIES</span>
+                    <div className="bg-[#0f2d59] text-white px-4 py-1.5 flex items-center justify-between font-bold text-xs uppercase tracking-[0.14em] border-b border-amber-400/30">
+                      <div className="flex items-center gap-2.5">
+                        <RxHeaderMark />
+                        <span className="font-heading font-extrabold tracking-[0.14em]">
+                          CONTINUED REMEDIES
+                        </span>
                       </div>
-                      <span className="text-[10px] text-emerald-300 font-sans normal-case">
+                      <span className="text-[10px] text-emerald-300 font-sans normal-case tracking-normal">
                         Remedies {pageIdx * PAGE_1_CAPACITY + 1} to {pageIdx * PAGE_1_CAPACITY + pageItems.length}
                       </span>
                     </div>
@@ -559,12 +711,15 @@ export function PrescriptionRenderer({
                                 <span className="inline-flex items-center justify-center h-4.5 w-4.5 rounded-full bg-blue-100 text-[#0f2d59] text-[9.5px] font-black shrink-0 mt-0.5">
                                   {globalIdx}
                                 </span>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                   <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">
                                     MEDICINE &amp; POTENCY
                                   </span>
-                                  <h3 className="text-xs sm:text-sm font-black text-[#0f2d59] font-serif tracking-tight leading-tight">
-                                    {item.medicineName} <span className="text-blue-700 font-bold">{item.potency}</span>
+                                  <h3 className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-sm sm:text-[15px] font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug">
+                                    <span className="break-words">{item.medicineName}</span>
+                                    <span className="inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md bg-blue-50 text-[#1d4ed8] border border-blue-200 font-sans font-bold text-[10px] leading-none">
+                                      {item.potency}
+                                    </span>
                                   </h3>
                                 </div>
                               </div>
@@ -592,6 +747,7 @@ export function PrescriptionRenderer({
                             <div className="shrink-0 flex flex-col items-center pl-1">
                               <MedicineBottle
                                 medicineName={item.medicineName}
+                                abbreviation={item.medicine?.abbreviation ?? item.abbreviation ?? null}
                                 potency={item.potency}
                                 form={item.form}
                                 index={pageIdx * PAGE_1_CAPACITY + idx}
