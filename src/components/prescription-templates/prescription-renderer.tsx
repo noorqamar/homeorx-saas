@@ -54,6 +54,7 @@ import {
   clampDoctorFontSize,
   resolveHeaderFontFamily,
 } from "@/lib/header-typography";
+import { resolveLetterheadBackgroundColor } from "@/lib/letterhead-colors";
 import {
   User,
   Calendar,
@@ -141,27 +142,28 @@ export function PrescriptionRenderer({
     doctor.accountStatus === "demo" ||
     doctor.accountStatus === "pending_approval";
 
-  // Editable Clinic Theme configuration object
+  // Editable Clinic Theme configuration object (strictly scoped to this prescription's Tenant)
+  const letterheadBackgroundColor = resolveLetterheadBackgroundColor(tenant.accentColor);
   const clinicTheme = {
-    clinicName: tenant.clinicName || tenant.name || "FAZAL E NOOR HOMEOPATHIC CLINIC",
+    clinicName: tenant.clinicName || tenant.name || "Homeopathy Clinic",
     tagline: tenant.tagline || "Gentle. Natural. Effective.",
     doctorName: formatClinicalDoctorName(
-      doctor.name || tenant.doctorName || "Dr. Noor ul Qamar"
+      doctor.name || tenant.doctorName || "Homeopathic Doctor"
     ),
-    credentials: doctor.qualification || tenant.credentials || "DHMS, RHMP",
-    regNo: doctor.registrationNumber || tenant.regNo || "HOM-REG-2026-8942",
-    phone: doctor.phone || tenant.phone || "0300-1234567",
-    email: tenant.email || "clinic@homeorx.health",
-    address: tenant.address || "Main Medical Boulevard, Health City",
-    logoUrl: tenant.logo || "",
+    credentials: doctor.qualification || tenant.credentials || "",
+    regNo: doctor.registrationNumber || tenant.regNo || "",
+    phone: doctor.phone || tenant.phone || "",
+    email: tenant.email || "",
+    address: tenant.address || "",
+    logoUrl: typeof tenant.logo === "string" && tenant.logo.trim().length > 0 ? tenant.logo.trim() : "",
     doctorPhoto: tenant.doctorPhoto || doctor.photoUrl || "",
     digitalSignature: tenant.digitalSignature || "",
-    accentColor: tenant.accentColor || "#059669",
+    accentColor: letterheadBackgroundColor,
     footerQuote:
       tenant.prescriptionFooter ||
       "Gentle • Permanent • Holistic Homeopathic Cure",
-    headerTitle: tenant.prescriptionHeader || "FAZAL E NOOR HOMEOPATHIC CLINIC",
-    timings: tenant.timings || "Mon - Sat: 10:00 AM - 9:00 PM",
+    headerTitle: tenant.prescriptionHeader || tenant.clinicName || tenant.name || "Homeopathy Clinic",
+    timings: tenant.timings || "",
     clinicNameFontSize: clampClinicFontSize(tenant.clinicNameFontSize),
     clinicNameFontStyle: tenant.clinicNameFontStyle || "serif",
     doctorNameFontSize: clampDoctorFontSize(tenant.doctorNameFontSize),
@@ -274,13 +276,20 @@ export function PrescriptionRenderer({
           </div>
         </div>
 
-        {/* Center: Official Homeopathy Emblem (True Horizontal Center) */}
+        {/* Center: Tenant-Specific Clinic Logo (or neutral empty space when unset) */}
         <div className="flex items-center justify-center justify-self-center shrink-0">
-          <img
-            src="/images/homeopathy-center-emblem.png"
-            alt="Homeopathy Emblem — Similia Similibus Curentur"
-            className="h-16 w-16 sm:h-[92px] sm:w-[92px] object-contain shrink-0 print:h-[92px] print:w-[92px]"
-          />
+          {clinicTheme.logoUrl ? (
+            <img
+              src={clinicTheme.logoUrl}
+              alt={`${clinicTheme.clinicName} Logo`}
+              className="h-16 w-16 sm:h-[92px] sm:w-[92px] object-contain shrink-0 print:h-[92px] print:w-[92px]"
+            />
+          ) : (
+            <div
+              className="h-16 w-16 sm:h-[92px] sm:w-[92px] shrink-0 print:h-[92px] print:w-[92px]"
+              aria-hidden="true"
+            />
+          )}
         </div>
 
         {/* Right: Doctor Title & Credentials */}
@@ -414,10 +423,11 @@ export function PrescriptionRenderer({
         return (
           <div
             key={pageIdx}
+            style={{ backgroundColor: letterheadBackgroundColor }}
             className={
               fixedA4
-                ? "w-[794px] min-h-[1123px] mx-auto bg-white px-9 py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
-                : "w-full max-w-[950px] mx-auto bg-white p-3 sm:px-9 sm:py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
+                ? "w-[794px] min-h-[1123px] mx-auto px-9 py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] print:min-h-[297mm] flex flex-col justify-between border border-slate-300 rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page relative font-sans"
+                : "w-full max-w-[950px] mx-auto p-3 sm:px-9 sm:py-6 shadow-2xl print:shadow-none print:px-[10mm] print:py-[7mm] print:m-0 print:w-[210mm] flex flex-col justify-between border-2 border-slate-300 rounded-2xl print:rounded-none print:border-0 text-slate-900 a4-print-sheet a4-page transition-all relative overflow-hidden font-sans min-h-0 sm:min-h-[260mm] print:min-h-[297mm]"
             }
           >
             {/* Watermark for Demo Trial */}

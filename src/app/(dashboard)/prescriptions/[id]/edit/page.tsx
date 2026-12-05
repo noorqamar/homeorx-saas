@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getPrescriptionById } from "@/app/actions/prescriptions";
 import { getPrescriptionOptions } from "@/app/actions/medicines";
+import { getClinicProfile } from "@/app/actions/clinic";
 import { PrescriptionFormClient } from "@/app/(dashboard)/prescriptions/new/prescription-form-client";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,10 @@ export default async function EditPrescriptionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [rx, options] = await Promise.all([
+  const [rx, options, clinicBranding] = await Promise.all([
     getPrescriptionById(id),
     getPrescriptionOptions(),
+    getClinicProfile().catch(() => null),
   ]);
 
   if (!rx) {
@@ -35,6 +37,7 @@ export default async function EditPrescriptionPage({
         preloadedOptions={options}
         initialData={rx}
         isEditMode={true}
+        clinicBranding={clinicBranding}
       />
     </div>
   );

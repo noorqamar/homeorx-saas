@@ -139,6 +139,7 @@ export function PrescriptionFormClient({
   initialRxNumber,
   initialData,
   isEditMode = false,
+  clinicBranding,
 }: {
   preloadedOptions: {
     potencies: string[];
@@ -155,6 +156,7 @@ export function PrescriptionFormClient({
   initialRxNumber?: string;
   initialData?: any;
   isEditMode?: boolean;
+  clinicBranding?: any;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -681,17 +683,29 @@ export function PrescriptionFormClient({
       city: "Lahore",
     },
     doctor: initialData?.doctor || {
-      name: "Dr. Noor ul Qamar",
-      qualification: "DHMS, RHMP (Gold Medalist)",
-      registrationNumber: "HOM-REG-2026-8942",
+      name: clinicBranding?.doctorName || "Homeopathic Doctor",
+      qualification: clinicBranding?.qualification || "",
+      registrationNumber: clinicBranding?.registrationNumber || "",
+      phone: clinicBranding?.phone || "",
       role: "DOCTOR",
     },
     tenant: initialData?.tenant || {
-      clinicName: "FAZAL E NOOR HOMEOPATHIC CLINIC",
-      tagline: "Gentle. Natural. Effective.",
-      phone: "0300-1234567",
-      address: "Main Medical Boulevard, Health City",
-      templatePreset: "sage",
+      clinicName: clinicBranding?.clinicName || "Homeopathy Clinic",
+      tagline: clinicBranding?.tagline || "Gentle. Natural. Effective.",
+      phone: clinicBranding?.phone || "",
+      address: clinicBranding?.address || "",
+      timings: clinicBranding?.timings || "",
+      logo: clinicBranding?.logo || "",
+      digitalSignature: clinicBranding?.digitalSignature || "",
+      accentColor: clinicBranding?.accentColor || "#FFFFFF",
+      templatePreset: clinicBranding?.templatePreset || "sage",
+      showQrCode: clinicBranding?.showQrCode ?? true,
+      prescriptionHeader: clinicBranding?.prescriptionHeader || "",
+      prescriptionFooter: clinicBranding?.prescriptionFooter || "",
+      clinicNameFontSize: clinicBranding?.clinicNameFontSize || 19,
+      clinicNameFontStyle: clinicBranding?.clinicNameFontStyle || "serif",
+      doctorNameFontSize: clinicBranding?.doctorNameFontSize || 26,
+      doctorNameFontStyle: clinicBranding?.doctorNameFontStyle || "serif",
       accountStatus: "active",
     },
     items: medicines

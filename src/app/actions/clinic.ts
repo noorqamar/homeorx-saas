@@ -8,6 +8,7 @@ import {
   clampDoctorFontSize,
   normalizeHeaderFontStyle,
 } from "@/lib/header-typography";
+import { resolveLetterheadBackgroundColor } from "@/lib/letterhead-colors";
 import { revalidatePath } from "next/cache";
 
 export async function getClinicProfile() {
@@ -38,7 +39,7 @@ export async function getClinicProfile() {
     timings: tenant.timings,
     logo: tenant.logo,
     digitalSignature: tenant.digitalSignature,
-    accentColor: tenant.accentColor || "#059669",
+    accentColor: resolveLetterheadBackgroundColor(tenant.accentColor),
     templatePreset: tenant.templatePreset || "sage",
     showQrCode: tenant.showQrCode ?? true,
     prescriptionHeader: tenant.prescriptionHeader,
@@ -79,7 +80,7 @@ export async function updateClinicProfile(data: ClinicProfileFormData) {
       doctorNameFontStyle: normalizeHeaderFontStyle(validated.doctorNameFontStyle),
       logo: validated.logo || null,
       digitalSignature: validated.digitalSignature || null,
-      accentColor: validated.accentColor || "#059669",
+      accentColor: resolveLetterheadBackgroundColor(validated.accentColor),
       templatePreset: validated.templatePreset || "sage",
       showQrCode: validated.showQrCode ?? true,
     },
@@ -98,7 +99,11 @@ export async function updateClinicProfile(data: ClinicProfileFormData) {
     });
   }
 
-  revalidatePath("/clinic");
-  revalidatePath("/prescriptions");
+  try {
+    revalidatePath("/clinic");
+    revalidatePath("/prescriptions");
+    revalidatePath("/prescriptions/new");
+    revalidatePath("/dashboard");
+  } catch {}
   return { success: true };
 }

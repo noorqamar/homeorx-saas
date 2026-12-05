@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { updateClinicProfile } from "@/app/actions/clinic";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,11 @@ import {
   FileSignature,
   QrCode,
 } from "lucide-react";
-import { TEMPLATE_PRESETS, type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import {
+  LETTERHEAD_COLOR_PALETTE,
+  resolveLetterheadBackgroundColor,
+} from "@/lib/letterhead-colors";
 import {
   HEADER_FONT_STYLES,
   DEFAULT_CLINIC_NAME_FONT_SIZE,
@@ -29,6 +34,7 @@ import {
 } from "@/lib/header-typography";
 
 export function ClinicProfileClient({ initialData }: { initialData: any }) {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     name: initialData.doctorName || "",
     qualification: initialData.qualification || "",
@@ -49,7 +55,7 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     digitalSignature: initialData.digitalSignature || "",
     templatePreset: (initialData.templatePreset as TemplatePresetId) || "sage",
     showQrCode: initialData.showQrCode ?? true,
-    accentColor: initialData.accentColor || "#059669",
+    accentColor: resolveLetterheadBackgroundColor(initialData.accentColor),
     clinicNameFontSize: initialData.clinicNameFontSize || DEFAULT_CLINIC_NAME_FONT_SIZE,
     clinicNameFontStyle: initialData.clinicNameFontStyle || "serif",
     doctorNameFontSize: initialData.doctorNameFontSize || DEFAULT_DOCTOR_NAME_FONT_SIZE,
@@ -75,6 +81,7 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
 
     try {
       await updateClinicProfile(formData);
+      router.refresh();
       setSuccess(true);
       setTimeout(() => setSuccess(false), 4000);
     } catch (err: any) {
@@ -141,61 +148,120 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
           </div>
         )}
 
-        {/* 1. TEMPLATE PRESETS SELECTOR (Section 5 Spec) */}
+        {/* 1. PRESCRIPTION LETTERHEAD BACKGROUND COLOR SELECTOR */}
         <Card className="border-slate-200 shadow-xs">
           <CardHeader>
             <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
               <Palette className="h-5 w-5 text-indigo-600" />
-              1. Prescription Letterhead Theme Preset (4 Selectable Styles)
+              1. Prescription Letterhead Background Color
             </CardTitle>
             <CardDescription>
-              Select the visual style preset for all printed prescriptions and A4 records.
+              Choose your preferred light background color for printed prescriptions.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {(Object.keys(TEMPLATE_PRESETS) as TemplatePresetId[]).map((presetKey) => {
-                const preset = TEMPLATE_PRESETS[presetKey];
-                const isSelected = formData.templatePreset === presetKey;
-
+          <CardContent className="space-y-5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {LETTERHEAD_COLOR_PALETTE.map((swatch) => {
+                const isSelected =
+                  resolveLetterheadBackgroundColor(formData.accentColor) === swatch.hex;
                 return (
-                  <div
-                    key={presetKey}
-                    onClick={() => setFormData((prev) => ({ ...prev, templatePreset: presetKey }))}
-                    className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    aria-label={`Select ${swatch.name} (${swatch.hex})`}
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setFormData((prev) => ({ ...prev, accentColor: swatch.hex }))
+                    }
+                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer min-h-[44px] ${
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50/40 shadow-sm"
+                        ? "border-[#1E50DE] bg-blue-50/40 shadow-xs"
                         : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`h-4 w-4 rounded-full ${
-                            presetKey === "sage"
-                              ? "bg-emerald-600"
-                              : presetKey === "clinical"
-                              ? "bg-blue-600"
-                              : presetKey === "floral"
-                              ? "bg-rose-700"
-                              : "bg-slate-900"
-                          }`}
-                        />
-                        <h4 className="font-bold text-sm text-slate-900">{preset.name}</h4>
-                      </div>
-                      {isSelected && (
-                        <span className="h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500">{preset.subtitle}</p>
-                    <span className="inline-block mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                      {preset.tag}
+                    <span
+                      className={`h-11 w-11 rounded-full flex items-center justify-center border transition-transform ${
+                        isSelected
+                          ? "border-[#1E50DE] ring-2 ring-[#1E50DE]/30 scale-105"
+                          : "border-slate-300"
+                      }`}
+                      style={{ backgroundColor: swatch.hex }}
+                    >
+                      {isSelected && <Check className="h-4 w-4 text-slate-900" />}
                     </span>
-                  </div>
+                    <span className="text-xs font-bold text-slate-800">{swatch.name}</span>
+                  </button>
                 );
               })}
+            </div>
+
+            {/* Live Tenant Letterhead Header Preview */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                Live Letterhead Preview
+              </span>
+              <div
+                className="rounded-xl border border-slate-300 p-4 sm:p-5 transition-colors shadow-xs"
+                style={{
+                  backgroundColor: resolveLetterheadBackgroundColor(formData.accentColor),
+                }}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-3 border-b-2 border-slate-800 pb-3">
+                  <div className="min-w-0">
+                    <div
+                      className="font-black text-emerald-950 uppercase leading-tight"
+                      style={{
+                        fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
+                        fontSize: `${formData.clinicNameFontSize}px`,
+                      }}
+                    >
+                      {formData.clinicName || "Your Clinic Name"}
+                    </div>
+                    {formData.tagline && (
+                      <p className="text-[10px] text-slate-700 font-semibold italic mt-0.5">
+                        {formData.tagline}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-center shrink-0">
+                    {formData.logo ? (
+                      <img
+                        src={formData.logo}
+                        alt="Clinic Logo Preview"
+                        className="h-16 w-16 object-contain"
+                      />
+                    ) : (
+                      <div
+                        className="h-16 w-16 rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-[10px] text-slate-400"
+                        aria-label="No clinic logo uploaded"
+                      >
+                        No Logo
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-800 block">
+                      Homeopathic Doctor
+                    </span>
+                    <div
+                      className="font-black text-slate-900 leading-tight"
+                      style={{
+                        fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
+                        fontSize: `${formData.doctorNameFontSize}px`,
+                      }}
+                    >
+                      {formData.name || "Doctor Name"}
+                    </div>
+                    {formData.qualification && (
+                      <p className="text-[10px] font-bold text-slate-700 uppercase mt-0.5">
+                        {formData.qualification}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
