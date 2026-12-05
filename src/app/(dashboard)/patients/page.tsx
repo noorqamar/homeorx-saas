@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPatients } from "@/app/actions/patients";
+import { getPatientsPaginated } from "@/app/actions/patients";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +20,12 @@ export const dynamic = "force-dynamic";
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   const resolvedParams = await searchParams;
   const query = resolvedParams.q || "";
-  const patients = await getPatients(query);
+  const currentPage = Math.max(1, parseInt(resolvedParams.page || "1", 10) || 1);
+  const { patients, total, page, totalPages } = await getPatientsPaginated(query, currentPage, 50);
 
   return (
     <div className="space-y-6">
@@ -81,7 +82,7 @@ export default async function PatientsPage({
       {/* Patient Count & Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider px-1">
-          <span>{patients.length} Patients Found</span>
+          <span>{total} Patients Found</span>
           {query && <span>Filtered by &quot;{query}&quot;</span>}
         </div>
 
@@ -273,6 +274,40 @@ export default async function PatientsPage({
             </table>
           </div>
         </Card>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+            <span>
+              Page {page} of {totalPages} ({total} total)
+            </span>
+            <div className="flex items-center gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/patients?${new URLSearchParams({
+                    ...(query ? { q: query } : {}),
+                    page: String(page - 1),
+                  }).toString()}`}
+                >
+                  <Button size="sm" variant="outline">
+                    Previous
+                  </Button>
+                </Link>
+              )}
+              {page < totalPages && (
+                <Link
+                  href={`/patients?${new URLSearchParams({
+                    ...(query ? { q: query } : {}),
+                    page: String(page + 1),
+                  }).toString()}`}
+                >
+                  <Button size="sm" variant="outline">
+                    Next
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

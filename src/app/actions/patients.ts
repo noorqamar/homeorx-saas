@@ -44,6 +44,53 @@ export async function getPatients(query?: string) {
   return patients;
 }
 
+export async function getPatientsPaginated(query?: string, page = 1, pageSize = 50) {
+  const ctx = await getTenantContext();
+  const safePage = Math.max(1, Math.floor(page));
+  const safeSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
+
+  const whereClause: any = {
+    ...getClinicalPatientScope(ctx),
+  };
+
+  if (query && query.trim().length > 0) {
+    const term = query.trim();
+    whereClause.OR = [
+      { name: { contains: term, mode: "insensitive" } },
+      { patientNumber: { contains: term, mode: "insensitive" } },
+      { phone: { contains: term, mode: "insensitive" } },
+      { whatsapp: { contains: term, mode: "insensitive" } },
+      { city: { contains: term, mode: "insensitive" } },
+    ];
+  }
+
+  const [total, patients] = await Promise.all([
+    db.patient.count({ where: whereClause }),
+    db.patient.findMany({
+      where: whereClause,
+      orderBy: { createdAt: "desc" },
+      skip: (safePage - 1) * safeSize,
+      take: safeSize,
+      include: {
+        _count: {
+          select: {
+            prescriptions: true,
+            visits: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    patients,
+    total,
+    page: safePage,
+    pageSize: safeSize,
+    totalPages: Math.max(1, Math.ceil(total / safeSize)),
+  };
+}
+
 export async function searchPatients(term: string) {
   const ctx = await getTenantContext();
   if (!term || term.trim().length === 0) return [];

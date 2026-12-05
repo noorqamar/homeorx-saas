@@ -46,7 +46,17 @@ export async function getDashboardStats() {
       where: patientScope,
       orderBy: { createdAt: "desc" },
       take: 10,
-      include: {
+      select: {
+        id: true,
+        name: true,
+        patientNumber: true,
+        chiefComplaint: true,
+        dateOfBirth: true,
+        age: true,
+        gender: true,
+        createdAt: true,
+        phone: true,
+        medicalHistory: true,
         _count: {
           select: {
             prescriptions: true,

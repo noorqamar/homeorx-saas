@@ -22,45 +22,29 @@ export async function getNextPrescriptionNumber(): Promise<string> {
   const ctx = await getTenantContext();
   const activeTenantId = ctx.tenantId;
   const currentYear = new Date().getFullYear();
+  const prefix = `RX-${currentYear}-`;
 
-  const whereClause = { tenantId: activeTenantId };
-
-  // 1. Query current total count
-  const count = await db.prescription.count({ where: whereClause });
-
-  // 2. Query latest prescription number to determine highest sequence
   const latestRx = await db.prescription.findFirst({
-    where: whereClause,
-    orderBy: { createdAt: "desc" },
+    where: {
+      tenantId: activeTenantId,
+      prescriptionNumber: { startsWith: prefix },
+    },
+    orderBy: { prescriptionNumber: "desc" },
     select: { prescriptionNumber: true },
   });
 
-  let seq = count + 1;
+  let seq = 1;
   if (latestRx?.prescriptionNumber) {
     const match = latestRx.prescriptionNumber.match(/RX-\d{4}-(\d+)/);
     if (match) {
       const lastSeq = parseInt(match[1], 10);
-      if (!isNaN(lastSeq) && lastSeq >= seq) {
+      if (!isNaN(lastSeq) && lastSeq >= 1) {
         seq = lastSeq + 1;
       }
     }
   }
 
-  // 3. Guarantee absolute uniqueness across database
-  let candidate = generatePrescriptionNumber(seq, currentYear);
-  let exists = await db.prescription.findFirst({
-    where: { tenantId: activeTenantId, prescriptionNumber: candidate },
-  });
-
-  while (exists) {
-    seq++;
-    candidate = generatePrescriptionNumber(seq, currentYear);
-    exists = await db.prescription.findFirst({
-      where: { tenantId: activeTenantId, prescriptionNumber: candidate },
-    });
-  }
-
-  return candidate;
+  return generatePrescriptionNumber(seq, currentYear);
 }
 
 export async function getPrescriptions(filters?: {
@@ -274,34 +258,56 @@ export async function createPrescription(rawData: PrescriptionFormData) {
     followUpDate.setDate(followUpDate.getDate() + validated.followUpDays);
   }
 
-  // 5. Sanitize item medicines against foreign key
-  const sanitizedItems = await Promise.all(
-    validated.items.map(async (item, index) => {
-      let safeMedId: string | null = null;
-      if (item.medicineId) {
-        const medExists = await db.medicine.findUnique({ where: { id: item.medicineId } });
-        if (medExists) safeMedId = item.medicineId;
-      }
-      return {
-        medicineName: item.medicineName,
-        medicineId: safeMedId,
-        potency: item.potency,
-        form: item.form || null,
-        dose: item.dose || null,
-        frequency: item.frequency || null,
-        duration: item.duration || null,
-        instructions: item.instructions || null,
-        notes: item.notes || null,
-        sortOrder: index + 1,
-      };
-    })
+  // 5. Batch-sanitize item medicines against foreign key (eliminates N+1 queries)
+  const requestedMedIds = Array.from(
+    new Set(validated.items.map((i) => i.medicineId).filter((id): id is string => Boolean(id)))
+  );
+  const validMedSet = new Set(
+    requestedMedIds.length > 0
+      ? (
+          await db.medicine.findMany({
+            where: { id: { in: requestedMedIds } },
+            select: { id: true },
+          })
+        ).map((m) => m.id)
+      : []
   );
 
-  // 6. Sanitize & deduplicate clinical selections (tenant-isolated FK check + display snapshot)
+  const sanitizedItems = validated.items.map((item, index) => ({
+    medicineName: item.medicineName,
+    medicineId: item.medicineId && validMedSet.has(item.medicineId) ? item.medicineId : null,
+    potency: item.potency,
+    form: item.form || null,
+    dose: item.dose || null,
+    frequency: item.frequency || null,
+    duration: item.duration || null,
+    instructions: item.instructions || null,
+    notes: item.notes || null,
+    sortOrder: index + 1,
+  }));
+
+  // 6. Batch-sanitize & deduplicate clinical selections (tenant-isolated FK check + display snapshot)
   const sanitizeFactors = async (
     entries: Array<{ factorId?: string | null; name: string; category?: string | null; isCustom?: boolean }> = [],
     delegate: any
   ) => {
+    const factorIds = Array.from(
+      new Set(entries.map((e) => e.factorId).filter((id): id is string => Boolean(id)))
+    );
+    const validIds = new Set(
+      factorIds.length > 0
+        ? (
+            await delegate.findMany({
+              where: {
+                id: { in: factorIds },
+                OR: [{ tenantId: null }, { tenantId: safeTenantId }],
+              },
+              select: { id: true },
+            })
+          ).map((f: { id: string }) => f.id)
+        : []
+    );
+
     const seen = new Set<string>();
     const out: Array<{
       factorId: string | null;
@@ -317,18 +323,7 @@ export async function createPrescription(rawData: PrescriptionFormData) {
       if (!cleanName || seen.has(key)) continue;
       seen.add(key);
 
-      let safeFactorId: string | null = null;
-      if (entry.factorId) {
-        const found = await delegate.findFirst({
-          where: {
-            id: entry.factorId,
-            OR: [{ tenantId: null }, { tenantId: safeTenantId }],
-          },
-          select: { id: true },
-        });
-        if (found) safeFactorId = found.id;
-      }
-
+      const safeFactorId = entry.factorId && validIds.has(entry.factorId) ? entry.factorId : null;
       out.push({
         factorId: safeFactorId,
         name: cleanName,
@@ -349,6 +344,23 @@ export async function createPrescription(rawData: PrescriptionFormData) {
       isCustom?: boolean;
     }> = []
   ) => {
+    const invIds = Array.from(
+      new Set(entries.map((e) => e.investigationId).filter((id): id is string => Boolean(id)))
+    );
+    const validIds = new Set(
+      invIds.length > 0
+        ? (
+            await db.investigation.findMany({
+              where: {
+                id: { in: invIds },
+                OR: [{ tenantId: null }, { tenantId: safeTenantId }],
+              },
+              select: { id: true },
+            })
+          ).map((f) => f.id)
+        : []
+    );
+
     const seen = new Set<string>();
     const out: Array<{
       investigationId: string | null;
@@ -365,18 +377,10 @@ export async function createPrescription(rawData: PrescriptionFormData) {
       if (!cleanName || seen.has(key)) continue;
       seen.add(key);
 
-      let safeInvId: string | null = null;
-      if (entry.investigationId) {
-        const found = await db.investigation.findFirst({
-          where: {
-            id: entry.investigationId,
-            OR: [{ tenantId: null }, { tenantId: safeTenantId }],
-          },
-          select: { id: true },
-        });
-        if (found) safeInvId = found.id;
-      }
-
+      const safeInvId =
+        entry.investigationId && validIds.has(entry.investigationId)
+          ? entry.investigationId
+          : null;
       out.push({
         investigationId: safeInvId,
         name: cleanName,
@@ -395,41 +399,54 @@ export async function createPrescription(rawData: PrescriptionFormData) {
     sanitizeInvestigations(validated.investigations),
   ]);
 
-  // 7. Create prescription
-  const prescription = await db.prescription.create({
-    data: {
-      tenantId: safeTenantId,
-      patientId: patient.id,
-      doctorId: safeDoctorId,
-      visitId: visit.id,
-      prescriptionNumber: nextPrescriptionNumber,
-      prescriptionDate: new Date(validated.prescriptionDate),
-      chiefComplaint: validated.chiefComplaint || null,
-      symptoms: validated.symptoms || null,
-      clinicalNotes: validated.clinicalNotes || null,
-      generalInstructions: validated.generalInstructions || null,
-      followUpDays: validated.followUpDays || null,
-      followUpDate,
-      items: {
-        create: sanitizedItems,
-      },
-      aggravatingFactors: {
-        create: sanitizedAgg,
-      },
-      relievingFactors: {
-        create: sanitizedRel,
-      },
-      investigations: {
-        create: sanitizedInv,
-      },
-    },
-    include: {
-      items: true,
-      aggravatingFactors: { orderBy: { sortOrder: "asc" } },
-      relievingFactors: { orderBy: { sortOrder: "asc" } },
-      investigations: { orderBy: { sortOrder: "asc" } },
-    },
-  });
+  // 7. Create prescription with concurrent-safe unique sequence retry
+  let rxNumberToUse = nextPrescriptionNumber;
+  let prescription: any = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      prescription = await db.prescription.create({
+        data: {
+          tenantId: safeTenantId,
+          patientId: patient.id,
+          doctorId: safeDoctorId,
+          visitId: visit.id,
+          prescriptionNumber: rxNumberToUse,
+          prescriptionDate: new Date(validated.prescriptionDate),
+          chiefComplaint: validated.chiefComplaint || null,
+          symptoms: validated.symptoms || null,
+          clinicalNotes: validated.clinicalNotes || null,
+          generalInstructions: validated.generalInstructions || null,
+          followUpDays: validated.followUpDays || null,
+          followUpDate,
+          items: {
+            create: sanitizedItems,
+          },
+          aggravatingFactors: {
+            create: sanitizedAgg,
+          },
+          relievingFactors: {
+            create: sanitizedRel,
+          },
+          investigations: {
+            create: sanitizedInv,
+          },
+        },
+        include: {
+          items: true,
+          aggravatingFactors: { orderBy: { sortOrder: "asc" } },
+          relievingFactors: { orderBy: { sortOrder: "asc" } },
+          investigations: { orderBy: { sortOrder: "asc" } },
+        },
+      });
+      break;
+    } catch (err: any) {
+      if (err?.code === "P2002" && attempt < 2) {
+        rxNumberToUse = await getNextPrescriptionNumber();
+        continue;
+      }
+      throw err;
+    }
+  }
 
   try {
     revalidatePath("/prescriptions");
