@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  signInWithGooglePopup,
   signInWithGoogleRedirect,
-  checkRedirectLoginResult,
+  resolveGoogleRedirectSession,
+  formatFirebaseAuthError,
   signUpWithEmail,
   signOutFirebaseUser,
   isFirebaseConfigured,
@@ -59,7 +59,6 @@ export default function RegisterPage() {
   const [isGoogleConnecting, setIsGoogleConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
-  const [popupBlocked, setPopupBlocked] = useState(false);
 
   // Restore Google Sign-In identity after redirect flow
   useEffect(() => {
@@ -67,7 +66,11 @@ export default function RegisterPage() {
     const restoreGoogle = async () => {
       if (!isFirebaseConfigured()) return;
       try {
-        const user = await checkRedirectLoginResult();
+        const { user, error: redirectError } = await resolveGoogleRedirectSession();
+        if (redirectError && isMounted) {
+          setError(redirectError);
+          return;
+        }
         if (user && user.email && isMounted) {
           const idToken = await user.getIdToken(true);
           setAuthMethod("google");
@@ -83,11 +86,11 @@ export default function RegisterPage() {
             professionalEmail: prev.professionalEmail || user.email || "",
           }));
         }
-      } catch (err: any) {
-        if (isMounted) setError(err?.message || "Failed to retrieve Google sign-in result.");
+      } catch (err) {
+        if (isMounted) setError(formatFirebaseAuthError(err, "Failed to retrieve Google sign-in result."));
       }
     };
-    restoreGoogle();
+    void restoreGoogle();
     return () => {
       isMounted = false;
     };
@@ -100,51 +103,11 @@ export default function RegisterPage() {
   const handleConnectGoogle = async () => {
     setIsGoogleConnecting(true);
     setError(null);
-    setPopupBlocked(false);
 
-    try {
-      const user = await signInWithGooglePopup();
-      if (!user.email) {
-        throw new Error("Could not retrieve a verified email from Google.");
-      }
-      const idToken = await user.getIdToken(true);
-      setAuthMethod("google");
-      setGoogleIdentity({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        idToken,
-      });
-      setFormData((prev) => ({
-        ...prev,
-        fullName: prev.fullName || user.displayName || "",
-        professionalEmail: prev.professionalEmail || user.email || "",
-      }));
-    } catch (err: any) {
-      const code = err?.code || "";
-      if (
-        code === "auth/popup-blocked" ||
-        code === "auth/popup-closed-by-user" ||
-        code === "auth/cancelled-popup-request" ||
-        err?.message?.includes("popup-blocked")
-      ) {
-        setPopupBlocked(true);
-        setError("Google popup was blocked or interrupted. Click below to verify your Google account directly.");
-      } else {
-        setError(err?.message || "Google authentication failed.");
-      }
-    } finally {
-      setIsGoogleConnecting(false);
-    }
-  };
-
-  const handleGoogleRedirect = async () => {
-    setIsGoogleConnecting(true);
-    setError(null);
     try {
       await signInWithGoogleRedirect();
-    } catch (err: any) {
-      setError(err?.message || "Failed to redirect to Google sign-in.");
+    } catch (err) {
+      setError(formatFirebaseAuthError(err, "Failed to redirect to Google sign-in."));
       setIsGoogleConnecting(false);
     }
   };
@@ -326,19 +289,6 @@ export default function RegisterPage() {
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <p className="font-medium leading-relaxed">{error}</p>
-            </div>
-          )}
-
-          {popupBlocked && (
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 space-y-2">
-              <p className="text-xs">Popup blocked. Verify Google identity directly:</p>
-              <button
-                type="button"
-                onClick={handleGoogleRedirect}
-                className="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-bold"
-              >
-                Continue Direct Google Verification
-              </button>
             </div>
           )}
 

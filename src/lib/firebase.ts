@@ -3,6 +3,10 @@ import {
   getAuth,
   GoogleAuthProvider,
   EmailAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
@@ -96,9 +100,108 @@ export function getOrInitFirebaseApp(): FirebaseApp {
   return appInstance;
 }
 
+let authInstanceCache: Auth | null = null;
+let persistencePromise: Promise<void> | null = null;
+let redirectResultPromise: Promise<{ user: User | null; error?: string }> | null = null;
+
+const PENDING_REDIRECT_STORAGE_KEY = "homeorx_google_redirect_pending";
+
 export function getFirebaseAuth(): Auth {
+  if (authInstanceCache) return authInstanceCache;
   const appInstance = getOrInitFirebaseApp();
-  return getAuth(appInstance);
+  authInstanceCache = getAuth(appInstance);
+  return authInstanceCache;
+}
+
+/**
+ * Ensures Firebase Auth persistence is configured safely across standard and
+ * private/restricted browser modes without throwing on storage restrictions.
+ */
+export async function ensureFirebaseAuthPersistence(authInstance: Auth): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!persistencePromise) {
+    persistencePromise = (async () => {
+      try {
+        await setPersistence(authInstance, browserLocalPersistence);
+      } catch {
+        try {
+          await setPersistence(authInstance, browserSessionPersistence);
+        } catch {
+          // In-memory persistence remains active if browser storage is blocked
+        }
+      }
+    })();
+  }
+  await persistencePromise;
+}
+
+export function hasPendingGoogleRedirect(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(PENDING_REDIRECT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPendingGoogleRedirect(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(PENDING_REDIRECT_STORAGE_KEY, "1");
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
+}
+
+export function clearPendingGoogleRedirect(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PENDING_REDIRECT_STORAGE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+/**
+ * Maps internal Firebase Auth error codes to concise, user-friendly messages
+ * without exposing raw internal error codes to clients.
+ */
+export function formatFirebaseAuthError(
+  err: unknown,
+  fallback = "Authentication failed. Please try again."
+): string {
+  const code = (err as any)?.code ? String((err as any).code) : "";
+  const message = (err as any)?.message ? String((err as any).message) : "";
+
+  switch (code) {
+    case "auth/user-cancelled":
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in was cancelled. Please try again when ready.";
+    case "auth/network-request-failed":
+      return "Network error while contacting Google. Please check your connection and try again.";
+    case "auth/unauthorized-domain":
+      return "This domain is not authorized for Google Sign-In. Please contact support.";
+    case "auth/web-storage-unsupported":
+    case "auth/operation-not-supported-in-this-environment":
+      return "Your browser is blocking required sign-in storage. Please enable site cookies/storage or try another browser.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Invalid email address or password.";
+    case "auth/too-many-requests":
+      return "Too many sign-in attempts. Please wait a moment and try again.";
+    case "auth/account-exists-with-different-credential":
+      return "An account already exists with this email using another sign-in method.";
+    case "auth/expired-action-code":
+    case "auth/invalid-action-code":
+      return "This sign-in session expired. Please try signing in again.";
+    default:
+      if (message && !message.includes("auth/")) {
+        return message;
+      }
+      return fallback;
+  }
 }
 
 export const googleProvider = new GoogleAuthProvider();
@@ -107,7 +210,7 @@ googleProvider.setCustomParameters({
 });
 
 /**
- * Sign in with Google Popup via Firebase
+ * Sign in with Google Popup via Firebase (retained for explicit popup-only callers)
  */
 export async function signInWithGooglePopup(): Promise<User> {
   if (!isFirebaseConfigured()) {
@@ -116,12 +219,13 @@ export async function signInWithGooglePopup(): Promise<User> {
     throw error;
   }
   const authInstance = getFirebaseAuth();
+  await ensureFirebaseAuthPersistence(authInstance);
   const result = await signInWithPopup(authInstance, googleProvider);
   return result.user;
 }
 
 /**
- * Sign in with Google Redirect (Fallback when browser blocks popups)
+ * Sign in with Google using full-page OAuth Redirect (reliable cross-browser default)
  */
 export async function signInWithGoogleRedirect(): Promise<void> {
   if (!isFirebaseConfigured()) {
@@ -130,22 +234,64 @@ export async function signInWithGoogleRedirect(): Promise<void> {
     throw error;
   }
   const authInstance = getFirebaseAuth();
-  await signInWithRedirect(authInstance, googleProvider);
+  await ensureFirebaseAuthPersistence(authInstance);
+  markPendingGoogleRedirect();
+  try {
+    await signInWithRedirect(authInstance, googleProvider);
+  } catch (err) {
+    clearPendingGoogleRedirect();
+    throw err;
+  }
+}
+
+/**
+ * Centralized, deduplicated OAuth redirect callback resolver.
+ * Prevents duplicate getRedirectResult() processing and surfaces clear errors.
+ */
+export async function resolveGoogleRedirectSession(): Promise<{
+  user: User | null;
+  error?: string;
+}> {
+  if (!isFirebaseConfigured()) return { user: null };
+  if (redirectResultPromise) return redirectResultPromise;
+
+  redirectResultPromise = (async () => {
+    try {
+      const authInstance = getFirebaseAuth();
+      await ensureFirebaseAuthPersistence(authInstance);
+      const result = await getRedirectResult(authInstance);
+      clearPendingGoogleRedirect();
+      return { user: result?.user || null };
+    } catch (err: any) {
+      clearPendingGoogleRedirect();
+      return {
+        user: null,
+        error: formatFirebaseAuthError(
+          err,
+          "Unable to complete Google Sign-In. Please try again."
+        ),
+      };
+    }
+  })();
+
+  return redirectResultPromise;
 }
 
 /**
  * Check returning redirect authentication result from Google OAuth
  */
 export async function checkRedirectLoginResult(): Promise<User | null> {
-  if (!isFirebaseConfigured()) return null;
-  try {
-    const authInstance = getFirebaseAuth();
-    const result = await getRedirectResult(authInstance);
-    return result?.user || null;
-  } catch (err: any) {
-    console.warn("getRedirectResult note:", err?.code || err?.message);
-    return null;
-  }
+  const { user } = await resolveGoogleRedirectSession();
+  return user;
+}
+
+/**
+ * Subscribe to Firebase Auth state changes using the shared Auth singleton.
+ */
+export function subscribeToAuthState(callback: (user: User | null) => void): () => void {
+  if (!isFirebaseConfigured()) return () => {};
+  const authInstance = getFirebaseAuth();
+  return onAuthStateChanged(authInstance, callback);
 }
 
 /**

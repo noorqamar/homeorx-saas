@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { startAuthentication } from "@simplewebauthn/browser";
 import {
-  signInWithGooglePopup,
   signInWithGoogleRedirect,
-  checkRedirectLoginResult,
+  resolveGoogleRedirectSession,
+  hasPendingGoogleRedirect,
+  clearPendingGoogleRedirect,
+  subscribeToAuthState,
+  formatFirebaseAuthError,
   signInWithEmail,
   sendFirebasePasswordReset,
   resendCurrentUserVerification,
@@ -60,7 +63,8 @@ export default function LoginPage() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [gateState, setGateState] = useState<AuthGateState>({ type: "none" });
-  const [popupBlocked, setPopupBlocked] = useState(false);
+  const [isRestoringGoogle, setIsRestoringGoogle] = useState(false);
+  const sessionExchangedRef = useRef(false);
 
   // Forgot Password modal state
   const [showResetModal, setShowResetModal] = useState(false);
@@ -207,29 +211,90 @@ export default function LoginPage() {
     }
   };
 
-  // Handle returning OAuth redirect result
+  // Centralized OAuth redirect callback & Firebase session restoration
   useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+
     let isMounted = true;
-    const processRedirect = async () => {
-      if (!isFirebaseConfigured()) return;
+    let unsubscribeAuth: (() => void) | null = null;
+    const pendingRedirect = hasPendingGoogleRedirect();
+
+    if (pendingRedirect) {
+      setIsRestoringGoogle(true);
+      setIsGoogleLoading(true);
+    }
+
+    const completeGoogleUserSession = async (user: NonNullable<Awaited<ReturnType<typeof resolveGoogleRedirectSession>>["user"]>) => {
+      if (sessionExchangedRef.current || !isMounted) return;
+      sessionExchangedRef.current = true;
+      setIsGoogleLoading(true);
+      setIsRestoringGoogle(true);
       try {
-        const user = await checkRedirectLoginResult();
-        if (user && isMounted) {
-          setIsGoogleLoading(true);
-          const idToken = await user.getIdToken(true);
-          await exchangeTokenForSession(idToken);
-          if (isMounted) setIsGoogleLoading(false);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setError(err?.message || "Unable to complete Google redirect authentication.");
+        const idToken = await user.getIdToken(true);
+        const ok = await exchangeTokenForSession(idToken);
+        if (!ok && isMounted) {
+          sessionExchangedRef.current = false;
           setIsGoogleLoading(false);
+          setIsRestoringGoogle(false);
+        }
+      } catch (err) {
+        if (isMounted) {
+          sessionExchangedRef.current = false;
+          setError(formatFirebaseAuthError(err, "Unable to complete Google Sign-In. Please try again."));
+          setIsGoogleLoading(false);
+          setIsRestoringGoogle(false);
         }
       }
     };
-    processRedirect();
+
+    const processRedirect = async () => {
+      try {
+        const { user, error: redirectError } = await resolveGoogleRedirectSession();
+        if (!isMounted) return;
+
+        if (redirectError) {
+          setError(redirectError);
+          setIsGoogleLoading(false);
+          setIsRestoringGoogle(false);
+          return;
+        }
+
+        if (user) {
+          await completeGoogleUserSession(user);
+          return;
+        }
+
+        if (pendingRedirect) {
+          // Fallback for browsers where onAuthStateChanged restores the user after redirect
+          unsubscribeAuth = subscribeToAuthState((authUser) => {
+            if (!isMounted) return;
+            if (unsubscribeAuth) {
+              unsubscribeAuth();
+              unsubscribeAuth = null;
+            }
+            clearPendingGoogleRedirect();
+            if (authUser) {
+              void completeGoogleUserSession(authUser);
+            } else {
+              setIsGoogleLoading(false);
+              setIsRestoringGoogle(false);
+            }
+          });
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(formatFirebaseAuthError(err, "Unable to complete Google Sign-In. Please try again."));
+          setIsGoogleLoading(false);
+          setIsRestoringGoogle(false);
+        }
+      }
+    };
+
+    void processRedirect();
+
     return () => {
       isMounted = false;
+      if (unsubscribeAuth) unsubscribeAuth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -238,49 +303,14 @@ export default function LoginPage() {
     setIsGoogleLoading(true);
     setError(null);
     setGateState({ type: "none" });
-    setPopupBlocked(false);
-
-    try {
-      const user = await signInWithGooglePopup();
-      const idToken = await user.getIdToken(true);
-      const ok = await exchangeTokenForSession(idToken);
-      if (!ok) setIsGoogleLoading(false);
-    } catch (err: any) {
-      const code = err?.code || "";
-      if (
-        code === "auth/popup-closed-by-user" ||
-        code === "auth/cancelled-popup-request" ||
-        code === "auth/popup-blocked" ||
-        err?.message?.includes("popup-blocked")
-      ) {
-        setPopupBlocked(true);
-        setError(
-          code === "auth/popup-blocked"
-            ? "Browser blocked the Google sign-in popup. Use Direct Google Sign-In below."
-            : "Google sign-in popup was closed or interrupted by browser security. Use Direct Google Sign-In below."
-        );
-      } else if (code === "auth/unauthorized-domain") {
-        setError(
-          "This domain is not yet listed under Authorized Domains in Firebase Authentication settings."
-        );
-      } else {
-        setError(err?.message || "Google authentication failed. Please try again.");
-      }
-      setIsGoogleLoading(false);
-    }
-  };
-
-  const handleGoogleRedirectSignIn = async () => {
-    setIsGoogleLoading(true);
-    setError(null);
-    setGateState({ type: "none" });
-    setPopupBlocked(false);
+    sessionExchangedRef.current = false;
 
     try {
       await signInWithGoogleRedirect();
-    } catch (err: any) {
-      setError(err?.message || "Failed to initiate direct Google Sign-In.");
+    } catch (err) {
+      setError(formatFirebaseAuthError(err, "Unable to start Google Sign-In. Please try again."));
       setIsGoogleLoading(false);
+      setIsRestoringGoogle(false);
     }
   };
 
@@ -638,25 +668,18 @@ export default function LoginPage() {
               )}
 
               {error && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <p className="font-medium leading-relaxed">{error}</p>
-                </div>
-              )}
-
-              {popupBlocked && (
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 space-y-2.5">
-                  <p className="text-xs font-medium">
-                    Browser blocked the sign-in popup. Continue with direct Google authentication:
-                  </p>
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <p className="font-medium leading-relaxed">{error}</p>
+                  </div>
                   <button
                     type="button"
-                    onClick={handleGoogleRedirectSignIn}
-                    disabled={isGoogleLoading}
-                    className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-2"
+                    onClick={handleGoogleSignIn}
+                    disabled={isGoogleLoading || isLoading}
+                    className="shrink-0 font-bold text-[#1E50DE] hover:underline"
                   >
-                    <span>{isGoogleLoading ? "Redirecting to Google..." : "Continue with Direct Google Sign-In"}</span>
-                    <ArrowRight className="h-4 w-4" />
+                    Retry
                   </button>
                 </div>
               )}
@@ -666,7 +689,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
-                  disabled={isGoogleLoading || isLoading}
+                  disabled={isGoogleLoading || isRestoringGoogle || isLoading}
                   className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-[#1E50DE]/20 hover:border-[#1E50DE] text-slate-800 font-extrabold text-xs sm:text-sm shadow-md shadow-blue-500/5 transition-all flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <svg width="20" height="20" className="h-5 w-5 shrink-0" viewBox="0 0 24 24">
@@ -687,19 +710,15 @@ export default function LoginPage() {
                       d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                     />
                   </svg>
-                  <span>{isGoogleLoading ? "Verifying Google Identity..." : "Sign in with Google"}</span>
+                  <span>
+                    {isRestoringGoogle
+                      ? "Completing Google Sign-In..."
+                      : isGoogleLoading
+                      ? "Redirecting to Google..."
+                      : "Sign in with Google"}
+                  </span>
                   <ShieldCheck className="h-4 w-4 text-[#1E50DE] ml-auto" />
                 </button>
-                <div className="text-right">
-                  <button
-                    type="button"
-                    onClick={handleGoogleRedirectSignIn}
-                    disabled={isGoogleLoading || isLoading}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-[#1E50DE] hover:underline cursor-pointer"
-                  >
-                    Popup not working? Use Direct Google Sign-In
-                  </button>
-                </div>
               </div>
 
               {/* OR Divider */}
