@@ -561,3 +561,48 @@ model ChiefComplaint {
   @@index([isActive])
   @@index([name])
 }
+
+model QuickPrescriberEntry {
+  id                 String                 @id @default(cuid())
+  entryKey           String                 @unique
+  sourceId           String                 @default("QUICK_PRESCRIBER")
+  sourceName         String                 @default("Quick Prescriber")
+  sourcePage         Int
+  category           String
+  subcategory        String?
+  symptom            String
+  symptomDescription String?
+  originalSourceText String
+  generalNotes       String?
+  active             Boolean                @default(true)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  remedies           QuickPrescriberRemedy[]
+
+  @@index([sourceId])
+  @@index([category])
+  @@index([symptom])
+  @@index([sourcePage])
+}
+
+model QuickPrescriberRemedy {
+  id                  String               @id @default(cuid())
+  remedyKey           String               @unique
+  entryId             String
+  entry               QuickPrescriberEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  remedyName          String
+  potency             String?
+  combinationGroup    Int                  @default(1)
+  relationshipType    String               @default("single")
+  sequence            Int                  @default(1)
+  administrationNotes String?
+  frequency           String?
+  duration            String?
+  specialInstructions String?
+  needsManualReview   Boolean              @default(false)
+  reviewNotes         String?
+
+  @@index([entryId])
+  @@index([remedyName])
+  @@index([potency])
+}

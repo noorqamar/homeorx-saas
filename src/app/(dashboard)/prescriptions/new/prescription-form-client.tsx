@@ -27,7 +27,12 @@ import {
   Check,
   ListPlus,
   Eye,
+  BookOpen,
 } from "lucide-react";
+import {
+  QuickPrescriberDrawer,
+  type QuickPrescriberSelectionPayload,
+} from "@/components/prescriptions/quick-prescriber-drawer";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -268,6 +273,7 @@ export function PrescriptionFormClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitAction, setSubmitAction] = useState<"save" | "print" | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [showQuickPrescriber, setShowQuickPrescriber] = useState(false);
   const [previewZoomMode, setPreviewZoomMode] = useState<"fit-width" | "manual">("fit-width");
   const [previewManualScale, setPreviewManualScale] = useState<number>(1);
   const [previewResolvedScale, setPreviewResolvedScale] = useState<number>(1);
@@ -534,6 +540,31 @@ export function PrescriptionFormClient({
       return;
     }
     setMedicines((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAddFromQuickPrescriber = (payload: QuickPrescriberSelectionPayload) => {
+    const cleanName = payload.medicineName.trim().toLowerCase();
+    const matchedCatalog = (preloadedOptions.medicines || []).find(
+      (m: any) => String(m.name || "").trim().toLowerCase() === cleanName
+    );
+    const newRow: MedicineRow = {
+      id: `qp-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      medicineName: payload.medicineName,
+      medicineId: matchedCatalog?.id || null,
+      potency: payload.potency || "30C",
+      form: defaultForm,
+      dose: payload.dose || defaultDose,
+      frequency: payload.frequency || defaultFrequency,
+      duration: payload.duration || "3 days",
+      instructions: payload.instructions || defaultInstruction,
+    };
+
+    setMedicines((prev) => {
+      if (prev.length === 1 && !prev[0].medicineName.trim()) {
+        return [newRow];
+      }
+      return [...prev, newRow];
+    });
   };
 
   // Toggle quick predefined dietary advice in Section 3
@@ -1037,16 +1068,28 @@ export function PrescriptionFormClient({
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={addMedicineRow}
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md"
-            >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              + Add Medicine
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowQuickPrescriber(true)}
+                className="bg-white/10 hover:bg-white/20 text-emerald-200 border-emerald-400/40 font-bold text-xs shadow-sm"
+              >
+                <BookOpen className="h-3.5 w-3.5 mr-1.5 text-emerald-300" />
+                Quick Prescriber
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={addMedicineRow}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                + Add Medicine
+              </Button>
+            </div>
           </div>
 
           <CardContent className="p-4 space-y-3 overflow-visible">
@@ -1637,6 +1680,15 @@ export function PrescriptionFormClient({
           </div>
         </div>
       )}
+      {/* Quick Prescriber Clinical Reference Drawer */}
+      <QuickPrescriberDrawer
+        isOpen={showQuickPrescriber}
+        onClose={() => setShowQuickPrescriber(false)}
+        onConfirmAddRemedy={handleAddFromQuickPrescriber}
+        defaultDose={defaultDose}
+        defaultFrequency={defaultFrequency}
+        defaultInstruction={defaultInstruction}
+      />
     </div>
   );
 }
