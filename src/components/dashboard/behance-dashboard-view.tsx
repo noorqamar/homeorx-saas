@@ -9,7 +9,6 @@ import {
 } from "@/app/actions/dashboard";
 import {
   FileText,
-  PlusCircle,
   Clock,
   Sparkles,
   BookOpen,
@@ -24,7 +23,6 @@ import {
   Stethoscope,
   Pill,
   Users,
-  UserPlus,
   HeartPulse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -137,7 +135,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
   return (
     <div className="space-y-6 pb-20 font-sans text-slate-700">
       {/* Top Bright Clinical Header */}
-      <div className="bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+      <div className="bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] relative overflow-hidden">
         {/* Soft Ambient Top Right Glow */}
         <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-blue-100/40 blur-3xl pointer-events-none" />
 
@@ -152,26 +150,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
           <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">
             Formulate single-page A4 prescriptions with 780+ remedies, manage appointments, and track clinical analytics.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
-          <Link href="/patients/new">
-            <Button
-              variant="outline"
-              className="h-11 px-5 rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs sm:text-sm shadow-xs"
-            >
-              <UserPlus className="h-4 w-4 mr-2 text-slate-400" />
-              + New Patient
-            </Button>
-          </Link>
-          <Link href="/prescriptions/new">
-            <Button
-              className="h-11 px-6 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-[0_6px_20px_rgba(30,80,222,0.35)] transition-all hover:scale-[1.02] active:scale-[0.98]"
-            >
-              <PlusCircle className="h-4 w-4 mr-2" />
-              + New Prescription
-            </Button>
-          </Link>
         </div>
       </div>
 

@@ -110,7 +110,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
             <span>{todayFormatted}</span>
           </div>
 
-          {isSuperAdmin ? (
+          {isSuperAdmin && (
             <Link
               href="/admin"
               className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 text-amber-900 text-xs font-bold border border-amber-200"
@@ -118,11 +118,6 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
               <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
               <span>Super Admin</span>
             </Link>
-          ) : (
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 text-emerald-900 text-xs font-bold border border-emerald-200">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Verified Doctor</span>
-            </div>
           )}
 
           <Link href="/patients/new" className="hidden md:inline-block">
@@ -132,7 +127,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
               className="h-10 px-3.5 rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-xs"
             >
               <UserPlus className="h-4 w-4 mr-1.5 text-slate-400" />
-              <span>+ New Patient</span>
+              <span>New Patient</span>
             </Button>
           </Link>
 
@@ -142,7 +137,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
               className="min-h-[44px] sm:min-h-0 h-10 px-3 sm:px-4 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
             >
               <Plus className="h-4 w-4 sm:mr-1.5" />
-              <span className="hidden sm:inline">+ New Prescription</span>
+              <span className="hidden sm:inline">New Prescription</span>
               <span className="sm:hidden">Rx</span>
             </Button>
           </Link>
