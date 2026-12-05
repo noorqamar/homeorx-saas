@@ -1,47 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Mulish, Manrope, DM_Serif_Display, Lora, Noto_Nastaliq_Urdu, Kristi } from "next/font/google";
 import "./globals.css";
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
-
-const mulish = Mulish({
-  subsets: ["latin"],
-  variable: "--font-heading",
-  display: "swap",
-  weight: ["300", "400", "500", "600", "700", "800"],
-});
-
-const dmSerifDisplay = DM_Serif_Display({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-  weight: "400",
-});
-
-const lora = Lora({
-  subsets: ["latin"],
-  variable: "--font-clinical-serif",
-  display: "swap",
-});
-
-const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
-  subsets: ["arabic"],
-  variable: "--font-urdu",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
-
-const kristi = Kristi({
-  subsets: ["latin"],
-  variable: "--font-signature",
-  display: "swap",
-  weight: "400",
-});
 
 export const viewport: Viewport = {
   themeColor: "#5bb7ed",
@@ -169,11 +127,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`h-full scroll-smooth ${manrope.variable} ${mulish.variable} ${dmSerifDisplay.variable} ${lora.variable} ${notoNastaliqUrdu.variable} ${kristi.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className="h-full scroll-smooth" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Kristi&family=Lora:ital,wght@0,400..700;1,400..700&family=Manrope:wght@400;500;600;700&family=Mulish:wght@300;400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400..700&display=swap"
+        />
+      </head>
       <body className="h-full bg-white text-[#444444] antialiased font-sans selection:bg-[#dff1fd] selection:text-[#006699]" suppressHydrationWarning>
         {children}
       </body>
