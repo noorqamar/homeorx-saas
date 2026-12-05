@@ -48,14 +48,17 @@ export function A4PreviewStage({
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [pageCount, setPageCount] = useState(1);
 
-  // Measure Layer 1 viewport dimensions on mount and resize
-  useEffect(() => {
+  // Measure Layer 1 viewport dimensions synchronously before paint on mount and on resize
+  const useIsomorphicLayoutEffect =
+    typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
 
     const updateSize = () => {
       setViewportWidth(el.clientWidth);
-      setViewportHeight(el.clientHeight || (typeof window !== "undefined" ? window.innerHeight - 180 : 720));
+      setViewportHeight(el.clientHeight || window.innerHeight - 180);
     };
 
     updateSize();
@@ -88,7 +91,11 @@ export function A4PreviewStage({
   });
 
   const activeScale =
-    zoomMode === "fit-width"
+    viewportWidth <= 0
+      ? zoomMode === "manual"
+        ? manualScale
+        : 1
+      : zoomMode === "fit-width"
       ? widthFit.scale
       : zoomMode === "fit-page"
       ? pageFit.scale
