@@ -57,6 +57,18 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  async rewrites() {
+    return [
+      {
+        source: "/__/auth/:path*",
+        destination: "https://homeorx-4d877.firebaseapp.com/__/auth/:path*",
+      },
+      {
+        source: "/__/firebase/init.json",
+        destination: "https://homeorx-4d877.firebaseapp.com/__/firebase/init.json",
+      },
+    ];
+  },
   async headers() {
     return [
       {
