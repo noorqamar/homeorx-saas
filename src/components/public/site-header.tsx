@@ -57,9 +57,8 @@ const NAV_ITEMS: NavItem[] = [
         { label: "Endometriosis Support", href: "/treatments/endometriosis-support" },
         { label: "Female Infertility Support", href: "/treatments/female-infertility-support" },
         { label: "Menopause Support", href: "/treatments/menopause-support" },
-        { label: "Ovarian Cyst Support", href: "/treatments/ovarian-cyst-support" },
       ],
-      viewAllLabel: "Women’s Health Clinic",
+      viewAllLabel: "View All Women’s Health",
       viewAllHref: "/womens-health",
       cards: [
         {
@@ -125,7 +124,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/treatments",
     megaMenu: {
       heading: "Treatments",
-      links: TREATMENT_CATEGORIES.map((cat) => ({
+      links: TREATMENT_CATEGORIES.slice(0, 6).map((cat) => ({
         label: cat.name,
         href: `/treatments?category=${encodeURIComponent(cat.name)}`,
       })),
@@ -505,25 +504,27 @@ export function SiteHeader() {
               onMouseLeave={handleMenuLeave}
               className="absolute left-4 right-4 sm:left-6 sm:right-6 lg:left-8 lg:right-8 top-full z-50 bg-white border border-[#e5e5e5] border-t-2 border-t-[#5bb7ed] shadow-xl p-6 lg:p-7"
             >
-              <div className="grid grid-cols-12 gap-6 items-start">
+              <div className="grid grid-cols-12 gap-6 items-stretch min-h-[228px]">
                 {/* Left Column: Submenu List */}
-                <div className="col-span-4 xl:col-span-3 border-r border-[#f0f0f0] pr-4">
-                  <h3 className="font-heading text-sm font-bold text-[#333333] mb-3">
-                    {activeNavItem.megaMenu.heading}
-                  </h3>
-                  <ul className="space-y-2">
-                    {activeNavItem.megaMenu.links.map((sub) => (
-                      <li key={sub.href + sub.label}>
-                        <Link
-                          href={sub.href}
-                          onClick={() => setActiveMegaMenu(null)}
-                          className="block text-[13px] text-[#666666] hover:text-[#0195e5] transition-colors leading-snug"
-                        >
-                          {sub.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="col-span-4 xl:col-span-3 border-r border-[#f0f0f0] pr-4 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-heading text-sm font-bold text-[#333333] mb-3">
+                      {activeNavItem.megaMenu.heading}
+                    </h3>
+                    <ul className="space-y-2">
+                      {activeNavItem.megaMenu.links.map((sub) => (
+                        <li key={sub.href + sub.label}>
+                          <Link
+                            href={sub.href}
+                            onClick={() => setActiveMegaMenu(null)}
+                            className="block text-[13px] text-[#666666] hover:text-[#0195e5] transition-colors leading-snug truncate"
+                          >
+                            {sub.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <div className="mt-4 pt-3 border-t border-[#f0f0f0]">
                     <Link
                       href={activeNavItem.megaMenu.viewAllHref}
