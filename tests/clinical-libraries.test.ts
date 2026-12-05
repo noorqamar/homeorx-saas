@@ -67,6 +67,7 @@ async function main() {
       data: {
         id: "pat-a",
         tenantId: tenantA.id,
+        ownerDoctorId: doctorA.id,
         patientNumber: "PAT-2026-0001",
         name: "Patient A",
         gender: "Male",
