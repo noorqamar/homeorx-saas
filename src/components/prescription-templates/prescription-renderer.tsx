@@ -309,10 +309,10 @@ export function PrescriptionRenderer({
           }
         >
           <div className={fixedA4 ? "space-y-0.5 text-right" : "space-y-0.5 text-left sm:text-right print:text-right"}>
-            <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight">
+            <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left">
               Homeopathic Doctor
             </p>
-            <div className={fixedA4 ? "flex items-center justify-end gap-2" : "flex items-center justify-start sm:justify-end gap-2 print:justify-end"}>
+            <div className={fixedA4 ? "flex items-center justify-start gap-2" : "flex items-center justify-start gap-2"}>
               <h2
                 className="font-black text-slate-900 leading-tight"
                 style={{
@@ -648,94 +648,99 @@ export function PrescriptionRenderer({
                       </div>
                     </div>
 
-                    {/* RIGHT COLUMN: Dynamic Aggravating, Relieving, Investigations (top) & Clinical Advice (aligned to bottom of Prescription box) */}
+                    {/* RIGHT COLUMN: Aggravating (top), Relieving (center), Investigations (lower-middle), Clinical Advice (bottom) */}
                     {hasRightColumnContent && (
-                      <div className={fixedA4 ? "col-span-5 flex flex-col justify-between gap-2 h-full" : "md:col-span-5 flex flex-col justify-between gap-2 h-full"}>
-                        {(aggravatingFactors.length > 0 || relievingFactors.length > 0 || investigations.length > 0) && (
-                          <div className="space-y-1.5">
-                            {/* Aggravating Factors (hidden if none selected) */}
-                            {aggravatingFactors.length > 0 && (
-                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                                <div className="flex items-center gap-1.5 text-rose-800 font-black text-[11px] uppercase tracking-wide">
-                                  <div className="h-3.5 w-3.5 rounded-full bg-rose-100 flex items-center justify-center text-rose-700">
-                                    <TrendingUp className="h-2.5 w-2.5" />
-                                  </div>
-                                  <span>AGGRAVATING FACTORS</span>
-                                </div>
-                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                                  {aggravatingFactors.map((factor, fIdx) => (
-                                    <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
-                                  ))}
-                                </ul>
+                      <div className={fixedA4 ? "col-span-5 flex flex-col gap-1.5 h-full" : "md:col-span-5 flex flex-col gap-1.5 h-full"}>
+                        {/* 1. Aggravating Factors (anchored at top) */}
+                        {aggravatingFactors.length > 0 && (
+                          <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
+                            <div className="flex items-center gap-1.5 text-rose-800 font-black text-[11px] uppercase tracking-wide">
+                              <div className="h-3.5 w-3.5 rounded-full bg-rose-100 flex items-center justify-center text-rose-700">
+                                <TrendingUp className="h-2.5 w-2.5" />
                               </div>
-                            )}
-
-                            {/* Relieving Factors (hidden if none selected) */}
-                            {relievingFactors.length > 0 && (
-                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                                <div className="flex items-center gap-1.5 text-emerald-800 font-black text-[11px] uppercase tracking-wide">
-                                  <div className="h-3.5 w-3.5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
-                                    <CheckCircle2 className="h-2.5 w-2.5" />
-                                  </div>
-                                  <span>RELIEVING FACTORS</span>
-                                </div>
-                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                                  {relievingFactors.map((factor, fIdx) => (
-                                    <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-
-                            {/* Suggested Investigations (hidden if none selected) */}
-                            {investigations.length > 0 && (
-                              <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                                <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[10px] uppercase tracking-wider">
-                                  <FlaskConical className="h-3 w-3 text-blue-700" />
-                                  <span>SUGGESTED INVESTIGATIONS</span>
-                                </div>
-                                <ul className="text-[9px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                                  {investigations.map((inv, iIdx) => (
-                                    <li key={`${inv.name}-${iIdx}`}>
-                                      <span>{inv.name}</span>
-                                      {inv.notes && inv.notes.trim().length > 0 && (
-                                        <span className="text-slate-500 italic"> — {inv.notes}</span>
-                                      )}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
+                              <span>AGGRAVATING FACTORS</span>
+                            </div>
+                            <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                              {aggravatingFactors.map((factor, fIdx) => (
+                                <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                              ))}
+                            </ul>
                           </div>
                         )}
 
-                        {/* Clinical Advice & Instructions (anchored at bottom-right matching Prescription box bottom) */}
-                        {rawAdvice.length > 0 && (
-                          <div className="mt-auto rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
-                            <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
-                              <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
-                              <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
+                        {relievingFactors.length > 0 && (
+                          <>
+                            <div className="flex-[1.15] min-h-1" />
+                            {/* 2. Relieving Factors (centered in the right column) */}
+                            <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
+                              <div className="flex items-center gap-1.5 text-emerald-800 font-black text-[11px] uppercase tracking-wide">
+                                <div className="h-3.5 w-3.5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700">
+                                  <CheckCircle2 className="h-2.5 w-2.5" />
+                                </div>
+                                <span>RELIEVING FACTORS</span>
+                              </div>
+                              <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                {relievingFactors.map((factor, fIdx) => (
+                                  <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                                ))}
+                              </ul>
                             </div>
-                            <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-1 font-medium pl-1 leading-snug">
-                              {rawAdvice.map((a: string, aIdx: number) => {
-                                const isUrdu = containsUrdu(a);
-                                return (
-                                  <li
-                                    key={aIdx}
-                                    dir={isUrdu ? "rtl" : "ltr"}
-                                    style={{ unicodeBidi: "plaintext" }}
-                                    className={
-                                      isUrdu
-                                        ? "urdu-text text-right pr-1 leading-[1.95]"
-                                        : "text-left"
-                                    }
-                                  >
-                                    {a}
+                          </>
+                        )}
+
+                        {investigations.length > 0 && (
+                          <>
+                            <div className="flex-[0.85] min-h-1" />
+                            {/* 3. Suggested Investigations (positioned above Clinical Advice with buffer) */}
+                            <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
+                              <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[10px] uppercase tracking-wider">
+                                <FlaskConical className="h-3 w-3 text-blue-700" />
+                                <span>SUGGESTED INVESTIGATIONS</span>
+                              </div>
+                              <ul className="text-[9px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                {investigations.map((inv, iIdx) => (
+                                  <li key={`${inv.name}-${iIdx}`}>
+                                    <span>{inv.name}</span>
+                                    {inv.notes && inv.notes.trim().length > 0 && (
+                                      <span className="text-slate-500 italic"> — {inv.notes}</span>
+                                    )}
                                   </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
+                                ))}
+                              </ul>
+                            </div>
+                          </>
+                        )}
+
+                        {/* 4. Clinical Advice & Instructions (anchored at bottom with non-merging gap above) */}
+                        {rawAdvice.length > 0 && (
+                          <>
+                            <div className="flex-[0.35] min-h-2" />
+                            <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
+                              <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
+                                <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
+                                <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
+                              </div>
+                              <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-1 font-medium pl-1 leading-snug">
+                                {rawAdvice.map((a: string, aIdx: number) => {
+                                  const isUrdu = containsUrdu(a);
+                                  return (
+                                    <li
+                                      key={aIdx}
+                                      dir={isUrdu ? "rtl" : "ltr"}
+                                      style={{ unicodeBidi: "plaintext" }}
+                                      className={
+                                        isUrdu
+                                          ? "urdu-text text-right pr-1 leading-[1.95]"
+                                          : "text-left"
+                                      }
+                                    >
+                                      {a}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          </>
                         )}
                       </div>
                     )}

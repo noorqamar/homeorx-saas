@@ -1424,28 +1424,28 @@ export function PrescriptionFormClient({
         </Card>
 
         {/* Floating Gradient Bottom Action Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900 text-white shadow-xl border border-slate-800">
-          <Link href={isEditMode ? `/prescriptions/${initialData?.id}` : "/prescriptions"}>
+        <div className="flex flex-row items-center justify-between gap-1.5 sm:gap-3 p-2.5 sm:p-4 rounded-2xl bg-slate-900 text-white shadow-xl border border-slate-800 overflow-x-auto">
+          <Link href={isEditMode ? `/prescriptions/${initialData?.id}` : "/prescriptions"} className="shrink-0">
             <Button
               type="button"
               variant="outline"
               size="md"
-              className="border-slate-700 text-slate-300 hover:bg-slate-800 w-full sm:w-auto"
+              className="border-slate-700 text-slate-300 hover:bg-slate-800 h-9 sm:h-10 px-2.5 sm:px-4 text-[11px] sm:text-xs whitespace-nowrap"
             >
               Cancel
             </Button>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2.5 shrink-0 justify-end">
             {/* Preview Button */}
             <Button
               type="button"
               variant="outline"
               size="md"
               onClick={() => setShowPreviewModal(true)}
-              className="border-indigo-400/50 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-900 font-bold text-xs h-10 px-4 flex items-center gap-1.5"
+              className="border-indigo-400/50 bg-indigo-950/60 text-indigo-200 hover:bg-indigo-900 font-bold text-[11px] sm:text-xs h-9 sm:h-10 px-2.5 sm:px-4 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
             >
-              <Eye className="h-4 w-4 text-indigo-400" />
+              <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-400 shrink-0" />
               <span>Preview</span>
             </Button>
 
@@ -1456,9 +1456,9 @@ export function PrescriptionFormClient({
               size="md"
               disabled={isSubmitting}
               onClick={(e) => handleActionSubmit(e, "save")}
-              className="border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs h-10 px-5 flex items-center gap-1.5"
+              className="border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-[11px] sm:text-xs h-9 sm:h-10 px-2.5 sm:px-5 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
             >
-              <Save className="h-4 w-4 text-emerald-400" />
+              <Save className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-400 shrink-0" />
               <span>{isSubmitting && submitAction === "save" ? "Saving..." : "Save"}</span>
             </Button>
 
@@ -1469,9 +1469,9 @@ export function PrescriptionFormClient({
               size="md"
               disabled={isSubmitting}
               onClick={(e) => handleActionSubmit(e, "print")}
-              className="bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black shadow-lg text-xs h-10 px-6 flex items-center gap-1.5 ring-2 ring-emerald-400/30"
+              className="bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black shadow-lg text-[11px] sm:text-xs h-9 sm:h-10 px-3 sm:px-6 flex items-center gap-1 sm:gap-1.5 ring-2 ring-emerald-400/30 whitespace-nowrap"
             >
-              <Printer className="h-4 w-4 text-slate-950" />
+              <Printer className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-950 shrink-0" />
               <span>{isSubmitting && submitAction === "print" ? "Processing..." : "Save & Print"}</span>
             </Button>
           </div>
