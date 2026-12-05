@@ -31,6 +31,10 @@ model Tenant {
   currency           String   @default("PKR")
   prescriptionHeader String?
   prescriptionFooter String?
+  clinicNameFontSize Int     @default(19)
+  clinicNameFontStyle String @default("serif")
+  doctorNameFontSize Int     @default(26)
+  doctorNameFontStyle String @default("serif")
   accountStatus      String   @default("pending_approval") // pending_approval, active, rejected, suspended
   accountStatusUpdatedAt DateTime?
   accountStatusUpdatedBy String?

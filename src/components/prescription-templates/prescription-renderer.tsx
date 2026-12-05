@@ -50,6 +50,11 @@ import { PrescriptionVerificationBadge } from "./qr-code";
 import { MedicineBottle } from "./medicine-bottle";
 import { TEMPLATE_PRESETS, type TemplatePresetId } from "./template-presets";
 import {
+  clampClinicFontSize,
+  clampDoctorFontSize,
+  resolveHeaderFontFamily,
+} from "@/lib/header-typography";
+import {
   User,
   Calendar,
   Phone,
@@ -157,6 +162,10 @@ export function PrescriptionRenderer({
       "Gentle • Permanent • Holistic Homeopathic Cure",
     headerTitle: tenant.prescriptionHeader || "FAZAL E NOOR HOMEOPATHIC CLINIC",
     timings: tenant.timings || "Mon - Sat: 10:00 AM - 9:00 PM",
+    clinicNameFontSize: clampClinicFontSize(tenant.clinicNameFontSize),
+    clinicNameFontStyle: tenant.clinicNameFontStyle || "serif",
+    doctorNameFontSize: clampDoctorFontSize(tenant.doctorNameFontSize),
+    doctorNameFontStyle: tenant.doctorNameFontStyle || "serif",
   };
 
   // All prescribed remedies (from database items or fallback)
@@ -223,6 +232,10 @@ export function PrescriptionRenderer({
 
   const clinicTitleLines = splitClinicTitleLines(clinicTheme.clinicName);
 
+  const clinicFontFamily = resolveHeaderFontFamily(clinicTheme.clinicNameFontStyle);
+  const doctorFontFamily = resolveHeaderFontFamily(clinicTheme.doctorNameFontStyle);
+  const clinicSecondaryFontSize = Math.max(10, Math.round(clinicTheme.clinicNameFontSize * 0.68));
+
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
     <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
@@ -230,12 +243,21 @@ export function PrescriptionRenderer({
         {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
         <div className={fixedA4 ? "min-w-0 text-left pt-0.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-0.5 print:text-left"}>
           <div className="space-y-0.5 min-w-0">
-            <h1 className="font-black text-emerald-950 tracking-tight font-serif uppercase leading-tight">
-              <span className="block text-base sm:text-[19px] print:text-[19px]">
+            <h1
+              className="font-black text-emerald-950 tracking-tight uppercase leading-tight"
+              style={{ fontFamily: clinicFontFamily }}
+            >
+              <span
+                className="block"
+                style={{ fontSize: `${clinicTheme.clinicNameFontSize}px` }}
+              >
                 {clinicTitleLines.primary}
               </span>
               {clinicTitleLines.secondary && (
-                <span className="block text-[11px] sm:text-[13px] print:text-[13px] font-extrabold tracking-wider text-emerald-900 mt-0.5">
+                <span
+                  className="block font-extrabold tracking-wider text-emerald-900 mt-0.5"
+                  style={{ fontSize: `${clinicSecondaryFontSize}px` }}
+                >
                   {clinicTitleLines.secondary}
                 </span>
               )}
@@ -268,7 +290,13 @@ export function PrescriptionRenderer({
               Homeopathic Doctor
             </p>
             <div className="flex items-center justify-start gap-2">
-              <h2 className="text-xl sm:text-[26px] font-black text-slate-900 font-serif leading-tight print:text-[26px]">
+              <h2
+                className="font-black text-slate-900 leading-tight"
+                style={{
+                  fontSize: `${clinicTheme.doctorNameFontSize}px`,
+                  fontFamily: doctorFontFamily,
+                }}
+              >
                 {clinicTheme.doctorName}
               </h2>
               {totalPages > 1 && (

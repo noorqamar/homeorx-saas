@@ -3,6 +3,11 @@
 import { db } from "@/lib/db";
 import { getTenantContext } from "@/lib/tenant";
 import { clinicProfileSchema, type ClinicProfileFormData } from "@/lib/validations";
+import {
+  clampClinicFontSize,
+  clampDoctorFontSize,
+  normalizeHeaderFontStyle,
+} from "@/lib/header-typography";
 import { revalidatePath } from "next/cache";
 
 export async function getClinicProfile() {
@@ -38,6 +43,10 @@ export async function getClinicProfile() {
     showQrCode: tenant.showQrCode ?? true,
     prescriptionHeader: tenant.prescriptionHeader,
     prescriptionFooter: tenant.prescriptionFooter,
+    clinicNameFontSize: clampClinicFontSize(tenant.clinicNameFontSize),
+    clinicNameFontStyle: normalizeHeaderFontStyle(tenant.clinicNameFontStyle),
+    doctorNameFontSize: clampDoctorFontSize(tenant.doctorNameFontSize),
+    doctorNameFontStyle: normalizeHeaderFontStyle(tenant.doctorNameFontStyle),
     doctorId: doctor?.id,
     doctorName: doctor?.name,
     qualification: doctor?.qualification,
@@ -64,6 +73,10 @@ export async function updateClinicProfile(data: ClinicProfileFormData) {
       timings: validated.timings || null,
       prescriptionHeader: validated.prescriptionHeader || null,
       prescriptionFooter: validated.prescriptionFooter || null,
+      clinicNameFontSize: clampClinicFontSize(validated.clinicNameFontSize),
+      clinicNameFontStyle: normalizeHeaderFontStyle(validated.clinicNameFontStyle),
+      doctorNameFontSize: clampDoctorFontSize(validated.doctorNameFontSize),
+      doctorNameFontStyle: normalizeHeaderFontStyle(validated.doctorNameFontStyle),
       logo: validated.logo || null,
       digitalSignature: validated.digitalSignature || null,
       accentColor: validated.accentColor || "#059669",

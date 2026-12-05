@@ -21,6 +21,12 @@ import {
   QrCode,
 } from "lucide-react";
 import { TEMPLATE_PRESETS, type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import {
+  HEADER_FONT_STYLES,
+  DEFAULT_CLINIC_NAME_FONT_SIZE,
+  DEFAULT_DOCTOR_NAME_FONT_SIZE,
+  resolveHeaderFontFamily,
+} from "@/lib/header-typography";
 
 export function ClinicProfileClient({ initialData }: { initialData: any }) {
   const [formData, setFormData] = useState({
@@ -44,6 +50,10 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     templatePreset: (initialData.templatePreset as TemplatePresetId) || "sage",
     showQrCode: initialData.showQrCode ?? true,
     accentColor: initialData.accentColor || "#059669",
+    clinicNameFontSize: initialData.clinicNameFontSize || DEFAULT_CLINIC_NAME_FONT_SIZE,
+    clinicNameFontStyle: initialData.clinicNameFontStyle || "serif",
+    doctorNameFontSize: initialData.doctorNameFontSize || DEFAULT_DOCTOR_NAME_FONT_SIZE,
+    doctorNameFontStyle: initialData.doctorNameFontStyle || "serif",
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -434,6 +444,145 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Editable Letterhead Header Typography */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-4">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                  Letterhead Header Typography (Clinic Name &amp; Doctor Name)
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Adjust font size and font style for your printed A4 prescription header.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Clinic Name Controls */}
+                <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">Clinic Name</span>
+                    <span className="text-xs font-mono font-bold text-emerald-700">
+                      {formData.clinicNameFontSize}px
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Size (12px – 28px)
+                    </label>
+                    <input
+                      type="range"
+                      min={12}
+                      max={28}
+                      value={formData.clinicNameFontSize}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          clinicNameFontSize: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-emerald-600"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Style
+                    </label>
+                    <select
+                      value={formData.clinicNameFontStyle}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          clinicNameFontStyle: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    >
+                      {HEADER_FONT_STYLES.map((style) => (
+                        <option key={style.id} value={style.id}>
+                          {style.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Doctor Name Controls */}
+                <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">Doctor Name</span>
+                    <span className="text-xs font-mono font-bold text-emerald-700">
+                      {formData.doctorNameFontSize}px
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Size (14px – 34px)
+                    </label>
+                    <input
+                      type="range"
+                      min={14}
+                      max={34}
+                      value={formData.doctorNameFontSize}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          doctorNameFontSize: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-emerald-600"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Style
+                    </label>
+                    <select
+                      value={formData.doctorNameFontStyle}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          doctorNameFontStyle: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    >
+                      {HEADER_FONT_STYLES.map((style) => (
+                        <option key={style.id} value={style.id}>
+                          {style.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Header Typography Preview */}
+              <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div
+                  className="font-black text-emerald-950 uppercase leading-tight"
+                  style={{
+                    fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
+                    fontSize: `${formData.clinicNameFontSize}px`,
+                  }}
+                >
+                  {formData.clinicName || "FAZAL E NOOR HOMEOPATHIC CLINIC"}
+                </div>
+                <div className="text-left sm:text-right">
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-800 block">
+                    Homeopathic Doctor
+                  </span>
+                  <div
+                    className="font-black text-slate-900 leading-tight"
+                    style={{
+                      fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
+                      fontSize: `${formData.doctorNameFontSize}px`,
+                    }}
+                  >
+                    {formData.name || "Noor Ul Qamar"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-1">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Prescription Bottom Footer Quote / Clinic Motto
