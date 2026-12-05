@@ -63,6 +63,13 @@ export function Sidebar({
       }
     }
     loadDoctor();
+    const handleProfileUpdated = () => {
+      void loadDoctor();
+    };
+    window.addEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
+    return () => {
+      window.removeEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
+    };
   }, [pathname]);
 
   const handleLogout = async () => {
@@ -201,16 +208,33 @@ export function Sidebar({
             onClick={onClose}
             className="flex items-center gap-3 p-2 rounded-2xl hover:bg-white transition-all border border-transparent hover:border-slate-200 min-h-[44px]"
           >
-            <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-[#1E50DE] to-blue-400 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-sm">
-              DR
-            </div>
+            {doctorInfo?.avatar ? (
+              <img
+                src={doctorInfo.avatar}
+                alt={doctorInfo.doctorName || "Doctor Avatar"}
+                className="h-10 w-10 rounded-full object-cover shrink-0 border border-slate-200 shadow-sm bg-white"
+              />
+            ) : (
+              <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-[#1E50DE] to-blue-400 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-sm">
+                DR
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-[#2B3674] truncate">
                 {doctorInfo?.doctorName || "Dr. Homeopath"}
               </p>
-              <p className="text-[11px] text-slate-400 truncate font-medium">
-                {doctorInfo?.clinicName || "HomeoRx Clinic"}
-              </p>
+              <div className="flex items-center gap-1.5 min-w-0">
+                {doctorInfo?.clinicLogo ? (
+                  <img
+                    src={doctorInfo.clinicLogo}
+                    alt={doctorInfo.clinicName || "Clinic Logo"}
+                    className="h-4 w-4 rounded object-contain shrink-0 bg-white border border-slate-200"
+                  />
+                ) : null}
+                <p className="text-[11px] text-slate-400 truncate font-medium">
+                  {doctorInfo?.clinicName || "HomeoRx Clinic"}
+                </p>
+              </div>
             </div>
           </Link>
         </div>

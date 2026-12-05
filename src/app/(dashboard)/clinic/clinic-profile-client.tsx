@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateClinicProfile } from "@/app/actions/clinic";
+import { validateClinicAssetFile, type ClinicAssetType } from "@/lib/asset-validation";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,12 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [signatureUploading, setSignatureUploading] = useState(false);
+  const [logoStatus, setLogoStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [signatureStatus, setSignatureStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const signatureInputRef = useRef<HTMLInputElement | null>(null);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,34 +98,106 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        alert("Logo file size must be under 2MB.");
+  const uploadClinicAsset = async (
+    assetType: ClinicAssetType,
+    file: File | undefined,
+    inputEl: HTMLInputElement
+  ) => {
+    inputEl.value = "";
+    if (!file) return;
+
+    const setUploading = assetType === "logo" ? setLogoUploading : setSignatureUploading;
+    const setStatus = assetType === "logo" ? setLogoStatus : setSignatureStatus;
+    const fieldKey = assetType === "logo" ? "logo" : "digitalSignature";
+    const label = assetType === "logo" ? "Clinic logo" : "Digital signature";
+
+    const validation = validateClinicAssetFile(assetType, file.type, file.size);
+    if (!validation.valid) {
+      setStatus({ type: "error", message: validation.error });
+      return;
+    }
+
+    setUploading(true);
+    setStatus(null);
+
+    try {
+      const payload = new FormData();
+      payload.append("assetType", assetType);
+      payload.append("file", file);
+
+      const response = await fetch("/api/clinic/assets", {
+        method: "POST",
+        body: payload,
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || !result?.success || !result?.url) {
+        setStatus({
+          type: "error",
+          message: result?.error || `Failed to save ${label.toLowerCase()}.`,
+        });
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        setFormData((prev) => ({ ...prev, logo: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
+
+      setFormData((prev) => ({ ...prev, [fieldKey]: result.url as string }));
+      setStatus({ type: "success", message: `${label} saved to clinic profile.` });
+      window.dispatchEvent(new CustomEvent("homeorx:clinic-profile-updated"));
+      router.refresh();
+    } catch {
+      setStatus({
+        type: "error",
+        message: `Network error while uploading ${label.toLowerCase()}.`,
+      });
+    } finally {
+      setUploading(false);
     }
+  };
+
+  const removeClinicAsset = async (assetType: ClinicAssetType) => {
+    const setUploading = assetType === "logo" ? setLogoUploading : setSignatureUploading;
+    const setStatus = assetType === "logo" ? setLogoStatus : setSignatureStatus;
+    const fieldKey = assetType === "logo" ? "logo" : "digitalSignature";
+    const label = assetType === "logo" ? "Clinic logo" : "Digital signature";
+
+    setUploading(true);
+    setStatus(null);
+
+    try {
+      const response = await fetch(`/api/clinic/assets?assetType=${assetType}`, {
+        method: "DELETE",
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || !result?.success) {
+        setStatus({
+          type: "error",
+          message: result?.error || `Failed to remove ${label.toLowerCase()}.`,
+        });
+        return;
+      }
+
+      setFormData((prev) => ({ ...prev, [fieldKey]: "" }));
+      setStatus({ type: "success", message: `${label} removed.` });
+      window.dispatchEvent(new CustomEvent("homeorx:clinic-profile-updated"));
+      router.refresh();
+    } catch {
+      setStatus({
+        type: "error",
+        message: `Network error while removing ${label.toLowerCase()}.`,
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    void uploadClinicAsset("logo", file, e.target);
   };
 
   const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        alert("Signature file size must be under 2MB.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        setFormData((prev) => ({ ...prev, digitalSignature: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
-    }
+    void uploadClinicAsset("signature", file, e.target);
   };
 
   return (
@@ -401,35 +480,57 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
 
                 <div className="space-y-2">
                   <input
+                    ref={logoInputRef}
                     type="file"
                     id="logo-file"
                     accept="image/png,image/jpeg,image/svg+xml"
                     onChange={handleLogoUpload}
                     className="hidden"
                   />
-                  <label htmlFor="logo-file">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => document.getElementById("logo-file")?.click()}
+                      disabled={logoUploading}
+                      onClick={() => logoInputRef.current?.click()}
                     >
                       <ImageIcon className="h-4 w-4 mr-1.5" />
-                      Upload New Logo
+                      {logoUploading
+                        ? "Uploading Logo..."
+                        : formData.logo
+                        ? "Replace Logo"
+                        : "Upload New Logo"}
                     </Button>
-                  </label>
 
-                  {formData.logo && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-rose-600 hover:bg-rose-50 ml-2"
-                      onClick={() => setFormData((prev) => ({ ...prev, logo: "" }))}
+                    {formData.logo && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={logoUploading}
+                        className="text-rose-600 hover:bg-rose-50"
+                        onClick={() => void removeClinicAsset("logo")}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  {logoStatus && (
+                    <p
+                      role="status"
+                      className={`text-xs font-medium flex items-center gap-1.5 ${
+                        logoStatus.type === "error" ? "text-rose-600" : "text-emerald-700"
+                      }`}
                     >
-                      <Trash2 className="h-4 w-4 mr-1" />
-                      Remove
-                    </Button>
+                      {logoStatus.type === "error" ? (
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{logoStatus.message}</span>
+                    </p>
                   )}
                   <p className="text-[11px] text-slate-400">
                     PNG, JPG or SVG. Max 2MB. Appears on the top of A4 prescription letterheads.
@@ -462,38 +563,60 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
 
                 <div className="space-y-2">
                   <input
+                    ref={signatureInputRef}
                     type="file"
                     id="sig-file"
-                    accept="image/png,image/jpeg,image/svg+xml"
+                    accept="image/png,image/jpeg"
                     onChange={handleSignatureUpload}
                     className="hidden"
                   />
-                  <label htmlFor="sig-file">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => document.getElementById("sig-file")?.click()}
+                      disabled={signatureUploading}
+                      onClick={() => signatureInputRef.current?.click()}
                     >
                       <FileSignature className="h-4 w-4 mr-1.5" />
-                      Upload Signature Image
+                      {signatureUploading
+                        ? "Uploading Signature..."
+                        : formData.digitalSignature
+                        ? "Replace Signature"
+                        : "Upload Signature Image"}
                     </Button>
-                  </label>
 
-                  {formData.digitalSignature && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-rose-600 hover:bg-rose-50 ml-2"
-                      onClick={() => setFormData((prev) => ({ ...prev, digitalSignature: "" }))}
+                    {formData.digitalSignature && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={signatureUploading}
+                        className="text-rose-600 hover:bg-rose-50"
+                        onClick={() => void removeClinicAsset("signature")}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  {signatureStatus && (
+                    <p
+                      role="status"
+                      className={`text-xs font-medium flex items-center gap-1.5 ${
+                        signatureStatus.type === "error" ? "text-rose-600" : "text-emerald-700"
+                      }`}
                     >
-                      <Trash2 className="h-4 w-4 mr-1" />
-                      Remove
-                    </Button>
+                      {signatureStatus.type === "error" ? (
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{signatureStatus.message}</span>
+                    </p>
                   )}
                   <p className="text-[11px] text-slate-400">
-                    Transparent PNG recommended. Auto-applies to all issued prescriptions.
+                    PNG or JPG/JPEG (transparent PNG recommended). Max 2MB. Auto-applies to all issued prescriptions.
                   </p>
                 </div>
               </div>

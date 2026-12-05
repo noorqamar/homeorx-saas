@@ -23,6 +23,8 @@ export async function getCurrentDoctor() {
     googleEmail: session.doctor.googleEmail,
     role: session.doctor.role,
     qualification: session.doctor.qualification,
+    avatar: session.doctor.avatar || null,
+    clinicLogo: session.doctor.tenant?.logo || null,
     clinicName: session.doctor.tenant?.name || session.doctor.tenant?.clinicName,
     tenantId: session.doctor.tenantId,
     status: session.doctor.status,
