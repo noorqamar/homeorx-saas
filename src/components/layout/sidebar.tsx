@@ -27,10 +27,10 @@ import { signOutFirebaseUser } from "@/lib/firebase";
 const navigationItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutGrid },
   { name: "Clinic Profile", href: "/clinic", icon: User },
-  { name: "Public Website", href: "/", icon: Sparkles, adminOnly: true },
   { name: "Patients", href: "/patients", icon: CalendarDays },
   { name: "Prescriptions", href: "/prescriptions", icon: FileText },
   { name: "New Prescription", href: "/prescriptions/new", icon: PlusCircle, highlight: true },
+  { name: "Public Website", href: "/", icon: Sparkles, adminOnly: true },
   { name: "Medicine Database", href: "/medicines", icon: Database, adminOnly: true },
   { name: "Clinical Libraries", href: "/clinical-library", icon: Layers },
   { name: "Repertory", href: "/repertory", icon: BookOpen },
