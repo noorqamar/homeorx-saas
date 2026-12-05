@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function ClinicalLibraryPage() {
   const doctor = await getCurrentDoctor();
   if (!doctor) {
-    redirect("/login");
+    redirect("/login?reauth=1");
   }
 
   const [aggravating, relieving, investigations, chiefComplaints] = await Promise.all([

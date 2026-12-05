@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentDoctor } from "@/app/actions/auth";
 import { getMedicines, createMedicine } from "@/app/actions/medicines";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,14 @@ export default async function MedicinesPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const current = await getCurrentDoctor();
+  if (!current) {
+    redirect("/login?reauth=1");
+  }
+  if (current.role !== "SUPER_ADMIN" || current.accountStatus !== "active") {
+    redirect("/dashboard");
+  }
+
   const resolvedParams = await searchParams;
   const query = resolvedParams.q || "";
   const page = resolvedParams.page ? Number(resolvedParams.page) : 1;
@@ -77,7 +87,7 @@ export default async function MedicinesPage({
         <div className="lg:col-span-8 space-y-4">
           <Card>
             <CardContent className="p-4">
-              <form method="GET" className="flex items-center gap-3">
+              <form method="GET" className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -85,10 +95,10 @@ export default async function MedicinesPage({
                     name="q"
                     defaultValue={query}
                     placeholder="Search remedy name, abbreviation (Acon.), common name, or category..."
-                    className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                    className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
-                <Button type="submit" variant="secondary" size="md">
+                <Button type="submit" variant="secondary" size="md" className="min-h-[44px] sm:min-h-0">
                   Search
                 </Button>
                 {query && (
@@ -107,7 +117,55 @@ export default async function MedicinesPage({
             {query && <span>Filtered by &quot;{query}&quot;</span>}
           </div>
 
-          <Card>
+          {/* Mobile Card View (< md) */}
+          <div className="md:hidden space-y-2.5">
+            {medicines.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-slate-400 text-sm">
+                  No remedies matched your search query.
+                </CardContent>
+              </Card>
+            ) : (
+              medicines.map((m) => (
+                <Card key={m.id}>
+                  <CardContent className="p-3.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <strong className="font-bold text-slate-900 text-sm block break-words">
+                        {m.name}
+                      </strong>
+                      {m.latinName && m.latinName !== m.name && (
+                        <span className="block text-[11px] text-slate-400 italic">
+                          {m.latinName}
+                        </span>
+                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        <span className="font-mono font-bold text-indigo-700">
+                          {m.abbreviation || "—"}
+                        </span>
+                        {m.commonName && <span>• {m.commonName}</span>}
+                      </div>
+                    </div>
+                    <Badge
+                      variant={
+                        m.category === "Plant"
+                          ? "success"
+                          : m.category === "Mineral"
+                          ? "secondary"
+                          : m.category === "Nosode"
+                          ? "danger"
+                          : "default"
+                      }
+                      className="shrink-0"
+                    >
+                      {m.category || "Homeopathic"}
+                    </Badge>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+
+          <Card className="hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 font-semibold uppercase text-slate-500 border-b border-slate-200">

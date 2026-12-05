@@ -14,7 +14,7 @@ export default async function SuperAdminPage() {
   const current = await getCurrentDoctor();
 
   if (!current || current.role !== "SUPER_ADMIN" || current.accountStatus !== "active") {
-    redirect("/login");
+    redirect("/login?reauth=1");
   }
 
   let doctors: any[] = [];
@@ -44,7 +44,7 @@ export default async function SuperAdminPage() {
     auditLogs = a;
   } catch (err: any) {
     console.warn("SuperAdminPage data fetch note:", err?.message || err);
-    redirect("/login");
+    redirect("/login?reauth=1");
   }
 
   return (

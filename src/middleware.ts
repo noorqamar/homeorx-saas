@@ -251,8 +251,11 @@ export async function middleware(request: NextRequest) {
     );
   }
 
+  const isReauth = request.nextUrl.searchParams.get("reauth") === "1";
+
   // Redirect already cryptographically verified users away from login/register
-  if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid) {
+  // unless server-side verification requested re-authentication (e.g. stale tokenVersion / pre-MFA token).
+  if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid && !isReauth) {
     const target = sessionCheck.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
     return NextResponse.redirect(new URL(target, request.url));
   }
@@ -277,6 +280,9 @@ export async function middleware(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  if (isReauth && sessionCookie) {
+    response.cookies.delete("homeorx_session_token");
+  }
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "SAMEORIGIN");
   response.headers.set("X-XSS-Protection", "1; mode=block");

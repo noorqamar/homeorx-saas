@@ -12,8 +12,12 @@ export default async function DashboardLayout({
   const session = await getVerifiedSession();
 
   if (!session) {
-    redirect("/login");
+    redirect("/login?reauth=1");
   }
 
-  return <DashboardShell>{children}</DashboardShell>;
+  return (
+    <DashboardShell initialIsSuperAdmin={session.doctor.role === "SUPER_ADMIN"}>
+      {children}
+    </DashboardShell>
+  );
 }
