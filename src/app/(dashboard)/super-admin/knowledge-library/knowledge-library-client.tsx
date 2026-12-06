@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,12 +14,25 @@ import {
   Activity,
   ChevronRight,
   X,
+  MoreVertical,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+  ShieldCheck,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createKnowledgeSource } from "@/app/actions/knowledge-library";
-import { SUPPORTED_SOURCE_TYPES } from "@/lib/knowledge-constants";
+import {
+  archiveKnowledgeSource,
+  createKnowledgeSource,
+  unarchiveKnowledgeSource,
+} from "@/app/actions/knowledge-library";
+import {
+  isProtectedKnowledgeSource,
+  SUPPORTED_SOURCE_TYPES,
+} from "@/lib/knowledge-constants";
+import { DeleteKnowledgeSourceModal } from "@/components/knowledge-library/delete-source-modal";
 
 export function KnowledgeLibraryClient({
   initialSources,
@@ -32,10 +45,38 @@ export function KnowledgeLibraryClient({
 }) {
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
+  const [jobs, setJobs] = useState(initialJobs);
+  const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
   const [activeTab, setActiveTab] = useState<"SOURCES" | "JOBS" | "AUDIT">("SOURCES");
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [openMenuSourceId, setOpenMenuSourceId] = useState<string | null>(null);
+  const [busySourceId, setBusySourceId] = useState<string | null>(null);
+  const [deleteTargetSource, setDeleteTargetSource] = useState<any | null>(null);
+
+  useEffect(() => {
+    setSources(initialSources);
+  }, [initialSources]);
+
+  useEffect(() => {
+    setJobs(initialJobs);
+  }, [initialJobs]);
+
+  useEffect(() => {
+    setAuditLogs(initialAuditLogs);
+  }, [initialAuditLogs]);
+
+  useEffect(() => {
+    if (!openMenuSourceId) return;
+    const handleOutside = () => setOpenMenuSourceId(null);
+    window.addEventListener("click", handleOutside);
+    return () => window.removeEventListener("click", handleOutside);
+  }, [openMenuSourceId]);
 
   const [form, setForm] = useState({
     name: "",
@@ -76,6 +117,45 @@ export function KnowledgeLibraryClient({
       setError(err?.message || "Failed to create knowledge source.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleArchiveToggle = async (src: any) => {
+    setOpenMenuSourceId(null);
+    setBusySourceId(src.id);
+    setStatusMessage(null);
+    try {
+      if (src.status === "ARCHIVED") {
+        const res = await unarchiveKnowledgeSource(src.id);
+        setSources((prev) =>
+          prev.map((item) =>
+            item.id === src.id ? { ...item, status: res.status } : item
+          )
+        );
+        setStatusMessage({
+          type: "success",
+          text: `"${src.name}" unarchived (${res.status}).`,
+        });
+      } else {
+        await archiveKnowledgeSource(src.id);
+        setSources((prev) =>
+          prev.map((item) =>
+            item.id === src.id ? { ...item, status: "ARCHIVED" } : item
+          )
+        );
+        setStatusMessage({
+          type: "success",
+          text: `"${src.name}" archived.`,
+        });
+      }
+      router.refresh();
+    } catch (err: any) {
+      setStatusMessage({
+        type: "error",
+        text: err?.message || `Unable to update status for "${src.name}".`,
+      });
+    } finally {
+      setBusySourceId(null);
     }
   };
 
@@ -140,12 +220,32 @@ export function KnowledgeLibraryClient({
         </Card>
       </div>
 
+      {statusMessage && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+            statusMessage.type === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-700"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          <span>{statusMessage.text}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            aria-label="Dismiss notification"
+            className="p-0.5 opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         {[
           { id: "SOURCES", label: `Sources (${sources.length})` },
-          { id: "JOBS", label: `Import Queue & History (${initialJobs.length})` },
-          { id: "AUDIT", label: `Audit Logs (${initialAuditLogs.length})` },
+          { id: "JOBS", label: `Import Queue & History (${jobs.length})` },
+          { id: "AUDIT", label: `Audit Logs (${auditLogs.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -164,46 +264,143 @@ export function KnowledgeLibraryClient({
 
       {activeTab === "SOURCES" && (
         <div className="grid grid-cols-1 gap-3">
-          {sources.map((src) => (
-            <Card key={src.id} className="hover:border-emerald-300 transition-all">
-              <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={src.status === "PUBLISHED" ? "primary" : "default"}
-                      className="text-[10px]"
-                    >
-                      {src.status}
-                    </Badge>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {src.sourceType}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {src.versions?.length || 0}{" "}
-                      {(src.versions?.length || 0) === 1 ? "Version" : "Versions"} •{" "}
-                      {src._count?.entries || 0} Entries
-                    </span>
-                    {src.pendingReviewCount > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                        {src.pendingReviewCount} Pending Review
+          {sources.map((src) => {
+            const protectedSource = isProtectedKnowledgeSource(src);
+            const isMenuOpen = openMenuSourceId === src.id;
+            const isBusy = busySourceId === src.id;
+
+            return (
+              <Card key={src.id} className="hover:border-emerald-300 transition-all overflow-visible">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={src.status === "PUBLISHED" ? "primary" : "default"}
+                        className="text-[10px]"
+                      >
+                        {src.status}
+                      </Badge>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {src.sourceType}
                       </span>
+                      {protectedSource && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <ShieldCheck className="h-3 w-3" />
+                          Protected Core Source
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-500">
+                        {src.versions?.length || 0}{" "}
+                        {(src.versions?.length || 0) === 1 ? "Version" : "Versions"} •{" "}
+                        {src._count?.documents || 0}{" "}
+                        {(src._count?.documents || 0) === 1 ? "Doc" : "Docs"} •{" "}
+                        {src._count?.entries || 0} Entries
+                      </span>
+                      {src.pendingReviewCount > 0 && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          {src.pendingReviewCount} Pending Review
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-base font-bold text-slate-900">{src.name}</h2>
+                    {src.description && (
+                      <p className="text-xs text-slate-500 line-clamp-2">{src.description}</p>
                     )}
                   </div>
-                  <h2 className="text-base font-bold text-slate-900">{src.name}</h2>
-                  {src.description && (
-                    <p className="text-xs text-slate-500 line-clamp-2">{src.description}</p>
-                  )}
-                </div>
 
-                <Link href={`/super-admin/knowledge-library/${src.id}`}>
-                  <Button variant="outline" size="sm" className="text-xs font-bold shrink-0">
-                    Manage &amp; Review
-                    <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link href={`/super-admin/knowledge-library/${src.id}`}>
+                      <Button variant="outline" size="sm" className="text-xs font-bold shrink-0">
+                        Manage &amp; Review
+                        <ChevronRight className="h-4 w-4 ml-1" />
+                      </Button>
+                    </Link>
+
+                    <div
+                      className="relative"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        aria-label={`More actions for ${src.name}`}
+                        aria-expanded={isMenuOpen}
+                        onClick={() =>
+                          setOpenMenuSourceId((prev) =>
+                            prev === src.id ? null : src.id
+                          )
+                        }
+                        className="px-2 min-w-[36px]"
+                      >
+                        <MoreVertical className="h-4 w-4 text-slate-600" />
+                      </Button>
+
+                      {isMenuOpen && (
+                        <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 z-40 text-xs">
+                          <Link
+                            href={`/super-admin/knowledge-library/${src.id}`}
+                            onClick={() => setOpenMenuSourceId(null)}
+                            className="flex items-center gap-2 px-3.5 py-2 text-slate-700 hover:bg-slate-50 font-semibold"
+                          >
+                            <BookOpen className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Manage &amp; Review</span>
+                          </Link>
+
+                          <button
+                            type="button"
+                            onClick={() => handleArchiveToggle(src)}
+                            className="w-full flex items-center gap-2 px-3.5 py-2 text-slate-700 hover:bg-slate-50 font-semibold text-left"
+                          >
+                            {src.status === "ARCHIVED" ? (
+                              <>
+                                <ArchiveRestore className="h-3.5 w-3.5 text-indigo-600" />
+                                <span>Unarchive Source</span>
+                              </>
+                            ) : (
+                              <>
+                                <Archive className="h-3.5 w-3.5 text-amber-600" />
+                                <span>Archive Source</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="my-1 border-t border-slate-100" />
+
+                          <button
+                            type="button"
+                            disabled={protectedSource}
+                            title={
+                              protectedSource
+                                ? "Protected built-in clinical source cannot be permanently deleted"
+                                : `Delete ${src.name}`
+                            }
+                            onClick={() => {
+                              setOpenMenuSourceId(null);
+                              setDeleteTargetSource(src);
+                            }}
+                            className={`w-full flex items-center gap-2 px-3.5 py-2 font-bold text-left ${
+                              protectedSource
+                                ? "text-slate-400 cursor-not-allowed bg-slate-50/70"
+                                : "text-rose-600 hover:bg-rose-50"
+                            }`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {protectedSource
+                                ? "Delete Source (Protected)"
+                                : "Delete Source"}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -216,10 +413,10 @@ export function KnowledgeLibraryClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-slate-100 text-xs">
-            {initialJobs.length === 0 ? (
+            {jobs.length === 0 ? (
               <p className="py-8 text-center text-slate-400">No document import jobs yet.</p>
             ) : (
-              initialJobs.map((job) => (
+              jobs.map((job) => (
                 <div key={job.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">
@@ -251,7 +448,7 @@ export function KnowledgeLibraryClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-slate-100 text-xs">
-            {initialAuditLogs.map((log) => (
+            {auditLogs.map((log) => (
               <div key={log.id} className="py-2.5 flex items-start justify-between gap-4">
                 <div>
                   <p className="font-bold text-slate-900">
@@ -439,6 +636,38 @@ export function KnowledgeLibraryClient({
             </form>
           </div>
         </div>
+      )}
+
+      {deleteTargetSource && (
+        <DeleteKnowledgeSourceModal
+          sourceId={deleteTargetSource.id}
+          initialSource={{
+            name: deleteTargetSource.name,
+            sourceType: deleteTargetSource.sourceType,
+            status: deleteTargetSource.status,
+            versionsCount: deleteTargetSource.versions?.length || 0,
+            documentsCount: deleteTargetSource._count?.documents || 0,
+            entriesCount: deleteTargetSource._count?.entries || 0,
+          }}
+          onClose={() => setDeleteTargetSource(null)}
+          onDeleted={(result) => {
+            setDeleteTargetSource(null);
+            setSources((prev) =>
+              prev.filter((item) => item.id !== result.deletedSourceId)
+            );
+            setJobs((prev) =>
+              prev.filter((job) => job.sourceId !== result.deletedSourceId)
+            );
+            setAuditLogs((prev) =>
+              prev.filter((log) => log.sourceId !== result.deletedSourceId)
+            );
+            setStatusMessage({
+              type: "success",
+              text: `Permanently deleted "${result.deletedSourceName}" (${result.deletedCounts.versions} version(s), ${result.deletedCounts.documents} document(s), ${result.deletedCounts.entries} entry/entries).`,
+            });
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

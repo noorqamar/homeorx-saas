@@ -40,6 +40,11 @@ async function main() {
     rollbackKnowledgeSourceVersion,
     updateKnowledgeSourceCopyright,
     searchPublishedKnowledgeEntries,
+    getKnowledgeLibraryOverview,
+    getKnowledgeSourceDeletePreview,
+    deleteKnowledgeSource,
+    archiveKnowledgeSource,
+    unarchiveKnowledgeSource,
   } = await import("../src/app/actions/knowledge-library");
   const { suggestQuickPrescriberForComplaints } = await import(
     "../src/app/actions/quick-prescriber"
@@ -267,6 +272,184 @@ async function main() {
     await rollbackKnowledgeSourceVersion(createdSourceId, version1Id);
     const srcAfterRollback = await db.knowledgeSource.findUnique({ where: { id: createdSourceId } });
     assert.equal(srcAfterRollback?.activeVersionId, version1Id);
+  });
+
+  await runTest("5. Delete empty dummy source (MM), test wrong confirmation name, and archive/unarchive", async () => {
+    __setTestSessionToken(adminToken);
+
+    const mm = await createKnowledgeSource({
+      name: "MM",
+      sourceType: "HOMOEOPATHIC_MATERIA_MEDICA",
+      title: "MM Dummy",
+      copyrightStatus: "PERMISSION_OBTAINED",
+      copyrightDeclared: true,
+    });
+
+    // Archive & unarchive cycle
+    await archiveKnowledgeSource(mm.id);
+    const archivedMm = await db.knowledgeSource.findUnique({ where: { id: mm.id } });
+    assert.equal(archivedMm?.status, "ARCHIVED");
+    await unarchiveKnowledgeSource(mm.id);
+    const unarchivedMm = await db.knowledgeSource.findUnique({ where: { id: mm.id } });
+    assert.equal(unarchivedMm?.status, "DRAFT");
+
+    // Preview check without deleting (simulating Cancel)
+    const preview = await getKnowledgeSourceDeletePreview(mm.id);
+    assert.equal(preview.canDelete, true);
+    assert.equal(preview.versionsCount, 0);
+    assert.equal(preview.documentsCount, 0);
+    assert.equal(preview.entriesCount, 0);
+    assert.equal(preview.pagesCount, 0);
+
+    // Wrong confirmation name must reject and preserve source
+    await assert.rejects(
+      () => deleteKnowledgeSource({ sourceId: mm.id, confirmSourceName: "WRONG_NAME" }),
+      /Confirmation name mismatch/i
+    );
+    assert.ok(await db.knowledgeSource.findUnique({ where: { id: mm.id } }));
+
+    // Exact confirmation deletes empty dummy source
+    const res = await deleteKnowledgeSource({ sourceId: mm.id, confirmSourceName: "MM" });
+    assert.equal(res.success, true);
+    assert.equal(await db.knowledgeSource.findUnique({ where: { id: mm.id } }), null);
+  });
+
+  await runTest("6. Unauthorized doctor and protected Quick Prescriber deletion are blocked; Kent, Patients & Prescriptions stay intact", async () => {
+    // Seed a Patient & Prescription to verify unrelated clinical data is never touched
+    const patient = await db.patient.create({
+      data: {
+        tenantId: docTenant.id,
+        patientNumber: "PAT-KL-001",
+        name: "Test Patient",
+        age: 32,
+        gender: "Female",
+        phone: "03001112233",
+      },
+    });
+    const rx = await db.prescription.create({
+      data: {
+        tenantId: docTenant.id,
+        doctorId: doctor.id,
+        patientId: patient.id,
+        prescriptionNumber: "RX-KL-001",
+        clinicalNotes: "Migraine",
+      },
+    });
+
+    // Unauthorized doctor cannot delete any source
+    __setTestSessionToken(doctorToken);
+    await assert.rejects(
+      () => deleteKnowledgeSource({ sourceId: createdSourceId, confirmSourceName: "Clinical Materia Medica" }),
+      /FORBIDDEN/i
+    );
+
+    // Quick Prescriber must be protected even for Super Admin
+    __setTestSessionToken(adminToken);
+    const qpSource = await db.knowledgeSource.findUnique({ where: { slug: "quick-prescriber" } });
+    assert.ok(qpSource);
+    const qpPreview = await getKnowledgeSourceDeletePreview(qpSource.id);
+    assert.equal(qpPreview.isProtected, true);
+    assert.equal(qpPreview.canDelete, false);
+    await assert.rejects(
+      () => deleteKnowledgeSource({ sourceId: qpSource.id, confirmSourceName: qpSource.name }),
+      /protected clinical reference source/i
+    );
+
+    assert.ok(await db.knowledgeSource.findUnique({ where: { id: qpSource.id } }));
+    assert.equal(await db.repertoryRubric.count({ where: { source: "Kent Repertory" } }), 1);
+    assert.ok(await db.patient.findUnique({ where: { id: patient.id } }));
+    assert.ok(await db.prescription.findUnique({ where: { id: rx.id } }));
+  });
+
+  await runTest("7. Active import job blocks deletion; source with documents & entries deletes transactionally and refreshes counters + audit log", async () => {
+    __setTestSessionToken(adminToken);
+
+    // Create a second source sharing a document hash to verify shared-hash awareness
+    const sharedSource = await createKnowledgeSource({
+      name: "Shared Hash Test Book",
+      sourceType: "BOOK",
+      title: "Shared Hash Book",
+      copyrightStatus: "PERMISSION_OBTAINED",
+      copyrightDeclared: true,
+    });
+    const sharedForm = new FormData();
+    sharedForm.append("sourceId", sharedSource.id);
+    sharedForm.append("edition", "1st");
+    sharedForm.append(
+      "file",
+      new File(
+        [
+          Buffer.from(
+            "VERTIGO\nVertigo on rising - Bryonia 30, Cocculus 30 (alternate)\n--- PAGE 2 ---\nSKIN\nBoils - Hepar sulph 200",
+            "utf8"
+          ),
+        ],
+        "shared.txt",
+        { type: "text/plain" }
+      )
+    );
+    await uploadDocumentPost(
+      new NextRequest("http://localhost:3000/api/admin/knowledge-library/upload", {
+        method: "POST",
+        body: sharedForm,
+        headers: { origin: "http://localhost:3000", host: "localhost:3000" },
+      })
+    );
+
+    const beforeOverview = await getKnowledgeLibraryOverview();
+    const targetBefore = beforeOverview.sources.find((s) => s.id === createdSourceId);
+    assert.ok(targetBefore);
+    assert.ok(targetBefore._count.documents >= 2);
+    assert.ok(targetBefore._count.entries >= 1);
+
+    // Simulate active PROCESSING import job blocking deletion
+    const v1 = targetBefore.versions[0];
+    const blockingJob = await db.knowledgeImportJob.create({
+      data: {
+        sourceId: createdSourceId,
+        versionId: v1.id,
+        status: "PROCESSING",
+      },
+    });
+    const blockedPreview = await getKnowledgeSourceDeletePreview(createdSourceId);
+    assert.equal(blockedPreview.canDelete, false);
+    assert.match(blockedPreview.blockReason || "", /actively queued or processing/i);
+    await assert.rejects(
+      () => deleteKnowledgeSource({ sourceId: createdSourceId, confirmSourceName: "Clinical Materia Medica" }),
+      /actively queued or processing/i
+    );
+    await db.knowledgeImportJob.update({
+      where: { id: blockingJob.id },
+      data: { status: "COMPLETED" },
+    });
+
+    // Now preview should show shared storage count and allow safe transactional delete
+    const readyPreview = await getKnowledgeSourceDeletePreview(createdSourceId);
+    assert.equal(readyPreview.canDelete, true);
+    assert.ok(readyPreview.sharedStorageFilesCount >= 1);
+
+    const deleted = await deleteKnowledgeSource({
+      sourceId: createdSourceId,
+      confirmSourceName: "Clinical Materia Medica",
+    });
+    assert.equal(deleted.success, true);
+    assert.ok(deleted.deletedCounts.documents >= 2);
+    assert.ok(deleted.deletedCounts.entries >= 1);
+
+    // Verify overview counters refreshed and shared source + Kent + Quick Prescriber remain intact
+    const afterOverview = await getKnowledgeLibraryOverview();
+    assert.equal(afterOverview.sources.find((s) => s.id === createdSourceId), undefined);
+    assert.ok(afterOverview.sources.find((s) => s.id === sharedSource.id));
+    assert.equal(await db.repertoryRubric.count({ where: { source: "Kent Repertory" } }), 1);
+    assert.ok((await db.quickPrescriberEntry.count()) > 0);
+
+    // Verify immutable AuditLog entry was recorded
+    const audit = await db.auditLog.findFirst({
+      where: { eventType: "DELETE_KNOWLEDGE_SOURCE", outcome: "SUCCESS" },
+      orderBy: { createdAt: "desc" },
+    });
+    assert.ok(audit);
+    assert.match(audit.metadata || "", /Clinical Materia Medica/);
   });
 
   __setTestSessionToken(null);

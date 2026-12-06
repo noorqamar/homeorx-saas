@@ -10,7 +10,13 @@ function revalidatePath(path: string) {
   }
 }
 import { db } from "@/lib/db";
-import { requireApprovedDoctor, requireSuperAdmin } from "@/lib/rbac";
+import {
+  assertSameOriginFromHeaders,
+  requireApprovedDoctor,
+  requireSuperAdmin,
+} from "@/lib/rbac";
+import { recordAuditLog } from "@/lib/audit";
+import { isProtectedKnowledgeSource } from "@/lib/knowledge-constants";
 import {
   ensureKnowledgeLibraryBaseline,
   slugifyKnowledgeText,
@@ -516,6 +522,7 @@ export async function unpublishKnowledgeSource(sourceId: string) {
   ]);
 
   revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/super-admin/knowledge-library");
   revalidatePath("/repertory");
   return { success: true };
 }
@@ -542,8 +549,403 @@ export async function archiveKnowledgeSource(sourceId: string) {
   ]);
 
   revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/super-admin/knowledge-library");
   revalidatePath("/repertory");
   return { success: true };
+}
+
+export async function unarchiveKnowledgeSource(sourceId: string) {
+  const session = await requireSuperAdmin();
+  if (!(await assertSameOriginFromHeaders())) {
+    throw new Error("FORBIDDEN: Cross-origin request rejected.");
+  }
+
+  const source = await db.knowledgeSource.findUnique({ where: { id: sourceId } });
+  if (!source) throw new Error("Source not found.");
+
+  const nextStatus = source.activeVersionId ? "PUBLISHED" : "DRAFT";
+
+  await db.$transaction([
+    db.knowledgeSource.update({
+      where: { id: sourceId },
+      data: { status: nextStatus },
+    }),
+    db.knowledgeAuditLog.create({
+      data: {
+        sourceId,
+        userId: session.doctor.id,
+        action: "UNARCHIVE_SOURCE",
+        previousValue: source.status,
+        newValue: nextStatus,
+      },
+    }),
+  ]);
+
+  revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/super-admin/knowledge-library");
+  revalidatePath("/repertory");
+  return { success: true, status: nextStatus };
+}
+
+export interface KnowledgeSourceDeletePreview {
+  sourceId: string;
+  name: string;
+  slug: string;
+  sourceType: string;
+  status: string;
+  isProtected: boolean;
+  protectionReason: string | null;
+  versionsCount: number;
+  documentsCount: number;
+  entriesCount: number;
+  pagesCount: number;
+  activeImportJobsCount: number;
+  sharedStorageFilesCount: number;
+  exclusiveStorageFilesCount: number;
+  canDelete: boolean;
+  blockReason: string | null;
+}
+
+export async function getKnowledgeSourceDeletePreview(
+  sourceId: string
+): Promise<KnowledgeSourceDeletePreview> {
+  await requireSuperAdmin();
+  const cleanId = (sourceId || "").trim();
+  if (!cleanId) throw new Error("Invalid source ID.");
+
+  const source = await db.knowledgeSource.findUnique({
+    where: { id: cleanId },
+    include: {
+      documents: {
+        select: { id: true, storagePath: true, fileHash: true },
+      },
+      _count: {
+        select: {
+          versions: true,
+          documents: true,
+          entries: true,
+        },
+      },
+    },
+  });
+
+  if (!source) {
+    throw new Error("Knowledge source not found.");
+  }
+
+  const [pagesCount, activeImportJobsCount, sharedDocs] = await Promise.all([
+    db.knowledgePage.count({
+      where: { document: { sourceId: cleanId } },
+    }),
+    db.knowledgeImportJob.count({
+      where: { sourceId: cleanId, status: { in: ["PROCESSING", "QUEUED"] } },
+    }),
+    source.documents.length > 0
+      ? db.knowledgeDocument.findMany({
+          where: {
+            sourceId: { not: cleanId },
+            OR: [
+              { storagePath: { in: source.documents.map((d) => d.storagePath) } },
+              { fileHash: { in: source.documents.map((d) => d.fileHash) } },
+            ],
+          },
+          select: { storagePath: true, fileHash: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const sharedPaths = new Set(sharedDocs.map((d) => d.storagePath));
+  const sharedHashes = new Set(sharedDocs.map((d) => d.fileHash));
+  let sharedStorageFilesCount = 0;
+  let exclusiveStorageFilesCount = 0;
+  for (const doc of source.documents) {
+    if (sharedPaths.has(doc.storagePath) || sharedHashes.has(doc.fileHash)) {
+      sharedStorageFilesCount++;
+    } else {
+      exclusiveStorageFilesCount++;
+    }
+  }
+
+  const protectedFlag = isProtectedKnowledgeSource(source);
+  const protectionReason = protectedFlag
+    ? `"${source.name}" is a protected core clinical reference source and cannot be permanently deleted. You may archive or unpublish it if needed.`
+    : null;
+
+  let blockReason: string | null = protectionReason;
+  if (!blockReason && activeImportJobsCount > 0) {
+    blockReason =
+      "Cannot delete this source while an import job is actively queued or processing. Please wait for the job to finish.";
+  }
+
+  return {
+    sourceId: source.id,
+    name: source.name,
+    slug: source.slug,
+    sourceType: source.sourceType,
+    status: source.status,
+    isProtected: protectedFlag,
+    protectionReason,
+    versionsCount: source._count.versions,
+    documentsCount: source._count.documents,
+    entriesCount: source._count.entries,
+    pagesCount,
+    activeImportJobsCount,
+    sharedStorageFilesCount,
+    exclusiveStorageFilesCount,
+    canDelete: !blockReason,
+    blockReason,
+  };
+}
+
+/**
+ * Safely deletes exclusive external storage objects for a deleted KnowledgeSource.
+ * Never deletes storage objects shared with any other source or version.
+ */
+async function cleanupExclusiveStoragePaths(
+  exclusivePaths: string[]
+): Promise<{ cleaned: string[]; warnings: string[] }> {
+  const cleaned: string[] = [];
+  const warnings: string[] = [];
+  if (exclusivePaths.length === 0) {
+    return { cleaned, warnings };
+  }
+
+  // KnowledgeDocument files are primarily stored inline in PostgreSQL (fileDataBase64).
+  // If Firebase Storage is configured and holds a copy at storagePath, remove only exclusive objects.
+  if (
+    process.env.FIREBASE_ADMIN_CLIENT_EMAIL &&
+    process.env.FIREBASE_ADMIN_PRIVATE_KEY &&
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+  ) {
+    try {
+      const { getApps } = await import("firebase-admin/app");
+      if (getApps().length > 0) {
+        const { getStorage } = await import("firebase-admin/storage");
+        const bucket = getStorage().bucket(
+          process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        );
+        for (const storagePath of exclusivePaths) {
+          try {
+            const file = bucket.file(storagePath);
+            const [exists] = await file.exists();
+            if (exists) {
+              await file.delete();
+              cleaned.push(storagePath);
+            }
+          } catch (err: any) {
+            warnings.push(
+              `Storage cleanup note for ${storagePath}: ${err?.message || "skipped"}`
+            );
+          }
+        }
+      }
+    } catch (err: any) {
+      warnings.push(`Storage cleanup note: ${err?.message || "skipped"}`);
+    }
+  }
+
+  return { cleaned, warnings };
+}
+
+export async function deleteKnowledgeSource(input: {
+  sourceId: string;
+  confirmSourceName: string;
+}) {
+  const session = await requireSuperAdmin();
+
+  if (!(await assertSameOriginFromHeaders())) {
+    await recordAuditLog({
+      actorUid: session.actorUid,
+      eventType: "DELETE_KNOWLEDGE_SOURCE",
+      outcome: "DENIED",
+      metadata: {
+        reason: "CROSS_ORIGIN_REJECTED",
+        sourceId: input?.sourceId || null,
+      },
+    });
+    throw new Error("FORBIDDEN: Cross-origin delete request rejected.");
+  }
+
+  const sourceId = typeof input?.sourceId === "string" ? input.sourceId.trim() : "";
+  const confirmSourceName =
+    typeof input?.confirmSourceName === "string" ? input.confirmSourceName.trim() : "";
+
+  if (!sourceId) {
+    throw new Error("Invalid source ID.");
+  }
+  if (!confirmSourceName) {
+    throw new Error("Please type the exact source name to confirm permanent deletion.");
+  }
+
+  // Execute dependency checks and source-owned deletion inside a single atomic transaction
+  const txResult = await db.$transaction(async (tx) => {
+    const source = await tx.knowledgeSource.findUnique({
+      where: { id: sourceId },
+      include: {
+        documents: {
+          select: { id: true, storagePath: true, fileHash: true },
+        },
+        _count: {
+          select: {
+            versions: true,
+            documents: true,
+            entries: true,
+            categories: true,
+            importJobs: true,
+          },
+        },
+      },
+    });
+
+    if (!source) {
+      throw new Error("Knowledge source not found.");
+    }
+
+    if (isProtectedKnowledgeSource(source)) {
+      throw new Error(
+        `FORBIDDEN: "${source.name}" is a protected clinical reference source and cannot be permanently deleted.`
+      );
+    }
+
+    if (confirmSourceName !== source.name.trim()) {
+      throw new Error(
+        `Confirmation name mismatch. Please type "${source.name}" exactly to confirm deletion.`
+      );
+    }
+
+    const activeJobs = await tx.knowledgeImportJob.count({
+      where: { sourceId, status: { in: ["PROCESSING", "QUEUED"] } },
+    });
+    if (activeJobs > 0) {
+      throw new Error(
+        "Cannot delete this source while an import job is actively queued or processing."
+      );
+    }
+
+    // Identify storage paths owned exclusively by this source (never delete shared objects)
+    const docPaths = source.documents.map((d) => d.storagePath);
+    const docHashes = source.documents.map((d) => d.fileHash);
+    const sharedDocs =
+      docPaths.length > 0
+        ? await tx.knowledgeDocument.findMany({
+            where: {
+              sourceId: { not: sourceId },
+              OR: [
+                { storagePath: { in: docPaths } },
+                { fileHash: { in: docHashes } },
+              ],
+            },
+            select: { storagePath: true, fileHash: true },
+          })
+        : [];
+    const sharedPathSet = new Set(sharedDocs.map((d) => d.storagePath));
+    const sharedHashSet = new Set(sharedDocs.map((d) => d.fileHash));
+    const exclusiveStoragePaths = source.documents
+      .filter(
+        (d) => !sharedPathSet.has(d.storagePath) && !sharedHashSet.has(d.fileHash)
+      )
+      .map((d) => d.storagePath);
+
+    // Clear any cross-source duplicateOfEntryId pointers referencing entries of this source
+    const sourceEntryIds = await tx.knowledgeEntry.findMany({
+      where: { sourceId },
+      select: { id: true },
+    });
+    if (sourceEntryIds.length > 0) {
+      await tx.knowledgeEntry.updateMany({
+        where: {
+          sourceId: { not: sourceId },
+          duplicateOfEntryId: { in: sourceEntryIds.map((e) => e.id) },
+        },
+        data: { duplicateOfEntryId: null },
+      });
+    }
+
+    // Delete strictly source-owned records in explicit dependency order
+    const deletedRemedies = await tx.knowledgeEntryRemedy.deleteMany({
+      where: { entry: { sourceId } },
+    });
+    const deletedEntries = await tx.knowledgeEntry.deleteMany({
+      where: { sourceId },
+    });
+    const deletedPages = await tx.knowledgePage.deleteMany({
+      where: { document: { sourceId } },
+    });
+    const deletedJobs = await tx.knowledgeImportJob.deleteMany({
+      where: { sourceId },
+    });
+    const deletedDocs = await tx.knowledgeDocument.deleteMany({
+      where: { sourceId },
+    });
+    const deletedCategories = await tx.knowledgeCategory.deleteMany({
+      where: { sourceId },
+    });
+    await tx.knowledgeAuditLog.deleteMany({
+      where: { sourceId },
+    });
+    const deletedVersions = await tx.knowledgeSourceVersion.deleteMany({
+      where: { sourceId },
+    });
+    await tx.knowledgeSource.delete({
+      where: { id: sourceId },
+    });
+
+    return {
+      sourceName: source.name,
+      sourceSlug: source.slug,
+      sourceType: source.sourceType,
+      exclusiveStoragePaths,
+      sharedStorageSkippedCount:
+        source.documents.length - exclusiveStoragePaths.length,
+      deletedCounts: {
+        versions: deletedVersions.count,
+        documents: deletedDocs.count,
+        pages: deletedPages.count,
+        entries: deletedEntries.count,
+        entryRemedies: deletedRemedies.count,
+        categories: deletedCategories.count,
+        importJobs: deletedJobs.count,
+      },
+    };
+  });
+
+  // Clean up exclusive external storage files safely after DB commit
+  const storageResult = await cleanupExclusiveStoragePaths(
+    txResult.exclusiveStoragePaths
+  );
+
+  await recordAuditLog({
+    actorUid: session.actorUid,
+    eventType: "DELETE_KNOWLEDGE_SOURCE",
+    outcome: "SUCCESS",
+    metadata: {
+      sourceId,
+      sourceName: txResult.sourceName,
+      sourceSlug: txResult.sourceSlug,
+      sourceType: txResult.sourceType,
+      adminId: session.doctor.id,
+      adminEmail: session.doctor.email,
+      deletedCounts: txResult.deletedCounts,
+      cleanedStoragePaths: storageResult.cleaned,
+      sharedStorageSkippedCount: txResult.sharedStorageSkippedCount,
+      storageWarnings: storageResult.warnings,
+      timestamp: new Date().toISOString(),
+    },
+  });
+
+  revalidatePath("/super-admin/knowledge-library");
+  revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/admin");
+  revalidatePath("/repertory");
+
+  return {
+    success: true,
+    deletedSourceId: sourceId,
+    deletedSourceName: txResult.sourceName,
+    deletedCounts: txResult.deletedCounts,
+    cleanedStoragePaths: storageResult.cleaned,
+    storageWarnings: storageResult.warnings,
+  };
 }
 
 export async function rollbackKnowledgeSourceVersion(
@@ -583,6 +985,7 @@ export async function rollbackKnowledgeSourceVersion(
   ]);
 
   revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/super-admin/knowledge-library");
   revalidatePath("/repertory");
   return { success: true };
 }

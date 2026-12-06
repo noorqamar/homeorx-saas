@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   AlertTriangle,
   Eye,
+  Trash2,
+  ArchiveRestore,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,9 +31,12 @@ import {
   reprocessKnowledgePage,
   reviewKnowledgeEntry,
   rollbackKnowledgeSourceVersion,
+  unarchiveKnowledgeSource,
   unpublishKnowledgeSource,
   updateKnowledgeSourceCopyright,
 } from "@/app/actions/knowledge-library";
+import { isProtectedKnowledgeSource } from "@/lib/knowledge-constants";
+import { DeleteKnowledgeSourceModal } from "@/components/knowledge-library/delete-source-modal";
 
 export function SourceDetailClient({ initialSource }: { initialSource: any }) {
   const router = useRouter();
@@ -43,6 +48,8 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
     null
   );
   const [isBusy, setIsBusy] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const protectedSource = isProtectedKnowledgeSource(source);
 
   // Upload state
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -272,7 +279,7 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
               Unpublish
             </Button>
           )}
-          {source.status !== "ARCHIVED" && (
+          {source.status !== "ARCHIVED" ? (
             <Button
               type="button"
               size="sm"
@@ -286,6 +293,42 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
             >
               <Archive className="h-3.5 w-3.5 mr-1" />
               Archive
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={async () => {
+                await unarchiveKnowledgeSource(source.id);
+                router.refresh();
+              }}
+              className="text-xs text-indigo-700 border-indigo-200"
+            >
+              <ArchiveRestore className="h-3.5 w-3.5 mr-1" />
+              Unarchive
+            </Button>
+          )}
+          {protectedSource ? (
+            <span
+              title="Protected core clinical source cannot be permanently deleted"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Protected Source
+            </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => setShowDeleteModal(true)}
+              className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50 font-bold"
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1" />
+              Delete Source
             </Button>
           )}
         </div>
@@ -801,6 +844,26 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
             </div>
           </div>
         </div>
+      )}
+
+      {showDeleteModal && (
+        <DeleteKnowledgeSourceModal
+          sourceId={source.id}
+          initialSource={{
+            name: source.name,
+            sourceType: source.sourceType,
+            status: source.status,
+            versionsCount: source.versions?.length || 0,
+            documentsCount: source.documents?.length || 0,
+            entriesCount: source.entries?.length || 0,
+          }}
+          onClose={() => setShowDeleteModal(false)}
+          onDeleted={() => {
+            setShowDeleteModal(false);
+            router.replace("/super-admin/knowledge-library");
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

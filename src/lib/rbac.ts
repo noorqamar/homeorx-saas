@@ -1,5 +1,6 @@
 import { getVerifiedSession, isAuthorizedSuperAdminIdentity } from "./auth";
 import { recordAuditLog } from "./audit";
+import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
 
 export type AppRole = "SUPER_ADMIN" | "ADMIN" | "DOCTOR";
@@ -79,13 +80,11 @@ export function assertTenantAccess(session: AuthorizedSession, targetTenantId: s
   }
 }
 
-/**
- * Validates Origin/Referer against Host/APP_URL to prevent CSRF attacks on state-changing routes.
- */
-export function assertSameOriginRequest(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-  const host = request.headers.get("host");
+function checkAllowedOriginHeaders(
+  origin: string | null,
+  referer: string | null,
+  host: string | null
+): boolean {
   const allowedHosts = new Set<string>();
 
   if (host) allowedHosts.add(host.toLowerCase());
@@ -124,6 +123,37 @@ export function assertSameOriginRequest(request: NextRequest): boolean {
 
   // Reject state-changing browser calls with neither Origin nor Referer in production
   return process.env.NODE_ENV !== "production";
+}
+
+/**
+ * Validates Origin/Referer against Host/APP_URL to prevent CSRF attacks on state-changing routes.
+ */
+export function assertSameOriginRequest(request: NextRequest): boolean {
+  return checkAllowedOriginHeaders(
+    request.headers.get("origin"),
+    request.headers.get("referer"),
+    request.headers.get("host")
+  );
+}
+
+/**
+ * Validates Origin/Referer from Next.js Server Action request headers.
+ */
+export async function assertSameOriginFromHeaders(): Promise<boolean> {
+  try {
+    const hdrs = await headers();
+    return checkAllowedOriginHeaders(
+      hdrs.get("origin"),
+      hdrs.get("referer"),
+      hdrs.get("host")
+    );
+  } catch {
+    // Allow direct server-action invocations inside the isolated test harness
+    return (
+      process.env.NODE_ENV === "test" &&
+      process.env.HOMEORX_TEST_HARNESS === "1"
+    );
+  }
 }
 
 // Endpoint-scoped in-memory sliding window rate limiter
