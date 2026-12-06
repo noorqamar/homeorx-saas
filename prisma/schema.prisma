@@ -33,6 +33,12 @@ model Tenant {
   prescriptionFooter String?
   clinicNameFontSize Int     @default(19)
   clinicNameFontStyle String @default("serif")
+  subClinicName      String?
+  subClinicNameFontSize Int  @default(14)
+  subClinicNameFontStyle String @default("serif")
+  taglineFontSize    Int     @default(10)
+  taglineFontStyle   String  @default("serif")
+  monogramSize       Int     @default(122)
   doctorNameFontSize Int     @default(26)
   doctorNameFontStyle String @default("serif")
   accountStatus      String   @default("pending_approval") // pending_approval, active, rejected, suspended

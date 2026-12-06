@@ -35,7 +35,11 @@ import {
 import {
   HEADER_FONT_STYLES,
   DEFAULT_CLINIC_NAME_FONT_SIZE,
+  DEFAULT_SUB_CLINIC_NAME_FONT_SIZE,
+  DEFAULT_TAGLINE_FONT_SIZE,
   DEFAULT_DOCTOR_NAME_FONT_SIZE,
+  DEFAULT_MONOGRAM_SIZE,
+  isUrduHeaderFontStyle,
   resolveHeaderFontFamily,
 } from "@/lib/header-typography";
 
@@ -64,6 +68,12 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     accentColor: resolveLetterheadBackgroundColor(initialData.accentColor),
     clinicNameFontSize: initialData.clinicNameFontSize || DEFAULT_CLINIC_NAME_FONT_SIZE,
     clinicNameFontStyle: initialData.clinicNameFontStyle || "serif",
+    subClinicName: initialData.subClinicName || "",
+    subClinicNameFontSize: initialData.subClinicNameFontSize || DEFAULT_SUB_CLINIC_NAME_FONT_SIZE,
+    subClinicNameFontStyle: initialData.subClinicNameFontStyle || "serif",
+    taglineFontSize: initialData.taglineFontSize || DEFAULT_TAGLINE_FONT_SIZE,
+    taglineFontStyle: initialData.taglineFontStyle || "serif",
+    monogramSize: initialData.monogramSize || DEFAULT_MONOGRAM_SIZE,
     doctorNameFontSize: initialData.doctorNameFontSize || DEFAULT_DOCTOR_NAME_FONT_SIZE,
     doctorNameFontStyle: initialData.doctorNameFontStyle || "serif",
   });
@@ -292,41 +302,63 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
               >
                 {(() => {
                   const clinicTitleLines = splitClinicTitleLines(
-                    formData.clinicName || "Your Clinic Name"
+                    formData.clinicName || "Your Clinic Name",
+                    formData.subClinicName
                   );
-                  const clinicSecondaryFontSize = Math.max(
-                    10,
-                    Math.round((Number(formData.clinicNameFontSize) || DEFAULT_CLINIC_NAME_FONT_SIZE) * 0.68)
-                  );
+                  const clinicSecondaryFontSize = formData.subClinicName?.trim()
+                    ? Number(formData.subClinicNameFontSize) || DEFAULT_SUB_CLINIC_NAME_FONT_SIZE
+                    : Math.max(
+                        10,
+                        Math.round((Number(formData.clinicNameFontSize) || DEFAULT_CLINIC_NAME_FONT_SIZE) * 0.68)
+                      );
+                  const isClinicUrdu = isUrduHeaderFontStyle(formData.clinicNameFontStyle);
+                  const isSubClinicUrdu = isUrduHeaderFontStyle(formData.subClinicNameFontStyle);
+                  const isTaglineUrdu = isUrduHeaderFontStyle(formData.taglineFontStyle);
+                  const isDoctorUrdu = isUrduHeaderFontStyle(formData.doctorNameFontStyle);
+                  const monogramPx = Number(formData.monogramSize) || DEFAULT_MONOGRAM_SIZE;
                   return (
                     <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
                       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3">
                         {/* Left: Clinic Title (2-Line Hierarchy), Tagline & Timings */}
                         <div className="w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5">
                           <div className="space-y-0.5 min-w-0">
-                            <div
-                              className="font-black text-emerald-950 tracking-tight uppercase leading-tight"
-                              style={{
-                                fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
-                              }}
-                            >
+                            <div className="font-black text-emerald-950 tracking-tight">
                               <span
-                                className="block"
-                                style={{ fontSize: `${formData.clinicNameFontSize}px` }}
+                                dir="auto"
+                                className={`block ${isClinicUrdu ? "leading-[1.85]" : "uppercase leading-tight"}`}
+                                style={{
+                                  fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
+                                  fontSize: `${formData.clinicNameFontSize}px`,
+                                }}
                               >
                                 {clinicTitleLines.primary}
                               </span>
                               {clinicTitleLines.secondary && (
                                 <span
-                                  className="block font-extrabold tracking-wider text-emerald-900 mt-0.5"
-                                  style={{ fontSize: `${clinicSecondaryFontSize}px` }}
+                                  dir="auto"
+                                  className={`block font-extrabold text-emerald-900 mt-0.5 ${
+                                    isSubClinicUrdu ? "leading-[1.85]" : "uppercase tracking-wider leading-tight"
+                                  }`}
+                                  style={{
+                                    fontFamily: resolveHeaderFontFamily(formData.subClinicNameFontStyle),
+                                    fontSize: `${clinicSecondaryFontSize}px`,
+                                  }}
                                 >
                                   {clinicTitleLines.secondary}
                                 </span>
                               )}
                             </div>
                             {formData.tagline && (
-                              <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic pt-0.5">
+                              <p
+                                dir="auto"
+                                className={`text-slate-700 font-bold pt-0.5 ${
+                                  isTaglineUrdu ? "leading-[1.85]" : "tracking-wide italic"
+                                }`}
+                                style={{
+                                  fontFamily: resolveHeaderFontFamily(formData.taglineFontStyle),
+                                  fontSize: `${formData.taglineFontSize}px`,
+                                }}
+                              >
                                 {formData.tagline}
                               </p>
                             )}
@@ -339,17 +371,19 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                           </div>
                         </div>
 
-                        {/* Center: Clinic Logo */}
+                        {/* Center: Clinic Logo / Monogram */}
                         <div className="flex items-start justify-center justify-self-center shrink-0 -mt-1.5">
                           {formData.logo ? (
                             <img
                               src={formData.logo}
                               alt="Clinic Logo Preview"
-                              className="h-24 w-24 sm:h-[122px] sm:w-[122px] object-contain shrink-0"
+                              style={{ width: `${monogramPx}px`, height: `${monogramPx}px` }}
+                              className="object-contain shrink-0 max-w-full"
                             />
                           ) : (
                             <div
-                              className="h-24 w-24 sm:h-[122px] sm:w-[122px] rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-[10px] text-slate-400 shrink-0"
+                              style={{ width: `${monogramPx}px`, height: `${monogramPx}px` }}
+                              className="rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-[10px] text-slate-400 shrink-0"
                               aria-label="No clinic logo uploaded"
                             >
                               No Logo
@@ -364,7 +398,10 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                               Homeopathic Doctor
                             </p>
                             <div
-                              className="font-black text-slate-900 leading-tight"
+                              dir="auto"
+                              className={`font-black text-slate-900 ${
+                                isDoctorUrdu ? "leading-[1.85]" : "leading-tight"
+                              }`}
                               style={{
                                 fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
                                 fontSize: `${formData.doctorNameFontSize}px`,
@@ -450,13 +487,22 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Input
-                label="Clinic / Centre Name"
+                label="Clinic / Centre Name (First Title)"
                 name="clinicName"
                 value={formData.clinicName}
                 onChange={handleChange}
+                placeholder="e.g. Fazal-e-Noor"
                 required
+              />
+
+              <Input
+                label="Sub Clinic Name (Second Title)"
+                name="subClinicName"
+                value={formData.subClinicName}
+                onChange={handleChange}
+                placeholder="e.g. Homeopathic Clinic / Wellness Clinic"
               />
 
               <Input
@@ -464,7 +510,7 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                 name="tagline"
                 value={formData.tagline}
                 onChange={handleChange}
-                placeholder="e.g. Holistic Homeopathic Health Care & Research"
+                placeholder="e.g. Classical Homeopathic Health Care & Research"
               />
             </div>
 
@@ -690,30 +736,32 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-4">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  Letterhead Header Typography (Clinic Name &amp; Doctor Name)
+                  Letterhead Header Typography (First Title, Second Title, Tagline, Doctor Name &amp; Monogram)
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Adjust font size and font style for your printed A4 prescription header.
+                  Customize font sizes and styles (including Jameel Noori Nastaleeq Urdu &amp; English fonts) for every part of your A4 prescription header.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Clinic Name Controls */}
+                {/* First Title (Clinic / Centre Name) Controls */}
                 <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Clinic Name</span>
+                    <span className="text-xs font-bold text-slate-800">
+                      First Title (Clinic / Centre Name)
+                    </span>
                     <span className="text-xs font-mono font-bold text-emerald-700">
                       {formData.clinicNameFontSize}px
                     </span>
                   </div>
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-slate-600">
-                      Font Size (12px – 28px)
+                      Font Size (12px – 32px)
                     </label>
                     <input
                       type="range"
                       min={12}
-                      max={28}
+                      max={32}
                       value={formData.clinicNameFontSize}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -734,6 +782,108 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                         setFormData((prev) => ({
                           ...prev,
                           clinicNameFontStyle: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    >
+                      {HEADER_FONT_STYLES.map((style) => (
+                        <option key={style.id} value={style.id}>
+                          {style.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Second Title (Sub Clinic Name) Controls */}
+                <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">
+                      Second Title (Sub Clinic Name)
+                    </span>
+                    <span className="text-xs font-mono font-bold text-emerald-700">
+                      {formData.subClinicNameFontSize}px
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Size (10px – 26px)
+                    </label>
+                    <input
+                      type="range"
+                      min={10}
+                      max={26}
+                      value={formData.subClinicNameFontSize}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          subClinicNameFontSize: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-emerald-600"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Style
+                    </label>
+                    <select
+                      value={formData.subClinicNameFontStyle}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          subClinicNameFontStyle: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
+                    >
+                      {HEADER_FONT_STYLES.map((style) => (
+                        <option key={style.id} value={style.id}>
+                          {style.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Clinic Tagline Controls */}
+                <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">
+                      Clinic Tagline / Sub-Heading
+                    </span>
+                    <span className="text-xs font-mono font-bold text-emerald-700">
+                      {formData.taglineFontSize}px
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Size (8px – 18px)
+                    </label>
+                    <input
+                      type="range"
+                      min={8}
+                      max={18}
+                      value={formData.taglineFontSize}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          taglineFontSize: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-emerald-600"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600">
+                      Font Style
+                    </label>
+                    <select
+                      value={formData.taglineFontStyle}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          taglineFontStyle: e.target.value,
                         }))
                       }
                       className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900"
@@ -797,32 +947,115 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                 </div>
               </div>
 
-              {/* Live Header Typography Preview */}
-              <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div
-                  className="font-black text-emerald-950 uppercase leading-tight"
-                  style={{
-                    fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
-                    fontSize: `${formData.clinicNameFontSize}px`,
-                  }}
-                >
-                  {formData.clinicName || "FAZAL E NOOR HOMEOPATHIC CLINIC"}
-                </div>
-                <div className="text-left sm:text-right">
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-800 block">
-                    Homeopathic Doctor
+              {/* Monogram / Logo Size Control */}
+              <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">
+                    Monogram / Clinic Logo Size
                   </span>
-                  <div
-                    className="font-black text-slate-900 leading-tight"
-                    style={{
-                      fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
-                      fontSize: `${formData.doctorNameFontSize}px`,
-                    }}
-                  >
-                    {formData.name || "Noor Ul Qamar"}
-                  </div>
+                  <span className="text-xs font-mono font-bold text-emerald-700">
+                    {formData.monogramSize}px
+                  </span>
                 </div>
+                <label className="block text-[11px] font-semibold text-slate-600">
+                  Logo Size (64px – 160px)
+                </label>
+                <input
+                  type="range"
+                  min={64}
+                  max={160}
+                  value={formData.monogramSize}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      monogramSize: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-emerald-600"
+                />
               </div>
+
+              {/* Live Header Typography Preview */}
+              {(() => {
+                const previewTitles = splitClinicTitleLines(
+                  formData.clinicName || "FAZAL-E-NOOR",
+                  formData.subClinicName
+                );
+                const secSize = formData.subClinicName?.trim()
+                  ? Number(formData.subClinicNameFontSize) || DEFAULT_SUB_CLINIC_NAME_FONT_SIZE
+                  : Math.max(10, Math.round((Number(formData.clinicNameFontSize) || DEFAULT_CLINIC_NAME_FONT_SIZE) * 0.68));
+                return (
+                  <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div
+                        dir="auto"
+                        className={`font-black text-emerald-950 ${
+                          isUrduHeaderFontStyle(formData.clinicNameFontStyle)
+                            ? "leading-[1.85]"
+                            : "uppercase leading-tight"
+                        }`}
+                        style={{
+                          fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
+                          fontSize: `${formData.clinicNameFontSize}px`,
+                        }}
+                      >
+                        {previewTitles.primary}
+                      </div>
+                      {previewTitles.secondary && (
+                        <div
+                          dir="auto"
+                          className={`font-extrabold text-emerald-900 mt-0.5 ${
+                            isUrduHeaderFontStyle(formData.subClinicNameFontStyle)
+                              ? "leading-[1.85]"
+                              : "uppercase tracking-wider leading-tight"
+                          }`}
+                          style={{
+                            fontFamily: resolveHeaderFontFamily(formData.subClinicNameFontStyle),
+                            fontSize: `${secSize}px`,
+                          }}
+                        >
+                          {previewTitles.secondary}
+                        </div>
+                      )}
+                      {formData.tagline && (
+                        <div
+                          dir="auto"
+                          className={`text-slate-600 font-bold mt-0.5 ${
+                            isUrduHeaderFontStyle(formData.taglineFontStyle)
+                              ? "leading-[1.85]"
+                              : "italic"
+                          }`}
+                          style={{
+                            fontFamily: resolveHeaderFontFamily(formData.taglineFontStyle),
+                            fontSize: `${formData.taglineFontSize}px`,
+                          }}
+                        >
+                          {formData.tagline}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-left sm:text-right shrink-0">
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-800 block">
+                        Homeopathic Doctor
+                      </span>
+                      <div
+                        dir="auto"
+                        className={`font-black text-slate-900 ${
+                          isUrduHeaderFontStyle(formData.doctorNameFontStyle)
+                            ? "leading-[1.85]"
+                            : "leading-tight"
+                        }`}
+                        style={{
+                          fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
+                          fontSize: `${formData.doctorNameFontSize}px`,
+                        }}
+                      >
+                        {formatClinicalDoctorName(formData.name)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="space-y-1">

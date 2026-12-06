@@ -52,6 +52,10 @@ import { TEMPLATE_PRESETS, type TemplatePresetId } from "./template-presets";
 import {
   clampClinicFontSize,
   clampDoctorFontSize,
+  clampMonogramSize,
+  clampSubClinicFontSize,
+  clampTaglineFontSize,
+  isUrduHeaderFontStyle,
   resolveHeaderFontFamily,
 } from "@/lib/header-typography";
 import { resolveLetterheadBackgroundColor } from "@/lib/letterhead-colors";
@@ -109,8 +113,18 @@ export function formatClinicalDoctorName(rawName?: string | null): string {
   return clean || "Noor ul Qamar";
 }
 
-export function splitClinicTitleLines(rawName: string): { primary: string; secondary: string | null } {
+export function splitClinicTitleLines(
+  rawName: string,
+  explicitSubName?: string | null
+): { primary: string; secondary: string | null } {
   const clean = rawName.trim();
+  const explicit = (explicitSubName || "").trim();
+  if (explicit) {
+    return {
+      primary: clean,
+      secondary: explicit,
+    };
+  }
   const match = clean.match(/^(.*?)\s+(homeopath(?:ic|y)?\s+clinic|homeopahic\s+clinic|clinic)$/i);
   if (match && match[1].trim()) {
     return {
@@ -166,6 +180,12 @@ export function PrescriptionRenderer({
     timings: tenant.timings || "",
     clinicNameFontSize: clampClinicFontSize(tenant.clinicNameFontSize),
     clinicNameFontStyle: tenant.clinicNameFontStyle || "serif",
+    subClinicName: tenant.subClinicName || "",
+    subClinicNameFontSize: clampSubClinicFontSize(tenant.subClinicNameFontSize),
+    subClinicNameFontStyle: tenant.subClinicNameFontStyle || "serif",
+    taglineFontSize: clampTaglineFontSize(tenant.taglineFontSize),
+    taglineFontStyle: tenant.taglineFontStyle || "serif",
+    monogramSize: clampMonogramSize(tenant.monogramSize),
     doctorNameFontSize: clampDoctorFontSize(tenant.doctorNameFontSize),
     doctorNameFontStyle: tenant.doctorNameFontStyle || "serif",
   };
@@ -232,11 +252,23 @@ export function PrescriptionRenderer({
     rawAdvice.length > 0 ||
     investigations.length > 0;
 
-  const clinicTitleLines = splitClinicTitleLines(clinicTheme.clinicName);
+  const clinicTitleLines = splitClinicTitleLines(
+    clinicTheme.clinicName,
+    clinicTheme.subClinicName
+  );
 
   const clinicFontFamily = resolveHeaderFontFamily(clinicTheme.clinicNameFontStyle);
+  const subClinicFontFamily = resolveHeaderFontFamily(clinicTheme.subClinicNameFontStyle);
+  const taglineFontFamily = resolveHeaderFontFamily(clinicTheme.taglineFontStyle);
   const doctorFontFamily = resolveHeaderFontFamily(clinicTheme.doctorNameFontStyle);
-  const clinicSecondaryFontSize = Math.max(10, Math.round(clinicTheme.clinicNameFontSize * 0.68));
+
+  const isClinicUrdu = isUrduHeaderFontStyle(clinicTheme.clinicNameFontStyle);
+  const isSubClinicUrdu = isUrduHeaderFontStyle(clinicTheme.subClinicNameFontStyle);
+  const isTaglineUrdu = isUrduHeaderFontStyle(clinicTheme.taglineFontStyle);
+  const isDoctorUrdu = isUrduHeaderFontStyle(clinicTheme.doctorNameFontStyle);
+  const clinicSecondaryFontSize = clinicTheme.subClinicName
+    ? clinicTheme.subClinicNameFontSize
+    : clampSubClinicFontSize(Math.round(clinicTheme.clinicNameFontSize * 0.68));
 
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
@@ -245,26 +277,42 @@ export function PrescriptionRenderer({
         {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
         <div className={fixedA4 ? "min-w-0 text-left pt-2.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5 print:text-left"}>
           <div className="space-y-0.5 min-w-0">
-            <h1
-              className="font-black text-emerald-950 tracking-tight uppercase leading-tight"
-              style={{ fontFamily: clinicFontFamily }}
-            >
+            <h1 className="font-black text-emerald-950 tracking-tight">
               <span
-                className="block"
-                style={{ fontSize: `${clinicTheme.clinicNameFontSize}px` }}
+                dir="auto"
+                className={`block ${isClinicUrdu ? "leading-[1.85]" : "uppercase leading-tight"}`}
+                style={{
+                  fontFamily: clinicFontFamily,
+                  fontSize: `${clinicTheme.clinicNameFontSize}px`,
+                }}
               >
                 {clinicTitleLines.primary}
               </span>
               {clinicTitleLines.secondary && (
                 <span
-                  className="block font-extrabold tracking-wider text-emerald-900 mt-0.5"
-                  style={{ fontSize: `${clinicSecondaryFontSize}px` }}
+                  dir="auto"
+                  className={`block font-extrabold text-emerald-900 mt-0.5 ${
+                    isSubClinicUrdu ? "leading-[1.85]" : "uppercase tracking-wider leading-tight"
+                  }`}
+                  style={{
+                    fontFamily: subClinicFontFamily,
+                    fontSize: `${clinicSecondaryFontSize}px`,
+                  }}
                 >
                   {clinicTitleLines.secondary}
                 </span>
               )}
             </h1>
-            <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic pt-0.5 print:text-[10px]">
+            <p
+              dir="auto"
+              className={`text-slate-700 font-bold pt-0.5 ${
+                isTaglineUrdu ? "leading-[1.85]" : "tracking-wide italic"
+              }`}
+              style={{
+                fontFamily: taglineFontFamily,
+                fontSize: `${clinicTheme.taglineFontSize}px`,
+              }}
+            >
               {clinicTheme.tagline}
             </p>
             {clinicTheme.timings && (
@@ -282,19 +330,19 @@ export function PrescriptionRenderer({
             <img
               src={clinicTheme.logoUrl}
               alt={`${clinicTheme.clinicName} Logo`}
-              className={
-                fixedA4
-                  ? "h-[122px] w-[122px] object-contain shrink-0"
-                  : "h-24 w-24 sm:h-[122px] sm:w-[122px] object-contain shrink-0 print:h-[122px] print:w-[122px]"
-              }
+              style={{
+                width: `${clinicTheme.monogramSize}px`,
+                height: `${clinicTheme.monogramSize}px`,
+              }}
+              className="object-contain shrink-0 max-w-full"
             />
           ) : (
             <div
-              className={
-                fixedA4
-                  ? "h-[122px] w-[122px] shrink-0"
-                  : "h-24 w-24 sm:h-[122px] sm:w-[122px] shrink-0 print:h-[122px] print:w-[122px]"
-              }
+              style={{
+                width: `${clinicTheme.monogramSize}px`,
+                height: `${clinicTheme.monogramSize}px`,
+              }}
+              className="shrink-0"
               aria-hidden="true"
             />
           )}
@@ -314,7 +362,8 @@ export function PrescriptionRenderer({
             </p>
             <div className={fixedA4 ? "flex items-center justify-start gap-2" : "flex items-center justify-start gap-2"}>
               <h2
-                className="font-black text-slate-900 leading-tight"
+                dir="auto"
+                className={`font-black text-slate-900 ${isDoctorUrdu ? "leading-[1.85]" : "leading-tight"}`}
                 style={{
                   fontSize: `${clinicTheme.doctorNameFontSize}px`,
                   fontFamily: doctorFontFamily,
