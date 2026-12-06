@@ -584,6 +584,23 @@ export async function runKnowledgeDocumentIngestionJob(params: {
       },
     });
 
+    // Stage 8: Automatically discover new Chief Complaint candidates after document processing
+    try {
+      const { discoverComplaintsFromKnowledgeSource } = await import(
+        "./complaint-discovery"
+      );
+      await discoverComplaintsFromKnowledgeSource({
+        sourceId,
+        versionId,
+        documentId,
+      });
+    } catch (discoveryErr: any) {
+      console.warn(
+        "[KnowledgeIngestion] Complaint discovery note:",
+        discoveryErr?.message || discoveryErr
+      );
+    }
+
     return completedJob;
   } catch (err: any) {
     await db.knowledgeDocument.update({

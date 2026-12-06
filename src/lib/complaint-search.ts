@@ -4,8 +4,12 @@ export interface ChiefComplaintOption {
   name: string;
   urduName?: string | null;
   category: string;
+  subcategory?: string | null;
   description?: string | null;
   synonyms?: string | null;
+  urduAliases?: string | null;
+  transliteration?: string | null;
+  normalizedSearchTerms?: string | null;
   language: string;
   isActive: boolean;
   displayOrder: number;
@@ -15,7 +19,11 @@ function getComplaintMatchRank(item: ChiefComplaintOption, query: string): numbe
   const name = item.name.toLowerCase();
   const urdu = (item.urduName || "").toLowerCase();
   const synonyms = (item.synonyms || "").toLowerCase();
+  const urduAliases = (item.urduAliases || "").toLowerCase();
+  const transliteration = (item.transliteration || "").toLowerCase();
+  const normalizedTerms = (item.normalizedSearchTerms || "").toLowerCase();
   const category = item.category.toLowerCase();
+  const subcategory = (item.subcategory || "").toLowerCase();
   const lang = (item.language || "").toLowerCase();
 
   if (name === query || urdu === query) return 0;
@@ -26,13 +34,18 @@ function getComplaintMatchRank(item: ChiefComplaintOption, query: string): numbe
   const nameWords = name.split(/[\s,/()-]+/);
   if (nameWords.some((w) => w.startsWith(query))) return 3;
 
-  const synTokens = synonyms.split(/[,;]+/).map((s) => s.trim());
+  const synTokens = [
+    ...synonyms.split(/[,;]+/),
+    ...urduAliases.split(/[,;]+/),
+    ...transliteration.split(/[,;]+/),
+  ].map((s) => s.trim());
   if (synTokens.some((tok) => tok.startsWith(query))) return 4;
 
   if (name.includes(query)) return 5;
-  if (urdu.includes(query)) return 6;
-  if (synonyms.includes(query)) return 7;
-  if (category.includes(query) || lang === query) return 8;
+  if (urdu.includes(query) || urduAliases.includes(query)) return 6;
+  if (synonyms.includes(query) || transliteration.includes(query) || normalizedTerms.includes(query))
+    return 7;
+  if (category.includes(query) || subcategory.includes(query) || lang === query) return 8;
   return -1;
 }
 

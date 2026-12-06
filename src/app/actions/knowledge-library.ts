@@ -880,6 +880,12 @@ export async function deleteKnowledgeSource(input: {
     const deletedCategories = await tx.knowledgeCategory.deleteMany({
       where: { sourceId },
     });
+    await tx.chiefComplaintCandidate.deleteMany({
+      where: { sourceId },
+    });
+    await tx.chiefComplaintOrigin.deleteMany({
+      where: { sourceId },
+    });
     await tx.knowledgeAuditLog.deleteMany({
       where: { sourceId },
     });

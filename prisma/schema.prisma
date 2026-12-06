@@ -548,24 +548,90 @@ model PrescriptionInvestigation {
 }
 
 model ChiefComplaint {
-  id           String   @id @default(cuid())
-  tenantId     String?
-  name         String
-  urduName     String?
-  category     String
-  description  String?
-  synonyms     String?
-  language     String   @default("bilingual")
-  scopeKey     String   @unique
-  isActive     Boolean  @default(true)
-  displayOrder Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                    String                 @id @default(cuid())
+  tenantId              String?
+  name                  String
+  urduName              String?
+  category              String
+  subcategory           String?
+  description           String?
+  synonyms              String?
+  urduAliases           String?
+  transliteration       String?
+  normalizedSearchTerms String?
+  language              String                 @default("bilingual")
+  scopeKey              String                 @unique
+  isActive              Boolean                @default(true)
+  displayOrder          Int                    @default(0)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  origins               ChiefComplaintOrigin[]
 
   @@index([tenantId])
   @@index([category])
   @@index([isActive])
   @@index([name])
+  @@index([urduName])
+}
+
+model ChiefComplaintCandidate {
+  id                     String          @id @default(cuid())
+  candidateKey           String          @unique
+  sourceId               String
+  source                 KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceVersionId        String?
+  documentId             String?
+  pageNumber             Int?
+  knowledgeEntryId       String?
+  quickPrescriberEntryId String?
+  originalText           String
+  extractedCategory      String?
+  extractedSubcategory   String?
+  englishName            String
+  proposedUrduName       String?
+  englishAliases         String?
+  urduAliases            String?
+  transliteration        String?
+  suggestedCategory      String
+  suggestedSubcategory   String?
+  normalizedTerms        String
+  matchStatus            String          // EXACT_EXISTING, ALIAS_EXISTING, SIMILAR_EXISTING, NEW_CANDIDATE, NEEDS_MANUAL_REVIEW
+  matchedComplaintId     String?
+  matchedComplaintName   String?
+  matchReason            String?
+  needsUrduReview        Boolean         @default(false)
+  reviewStatus           String          @default("PENDING") // PENDING, APPROVED, MERGED, REJECTED
+  reviewedBy             String?
+  reviewedAt             DateTime?
+  reviewNotes            String?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  @@index([sourceId])
+  @@index([reviewStatus])
+  @@index([matchStatus])
+  @@index([needsUrduReview])
+  @@index([matchedComplaintId])
+}
+
+model ChiefComplaintOrigin {
+  id               String          @id @default(cuid())
+  originKey        String          @unique
+  chiefComplaintId String
+  chiefComplaint   ChiefComplaint  @relation(fields: [chiefComplaintId], references: [id], onDelete: Cascade)
+  sourceId         String
+  source           KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceName       String
+  sourceVersionId  String?
+  documentId       String?
+  pageNumber       Int?
+  originalText     String
+  knowledgeEntryId String?
+  approvedBy       String
+  approvedAt       DateTime        @default(now())
+
+  @@index([chiefComplaintId])
+  @@index([sourceId])
 }
 
 model QuickPrescriberEntry {
@@ -643,6 +709,8 @@ model KnowledgeSource {
   entries             KnowledgeEntry[]
   importJobs          KnowledgeImportJob[]
   auditLogs           KnowledgeAuditLog[]
+  complaintCandidates ChiefComplaintCandidate[]
+  complaintOrigins    ChiefComplaintOrigin[]
 
   @@index([status])
   @@index([sourceType])

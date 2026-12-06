@@ -33,21 +33,26 @@ import {
   SUPPORTED_SOURCE_TYPES,
 } from "@/lib/knowledge-constants";
 import { DeleteKnowledgeSourceModal } from "@/components/knowledge-library/delete-source-modal";
+import { DiscoveredComplaintsPanel } from "@/components/knowledge-library/discovered-complaints-panel";
 
 export function KnowledgeLibraryClient({
   initialSources,
   initialJobs,
   initialAuditLogs,
+  initialDiscoveryData,
 }: {
   initialSources: any[];
   initialJobs: any[];
   initialAuditLogs: any[];
+  initialDiscoveryData: any;
 }) {
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
   const [jobs, setJobs] = useState(initialJobs);
   const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
-  const [activeTab, setActiveTab] = useState<"SOURCES" | "JOBS" | "AUDIT">("SOURCES");
+  const [activeTab, setActiveTab] = useState<"SOURCES" | "DISCOVERED_COMPLAINTS" | "JOBS" | "AUDIT">(
+    "SOURCES"
+  );
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -244,6 +249,10 @@ export function KnowledgeLibraryClient({
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         {[
           { id: "SOURCES", label: `Sources (${sources.length})` },
+          {
+            id: "DISCOVERED_COMPLAINTS",
+            label: `Discovered Chief Complaints (${initialDiscoveryData?.counts?.pending ?? 0} Pending)`,
+          },
           { id: "JOBS", label: `Import Queue & History (${jobs.length})` },
           { id: "AUDIT", label: `Audit Logs (${auditLogs.length})` },
         ].map((tab) => (
@@ -402,6 +411,10 @@ export function KnowledgeLibraryClient({
             );
           })}
         </div>
+      )}
+
+      {activeTab === "DISCOVERED_COMPLAINTS" && (
+        <DiscoveredComplaintsPanel initialData={initialDiscoveryData} />
       )}
 
       {activeTab === "JOBS" && (
