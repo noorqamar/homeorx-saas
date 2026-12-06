@@ -31,6 +31,7 @@ export function DoctorPortrait({
             width={926}
             height={1024}
             priority={priority}
+            fetchPriority={priority ? "high" : undefined}
             className="w-full h-full object-contain object-bottom sm:object-cover sm:object-[center_top] transition-transform duration-500 group-hover:scale-[1.015]"
             sizes="(max-width: 640px) 95vw, (max-width: 1024px) 45vw, 370px"
           />
@@ -41,9 +42,9 @@ export function DoctorPortrait({
           <div className="px-3.5 sm:px-4 py-2.5 bg-gradient-to-r from-[#365678] via-[#2b649c] to-[#0195e5] border-t border-white/25 text-white flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-x-1.5">
-                <h3 className="font-heading text-sm sm:text-base font-bold text-white leading-tight truncate">
+                <p className="font-heading text-sm sm:text-base font-bold text-white leading-tight truncate">
                   Dr. Noor ul Qamar
-                </h3>
+                </p>
                 <span className="font-sans text-[11px] text-[#d6eeff] font-semibold shrink-0">
                   D.H.M.S, R.H.M.P
                 </span>

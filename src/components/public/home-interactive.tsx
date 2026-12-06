@@ -66,7 +66,7 @@ export function HeroSidebarAccordion() {
                 href={item.href}
                 className="relative z-10 inline-flex items-center justify-center self-start px-4 py-1.5 border border-white/80 text-white text-xs font-semibold hover:bg-white hover:text-[#333333] transition-colors"
               >
-                Read More
+                About Our Clinical Approach
               </Link>
             </div>
           );
@@ -134,17 +134,21 @@ export function TestimonialSplitSlider({
         </p>
 
         {/* Dot Navigation */}
-        <div className="flex items-center gap-2.5 pt-2">
+        <div className="flex items-center gap-1 pt-2">
           {reviews.map((r, i) => (
             <button
               key={r.id}
               type="button"
               aria-label={`View review ${i + 1}`}
               onClick={() => setActive(i)}
-              className={`w-3 h-3 rounded-full border-2 border-white transition-all ${
-                active === i ? "bg-white scale-110" : "bg-transparent opacity-70 hover:opacity-100"
-              }`}
-            />
+              className="min-w-[28px] min-h-[28px] p-2 inline-flex items-center justify-center rounded-full focus:outline-hidden"
+            >
+              <span
+                className={`block w-3 h-3 rounded-full border-2 border-white transition-all ${
+                  active === i ? "bg-white scale-110" : "bg-transparent opacity-70 hover:opacity-100"
+                }`}
+              />
+            </button>
           ))}
         </div>
 

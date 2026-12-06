@@ -513,18 +513,19 @@ export default function HomePage() {
                         <h3 className="font-heading text-base font-bold text-[#444444] hover:text-[#0195e5]">
                           <Link href={`/blog/${post.slug}`}>{post.title}</Link>
                         </h3>
-                        <p className="text-xs text-[#777777] line-clamp-3 leading-relaxed">
+                        <p className="text-xs text-[#595959] line-clamp-3 leading-relaxed">
                           {post.excerpt}
                         </p>
                       </div>
                     </div>
                     <div className="px-5 pb-5 pt-3 border-t border-[#eeeeee] flex items-center justify-between text-xs">
-                      <span className="text-[#888888]">{post.date}</span>
+                      <span className="text-[#595959]">{post.date}</span>
                       <Link
                         href={`/blog/${post.slug}`}
                         className="font-bold text-[#4d5fcb] hover:underline inline-flex items-center gap-1"
                       >
-                        <span>Read Article</span>
+                        <span>Read Guide</span>
+                        <span className="sr-only">: {post.title}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
@@ -539,7 +540,7 @@ export default function HomePage() {
                 <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#444444]">
                   Frequently Asked Questions
                 </h2>
-                <p className="text-xs sm:text-sm text-[#777777]">
+                <p className="text-xs sm:text-sm text-[#595959]">
                   Transparent answers regarding consultations, timelines, and patient safety.
                 </p>
               </div>
@@ -568,7 +569,7 @@ export default function HomePage() {
         {/* ================= 10. "OUR LOCATIONS" LIGHT GREY SECTION WITH GOOGLE MAP ================= */}
         <section className="bg-[#f2f3f4] border-t border-[#e5e5e5] py-10 sm:py-12 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto space-y-5">
-            <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#777777]">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-[#595959]">
               OUR LOCATIONS
             </span>
 
@@ -602,7 +603,7 @@ export default function HomePage() {
                     href="/contact"
                     className="inline-flex items-center justify-center px-5 py-2.5 bg-[#4d5fcb] hover:bg-[#3c4ba5] text-white text-xs font-bold rounded-[2px] transition-colors"
                   >
-                    More Info
+                    Clinic Timings &amp; Map
                   </Link>
                 </div>
               </div>

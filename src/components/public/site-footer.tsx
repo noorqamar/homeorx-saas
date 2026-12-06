@@ -30,37 +30,37 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {/* Column 1: WHO WE ARE */}
           <div className="space-y-2.5">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
               WHO WE ARE
-            </h4>
-            <ul className="space-y-1.5 text-xs sm:text-[13px] text-white/90">
+            </p>
+            <ul className="space-y-0.5 text-xs sm:text-[13px] text-white/90">
               <li>
-                <Link href="/about" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/about" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   About {CLINIC_INFO.doctorName}
                 </Link>
               </li>
               <li>
-                <Link href="/womens-health" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/womens-health" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Women’s Health &amp; Fertility
                 </Link>
               </li>
               <li>
-                <Link href="/mens-health" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/mens-health" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Men’s Health &amp; Vitality
                 </Link>
               </li>
               <li>
-                <Link href="/blog" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/blog" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Medical Health Blog
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/contact" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Clinics &amp; Timings
                 </Link>
               </li>
               <li>
-                <a href="https://clinic.noorulqamar.com/login" className="hover:text-[#77c2ef] transition-colors">
+                <a href="https://clinic.noorulqamar.com/login" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Doctor Clinical Portal
                 </a>
               </li>
@@ -69,15 +69,15 @@ export function SiteFooter() {
 
           {/* Column 2: MEDICAL SERVICES */}
           <div className="space-y-2.5">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
               MEDICAL SERVICES
-            </h4>
-            <ul className="space-y-1.5 text-xs sm:text-[13px] text-white/90">
+            </p>
+            <ul className="space-y-0.5 text-xs sm:text-[13px] text-white/90">
               {TREATMENT_CATEGORIES.slice(0, 6).map((cat) => (
                 <li key={cat.slug}>
                   <Link
                     href={`/treatments?category=${encodeURIComponent(cat.name)}`}
-                    className="hover:text-[#77c2ef] transition-colors"
+                    className="inline-block py-1 hover:text-[#77c2ef] transition-colors"
                   >
                     {cat.name}
                   </Link>
@@ -88,44 +88,44 @@ export function SiteFooter() {
 
           {/* Column 3: PATIENTS & VISITORS */}
           <div className="col-span-2 lg:col-span-1 space-y-2.5">
-            <h4 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bce4fb]">
               PATIENTS &amp; VISITORS
-            </h4>
-            <ul className="grid grid-cols-2 lg:grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-white/90">
+            </p>
+            <ul className="grid grid-cols-2 lg:grid-cols-1 gap-x-4 gap-y-0.5 text-xs sm:text-[13px] text-white/90">
               <li>
-                <Link href="/treatments" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/treatments" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   All Conditions Directory (101)
                 </Link>
               </li>
               <li>
-                <Link href="/contact#book" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/contact#book" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Online &amp; Lahore Appointments
                 </Link>
               </li>
               <li>
-                <Link href="/privacy-policy" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/privacy-policy" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/terms-of-service" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/terms-of-service" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Terms of Service
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/terms" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Terms &amp; Medical Disclaimer
                 </Link>
               </li>
               <li>
-                <Link href="/cancellation-refund" className="hover:text-[#77c2ef] transition-colors">
+                <Link href="/cancellation-refund" className="inline-block py-1 hover:text-[#77c2ef] transition-colors">
                   Cancellation &amp; Refund
                 </Link>
               </li>
               <li>
                 <a
                   href={`tel:${CLINIC_INFO.phone}`}
-                  className="hover:text-[#77c2ef] transition-colors"
+                  className="inline-block py-1 hover:text-[#77c2ef] transition-colors"
                 >
                   Emergency &amp; Call Clinic
                 </a>
