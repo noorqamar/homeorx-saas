@@ -601,9 +601,13 @@ model ChiefComplaintCandidate {
   matchedComplaintName   String?
   matchReason            String?
   autoMatchedAt          DateTime?
-  translationSource      String?         // VERIFIED_DICTIONARY, CLINICAL_COMPOSER, SOURCE_PROVIDED, MANUALLY_EDITED, AMBIGUOUS
+  translationSource      String?         // VERIFIED_DICTIONARY, CLINICAL_COMPOSER, AI_GENERATED, DESCRIPTIVE_FALLBACK, SOURCE_PROVIDED, MANUALLY_EDITED, AMBIGUOUS
+  translationMethod      String?         // dictionary, source, ai, composer, manual
   translationConfidence  Float           @default(0)
   translationStatus      String          @default("PENDING") // AUTO_GENERATED, NEEDS_REVIEW, APPROVED, EDITED, PENDING
+  lastTranslatedAt       DateTime?
+  isManuallyEdited       Boolean         @default(false)
+  isManuallyVerified     Boolean         @default(false)
   needsUrduReview        Boolean         @default(false)
   workflowStatus         String          @default("NEW") // NEW, AUTO_MATCHED, ADDED, NEEDS_REVIEW, ARCHIVED_REJECTED
   reviewReason           String?

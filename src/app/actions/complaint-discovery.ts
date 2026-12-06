@@ -12,7 +12,9 @@ import {
   discoverComplaintsFromQuickPrescriber,
   normalizeEnglishTerm,
   normalizeUrduTerm,
+  repairUntranslatedUrduRecords,
 } from "@/lib/complaint-discovery";
+import { validateUrduTranslation } from "@/lib/urdu-medical-translator";
 
 function revalidateComplaintPaths() {
   for (const path of [
@@ -293,7 +295,8 @@ export async function updateComplaintCandidateAction(
     masterRecords
   );
 
-  const hasUrdu = Boolean(input.proposedUrduName && input.proposedUrduName.trim().length > 0);
+  const urduValidation = validateUrduTranslation(input.proposedUrduName, input.englishName);
+  const hasUrdu = urduValidation.valid;
   const isAutoMatched =
     comparison.autoMatchEligible && Boolean(comparison.matchedComplaintId);
   const needsSimilarityReview =
@@ -310,7 +313,7 @@ export async function updateComplaintCandidateAction(
     : needsSimilarityReview
     ? comparison.matchReason
     : !hasUrdu
-    ? "Urdu translation required before adding to the master library."
+    ? urduValidation.reason || "Valid Urdu script translation required before adding to the master library."
     : null;
 
   const normalizedTerms = Array.from(
@@ -343,8 +346,12 @@ export async function updateComplaintCandidateAction(
       matchReason: comparison.matchReason,
       autoMatchedAt: isAutoMatched ? new Date() : null,
       translationSource: "MANUALLY_EDITED",
+      translationMethod: "manual",
       translationConfidence: hasUrdu ? 1.0 : 0.4,
       translationStatus: hasUrdu ? "EDITED" : "NEEDS_REVIEW",
+      lastTranslatedAt: new Date(),
+      isManuallyEdited: hasUrdu,
+      isManuallyVerified: hasUrdu,
       needsUrduReview: !hasUrdu,
       workflowStatus,
       reviewReason,
@@ -423,9 +430,10 @@ export async function approveComplaintCandidateAction(input: {
   if (englishName.length < 2) {
     throw new Error("English complaint name must be at least 2 characters.");
   }
-  if (!urduName) {
+  const approvalUrduCheck = validateUrduTranslation(urduName, englishName);
+  if (!approvalUrduCheck.valid) {
     throw new Error(
-      "Accurate Urdu Name is required before approving into the bilingual master library."
+      `Accurate Urdu Name is required before approving into the bilingual master library (${approvalUrduCheck.reason}).`
     );
   }
 
@@ -601,9 +609,9 @@ export async function approveComplaintCandidateAction(input: {
     for (const sib of pendingSiblings) {
       const sibCmp = compareCandidateWithMasterLibrary(
         sib.englishName,
-        sib.proposedUrduName,
+        sib.needsUrduReview ? null : sib.proposedUrduName,
         [complaintRecord],
-        sib.urduAliases
+        sib.needsUrduReview ? null : sib.urduAliases
       );
       if (sibCmp.autoMatchEligible) {
         const sibOriginKey = `${complaintRecord.id}:${sib.sourceId}:${sib.pageNumber ?? 0}:${normalizeEnglishTerm(sib.originalText)}`;
@@ -848,4 +856,32 @@ export async function bulkApproveComplaintCandidatesAction(candidateIds: string[
   }
 
   return { success: true, approvedCount, skippedCount: candidateIds.length - approvedCount };
+}
+
+export async function runUrduTranslationRepairAction(options?: {
+  batchSize?: number;
+  cursor?: string | null;
+}) {
+  const session = await requireSuperAdmin();
+  if (!(await assertSameOriginFromHeaders())) {
+    throw new Error("FORBIDDEN: Cross-origin request rejected.");
+  }
+
+  const report = await repairUntranslatedUrduRecords({
+    batchSize: options?.batchSize ?? 100,
+    cursor: options?.cursor ?? null,
+  });
+
+  await recordAuditLog({
+    actorUid: session.actorUid,
+    eventType: "RUN_URDU_TRANSLATION_REPAIR",
+    outcome: "SUCCESS",
+    metadata: {
+      adminEmail: session.doctor.email,
+      ...report,
+    },
+  });
+
+  revalidateComplaintPaths();
+  return report;
 }

@@ -26,6 +26,7 @@ import {
   getDiscoveredComplaintCandidates,
   mergeComplaintCandidateAction,
   runQuickPrescriberDiscoveryAction,
+  runUrduTranslationRepairAction,
   updateComplaintCandidateAction,
 } from "@/app/actions/complaint-discovery";
 
@@ -126,6 +127,49 @@ export function DiscoveredComplaintsPanel({
       setBanner({
         type: "error",
         text: err?.message || "Failed to run Quick Prescriber discovery.",
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRunUrduRepair = async () => {
+    setIsBusy(true);
+    setBanner(null);
+    try {
+      let cursor: string | null = null;
+      let totalScanned = 0;
+      let successfullyTranslated = 0;
+      let alreadyTranslated = 0;
+      let needsContextualVerification = 0;
+      let failedAfterRetries = 0;
+      let promotedToNew = 0;
+      let masterUpdated = 0;
+
+      // Resumable batch loop so large libraries never hit HTTP timeouts
+      for (let i = 0; i < 50; i++) {
+        const res = await runUrduTranslationRepairAction({ batchSize: 50, cursor });
+        totalScanned += res.totalScanned;
+        successfullyTranslated += res.successfullyTranslated;
+        alreadyTranslated += res.alreadyTranslated;
+        needsContextualVerification += res.needsContextualVerification;
+        failedAfterRetries += res.failedAfterRetries;
+        promotedToNew += res.promotedToNew;
+        masterUpdated += res.masterUpdated;
+        cursor = res.nextCursor;
+        if (res.done || !cursor) break;
+      }
+
+      await reloadCandidates(activeFilter);
+      router.refresh();
+      setBanner({
+        type: "success",
+        text: `Urdu Repair complete: ${totalScanned} scanned • ${successfullyTranslated} translated (${promotedToNew} promoted to New) • ${alreadyTranslated} already translated • ${needsContextualVerification} contextual review • ${failedAfterRetries} failed • ${masterUpdated} master records updated.`,
+      });
+    } catch (err: any) {
+      setBanner({
+        type: "error",
+        text: err?.message || "Urdu translation repair failed.",
       });
     } finally {
       setIsBusy(false);
@@ -251,6 +295,21 @@ export function DiscoveredComplaintsPanel({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={handleRunUrduRepair}
+              className="text-xs font-bold border-indigo-200 text-indigo-800 hover:bg-indigo-50"
+            >
+              {isBusy ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Run Urdu Translation Repair
+            </Button>
             <Button
               type="button"
               size="sm"

@@ -218,10 +218,15 @@ async function main() {
     assert.equal(melasma.workflowStatus, "NEEDS_REVIEW");
     assert.equal(melasma.needsUrduReview, true);
     assert.equal(melasma.pageNumber, 1);
+    assert.ok(melasma.proposedUrduName && /[\u0600-\u06FF]/.test(melasma.proposedUrduName));
 
-    // Cannot approve without Urdu translation
+    // Cannot approve with invalid/placeholder/Roman Urdu translation
     await assert.rejects(
-      () => approveComplaintCandidateAction({ candidateId: melasma.id }),
+      () =>
+        approveComplaintCandidateAction({
+          candidateId: melasma.id,
+          proposedUrduName: "chehre ki chhaiyan",
+        }),
       /Urdu Name is required/i
     );
 
@@ -593,6 +598,189 @@ async function main() {
     assert.ok(backfill.updated >= 1);
     const updatedLegacy = await db.chiefComplaint.findUnique({ where: { id: legacy.id } });
     assert.equal(updatedLegacy?.urduName, "غیر معمولی طور پر پستہ قد");
+  });
+
+  await runTest("8. Mandatory Urdu Completeness: all Quick Prescriber symptoms, screenshot examples, AI provider retry, & validation gate", async () => {
+    const {
+      __setTranslationAIProvidersForTest,
+      translateClinicalTermToUrdu,
+      translateClinicalTermToUrduAsync,
+      validateUrduTranslation,
+    } = await import("../src/lib/urdu-medical-translator");
+    const qpRows = await db.quickPrescriberEntry.findMany({ where: { active: true } });
+    assert.equal(qpRows.length, 123);
+
+    // Screenshot examples
+    const masturbation = translateClinicalTermToUrdu({ englishName: "Masturbation habit" });
+    assert.equal(masturbation.urduName, "خود لذتی کی عادت");
+    assert.equal(masturbation.needsUrduReview, false);
+
+    const mosquito = translateClinicalTermToUrdu({ englishName: "Mosquito bites" });
+    assert.equal(mosquito.urduName, "مچھروں کا کاٹنا");
+    assert.equal(mosquito.needsUrduReview, false);
+
+    const teasing = translateClinicalTermToUrdu({ englishName: "Teasing cough" });
+    assert.equal(teasing.urduName, "گدگدی یا خراش پیدا کرنے والی کھانسی");
+    assert.equal(teasing.needsUrduReview, false);
+
+    const tonsilitis = translateClinicalTermToUrdu({ englishName: "Tonsilitis" });
+    assert.equal(tonsilitis.urduName, "ورمِ لوزتین (ٹانسلز کی سوزش)");
+    assert.equal(tonsilitis.needsUrduReview, false);
+
+    // Validation rejects Roman Urdu, English copy, and placeholders
+    assert.equal(validateUrduTranslation("sar dard", "Headache").valid, false);
+    assert.equal(validateUrduTranslation("Headache", "Headache").valid, false);
+    assert.equal(validateUrduTranslation("N/A", "Headache").valid, false);
+    assert.equal(validateUrduTranslation("سر درد", "Headache").valid, true);
+
+    // Every single Quick Prescriber symptom must receive a non-empty, valid Urdu script translation
+    for (const item of qpRows) {
+      const cls = classifyComplaintCandidate(item.symptom);
+      if (!cls.eligible) continue;
+      const tr = translateClinicalTermToUrdu({
+        englishName: cls.cleanedEnglishName,
+        rawCategory: item.category,
+        contextText: item.originalSourceText,
+      });
+      assert.ok(
+        validateUrduTranslation(tr.urduName, cls.cleanedEnglishName).valid,
+        `Missing valid Urdu for Quick Prescriber symptom: ${item.symptom} -> ${tr.urduName}`
+      );
+    }
+
+    // Provider failure + alternative model retry + concurrent requests
+    let primaryCalls = 0;
+    let altCalls = 0;
+    __setTranslationAIProvidersForTest([
+      {
+        name: "primary-broken",
+        translate: async () => {
+          primaryCalls++;
+          throw new Error("Simulated primary provider timeout");
+        },
+      },
+      {
+        name: "alt-healthy",
+        translate: async ({ englishName }) => {
+          altCalls++;
+          return {
+            urduName: `متبادل طبی ترجمہ (${englishName === "Xanthelasma" ? "پلکوں پر زرد دھبے" : "طبی کیفیت"})`,
+            confidence: 0.9,
+          };
+        },
+      },
+    ]);
+
+    try {
+      const [c1, c2] = await Promise.all([
+        translateClinicalTermToUrduAsync({ englishName: "Xanthelasma" }),
+        translateClinicalTermToUrduAsync({ englishName: "Pterygium" }),
+      ]);
+      assert.ok(primaryCalls >= 2);
+      assert.ok(altCalls >= 2);
+      assert.equal(c1.translationSource, "AI_GENERATED");
+      assert.equal(c2.translationSource, "AI_GENERATED");
+      assert.ok(validateUrduTranslation(c1.urduName, "Xanthelasma").valid);
+    } finally {
+      __setTranslationAIProvidersForTest(null);
+    }
+  });
+
+  await runTest("9. Resumable Urdu Translation Repair: fixes untranslated backlog, preserves manual edits, & supports cursor resumption", async () => {
+    __setTestSessionToken(adminToken);
+    const { runUrduTranslationRepairAction } = await import(
+      "../src/app/actions/complaint-discovery"
+    );
+
+    const repairBook = await createKnowledgeSource({
+      name: "Repair Test Book",
+      sourceType: "BOOK",
+      title: "Repair Test Book",
+    });
+
+    // Seed 3 untranslated/invalid candidates + 1 manually edited candidate
+    const manualCand = await db.chiefComplaintCandidate.create({
+      data: {
+        candidateKey: `repair:manual:${Date.now()}`,
+        sourceId: repairBook.id,
+        originalText: "Masturbation habit",
+        englishName: "Masturbation Habit",
+        proposedUrduName: "دستی طور پر منظور شدہ ترجمہ",
+        suggestedCategory: "Mental and Emotional Symptoms",
+        normalizedTerms: "masturbation habit",
+        matchStatus: "NEW_CANDIDATE",
+        translationStatus: "EDITED",
+        isManuallyEdited: true,
+        isManuallyVerified: true,
+        needsUrduReview: false,
+        workflowStatus: "NEW",
+        reviewStatus: "PENDING",
+      },
+    });
+
+    const broken1 = await db.chiefComplaintCandidate.create({
+      data: {
+        candidateKey: `repair:b1:${Date.now()}`,
+        sourceId: repairBook.id,
+        originalText: "Teasing cough - Bell 30",
+        englishName: "Teasing Cough",
+        proposedUrduName: null,
+        suggestedCategory: "Cough and Throat",
+        normalizedTerms: "teasing cough",
+        matchStatus: "NEW_CANDIDATE",
+        translationStatus: "NEEDS_REVIEW",
+        needsUrduReview: true,
+        workflowStatus: "NEEDS_REVIEW",
+        reviewStatus: "PENDING",
+      },
+    });
+
+    const broken2 = await db.chiefComplaintCandidate.create({
+      data: {
+        candidateKey: `repair:b2:${Date.now()}`,
+        sourceId: repairBook.id,
+        originalText: "Tonsilitis",
+        englishName: "Tonsilitis",
+        proposedUrduName: "N/A",
+        suggestedCategory: "Cough and Throat",
+        normalizedTerms: "tonsilitis",
+        matchStatus: "NEW_CANDIDATE",
+        translationStatus: "NEEDS_REVIEW",
+        needsUrduReview: true,
+        workflowStatus: "NEEDS_REVIEW",
+        reviewStatus: "PENDING",
+      },
+    });
+
+    // Run resumable repair in small batches (cursor pagination)
+    let cursor: string | null = null;
+    let batches = 0;
+    do {
+      const res = await runUrduTranslationRepairAction({ batchSize: 10, cursor });
+      batches++;
+      cursor = res.nextCursor;
+      if (res.done || !cursor) break;
+    } while (batches < 30);
+
+    assert.ok(batches >= 1);
+
+    const manualAfter = await db.chiefComplaintCandidate.findUnique({
+      where: { id: manualCand.id },
+    });
+    assert.equal(manualAfter?.proposedUrduName, "دستی طور پر منظور شدہ ترجمہ");
+
+    const b1After = await db.chiefComplaintCandidate.findUnique({
+      where: { id: broken1.id },
+    });
+    assert.equal(b1After?.proposedUrduName, "گدگدی یا خراش پیدا کرنے والی کھانسی");
+    assert.equal(b1After?.workflowStatus, "NEW");
+    assert.equal(b1After?.needsUrduReview, false);
+
+    const b2After = await db.chiefComplaintCandidate.findUnique({
+      where: { id: broken2.id },
+    });
+    assert.equal(b2After?.proposedUrduName, "ورمِ لوزتین (ٹانسلز کی سوزش)");
+    assert.equal(b2After?.workflowStatus, "NEW");
   });
 
   __setTestSessionToken(null);

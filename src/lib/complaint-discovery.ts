@@ -6,6 +6,9 @@ import {
   normalizeMedicalEnglish,
   normalizeMedicalUrdu,
   translateClinicalTermToUrdu,
+  translateClinicalTermToUrduAsync,
+  validateUrduTranslation,
+  type TranslationMethod,
   type TranslationSource,
   type TranslationStatus,
 } from "./urdu-medical-translator";
@@ -513,8 +516,12 @@ export function resolveProposedBilingualFields(
   rawCategory?: string | null,
   options?: {
     contextText?: string | null;
+    sourceName?: string | null;
+    pageNumber?: number | null;
     existingUrduName?: string | null;
     existingTranslationStatus?: string | null;
+    isManuallyEdited?: boolean;
+    isManuallyVerified?: boolean;
   }
 ) {
   const norm = normalizeEnglishTerm(englishName);
@@ -522,8 +529,12 @@ export function resolveProposedBilingualFields(
     englishName,
     rawCategory,
     contextText: options?.contextText,
+    sourceName: options?.sourceName,
+    pageNumber: options?.pageNumber,
     existingUrduName: options?.existingUrduName,
     existingTranslationStatus: options?.existingTranslationStatus,
+    isManuallyEdited: options?.isManuallyEdited,
+    isManuallyVerified: options?.isManuallyVerified,
   });
 
   const suggestedCategory =
@@ -551,6 +562,7 @@ export function resolveProposedBilingualFields(
     suggestedCategory,
     needsUrduReview: translated.needsUrduReview,
     translationSource: translated.translationSource as TranslationSource,
+    translationMethod: translated.translationMethod as TranslationMethod,
     translationConfidence: translated.translationConfidence,
     translationStatus: translated.translationStatus as TranslationStatus,
     reviewReason: translated.reviewReason,
@@ -755,15 +767,19 @@ async function upsertDiscoveredCandidate(params: {
     params.extractedCategory,
     {
       contextText: params.originalText,
+      sourceName: params.sourceName,
+      pageNumber: params.pageNumber,
       existingUrduName: existing?.proposedUrduName || null,
       existingTranslationStatus: existing?.translationStatus || null,
+      isManuallyEdited: existing?.isManuallyEdited || false,
+      isManuallyVerified: existing?.isManuallyVerified || false,
     }
   );
   const comparison = compareCandidateWithMasterLibrary(
     params.englishName,
-    bilingual.proposedUrduName,
+    bilingual.needsUrduReview ? null : bilingual.proposedUrduName,
     params.masterRecords,
-    bilingual.urduAliases
+    bilingual.needsUrduReview ? null : bilingual.urduAliases
   );
 
   const isAutoMatched =
@@ -817,8 +833,10 @@ async function upsertDiscoveredCandidate(params: {
       matchReason: comparison.matchReason,
       autoMatchedAt: isAutoMatched ? new Date() : null,
       translationSource: bilingual.translationSource,
+      translationMethod: bilingual.translationMethod,
       translationConfidence: bilingual.translationConfidence,
       translationStatus: bilingual.translationStatus,
+      lastTranslatedAt: new Date(),
       needsUrduReview: needsUrdu,
       workflowStatus,
       reviewReason,
@@ -845,8 +863,10 @@ async function upsertDiscoveredCandidate(params: {
       matchReason: comparison.matchReason,
       autoMatchedAt: isAutoMatched ? new Date() : null,
       translationSource: bilingual.translationSource,
+      translationMethod: bilingual.translationMethod,
       translationConfidence: bilingual.translationConfidence,
       translationStatus: bilingual.translationStatus,
+      lastTranslatedAt: new Date(),
       needsUrduReview: needsUrdu,
       workflowStatus,
       reviewReason,
@@ -865,8 +885,8 @@ async function upsertDiscoveredCandidate(params: {
       originalText: params.originalText,
       knowledgeEntryId: params.knowledgeEntryId,
       englishName: params.englishName,
-      proposedUrduName: bilingual.proposedUrduName,
-      urduAliases: bilingual.urduAliases,
+      proposedUrduName: bilingual.needsUrduReview ? null : bilingual.proposedUrduName,
+      urduAliases: bilingual.needsUrduReview ? null : bilingual.urduAliases,
       transliteration: bilingual.transliteration,
       actorUserId: params.actorUserId,
       masterRecords: params.masterRecords,
@@ -1123,6 +1143,204 @@ export async function backfillMissingMasterUrduTranslations(): Promise<{
   }
 
   return { checked: missing.length, updated };
+}
+
+export interface UrduRepairReport {
+  totalScanned: number;
+  successfullyTranslated: number;
+  alreadyTranslated: number;
+  needsContextualVerification: number;
+  failedAfterRetries: number;
+  promotedToNew: number;
+  masterUpdated: number;
+  nextCursor: string | null;
+  done: boolean;
+}
+
+/**
+ * Resumable, idempotent batch repair for all untranslated or invalid-Urdu records
+ * across ChiefComplaint master records and ChiefComplaintCandidate discovery records.
+ * Never overwrites manually edited or verified Urdu translations and never creates duplicates.
+ */
+export async function repairUntranslatedUrduRecords(options?: {
+  batchSize?: number;
+  cursor?: string | null;
+}): Promise<UrduRepairReport> {
+  const batchSize = Math.min(200, Math.max(10, options?.batchSize || 100));
+
+  let masterUpdated = 0;
+  // On first batch (no cursor), also repair any master ChiefComplaint missing valid Urdu
+  if (!options?.cursor) {
+    const masters = await db.chiefComplaint.findMany({
+      where: { tenantId: null },
+    });
+    for (const m of masters) {
+      if (validateUrduTranslation(m.urduName, m.name).valid) continue;
+      const translated = await translateClinicalTermToUrduAsync({
+        englishName: m.name,
+        rawCategory: m.category,
+      });
+      if (!validateUrduTranslation(translated.urduName, m.name).valid) continue;
+
+      const mergedSearch = Array.from(
+        new Set(
+          [
+            normalizeEnglishTerm(m.name),
+            normalizeUrduTerm(translated.urduName),
+            ...(m.normalizedSearchTerms || "").split(/\|+/).map((s) => s.trim()),
+            ...(translated.urduAliases || "")
+              .split(/[,;/]+/)
+              .map((s) => normalizeUrduTerm(s)),
+          ].filter(Boolean)
+        )
+      ).join(" | ");
+
+      await db.chiefComplaint.update({
+        where: { id: m.id },
+        data: {
+          urduName: translated.urduName,
+          urduAliases: m.urduAliases || translated.urduAliases || null,
+          transliteration: m.transliteration || translated.transliteration || null,
+          normalizedSearchTerms: mergedSearch || null,
+        },
+      });
+      masterUpdated++;
+    }
+  }
+
+  const candidates = await db.chiefComplaintCandidate.findMany({
+    where: {
+      workflowStatus: { not: "ARCHIVED_REJECTED" },
+      reviewStatus: { not: "REJECTED" },
+    },
+    include: {
+      source: { select: { name: true } },
+    },
+    orderBy: { id: "asc" },
+    take: batchSize + 1,
+    ...(options?.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+  });
+
+  const hasMore = candidates.length > batchSize;
+  const pageItems = hasMore ? candidates.slice(0, batchSize) : candidates;
+  const nextCursor = hasMore ? pageItems[pageItems.length - 1]?.id || null : null;
+
+  let totalScanned = 0;
+  let successfullyTranslated = 0;
+  let alreadyTranslated = 0;
+  let needsContextualVerification = 0;
+  let failedAfterRetries = 0;
+  let promotedToNew = 0;
+
+  for (const c of pageItems) {
+    totalScanned++;
+
+    // Preserve manually edited or manually verified Urdu translations
+    const existingValid = validateUrduTranslation(c.proposedUrduName, c.englishName).valid;
+    if (
+      existingValid &&
+      (c.isManuallyEdited ||
+        c.isManuallyVerified ||
+        c.translationStatus === "EDITED" ||
+        c.translationStatus === "APPROVED" ||
+        (!c.needsUrduReview && c.translationConfidence >= 0.85))
+    ) {
+      alreadyTranslated++;
+      continue;
+    }
+
+    try {
+      const translated = await translateClinicalTermToUrduAsync({
+        englishName: c.englishName,
+        rawCategory: c.extractedCategory || c.suggestedCategory,
+        contextText: c.originalText,
+        sourceName: c.source?.name || null,
+        pageNumber: c.pageNumber,
+        existingUrduName: c.proposedUrduName,
+        existingTranslationStatus: c.translationStatus,
+        isManuallyEdited: c.isManuallyEdited,
+        isManuallyVerified: c.isManuallyVerified,
+      });
+
+      if (!validateUrduTranslation(translated.urduName, c.englishName).valid) {
+        failedAfterRetries++;
+        continue;
+      }
+
+      const isSimilarityBlocked =
+        c.matchStatus === "SIMILAR_EXISTING" ||
+        c.matchStatus === "NEEDS_MANUAL_REVIEW";
+      const isAutoMatched = c.workflowStatus === "AUTO_MATCHED";
+      const isAdded = c.workflowStatus === "ADDED";
+
+      let nextWorkflowStatus = c.workflowStatus;
+      let nextReviewReason = c.reviewReason;
+
+      if (!isAutoMatched && !isAdded) {
+        if (isSimilarityBlocked || translated.needsUrduReview) {
+          nextWorkflowStatus = "NEEDS_REVIEW";
+          nextReviewReason = isSimilarityBlocked
+            ? c.matchReason
+            : translated.reviewReason;
+        } else {
+          if (c.workflowStatus === "NEEDS_REVIEW") promotedToNew++;
+          nextWorkflowStatus = "NEW";
+          nextReviewReason = null;
+        }
+      }
+
+      const normalizedTerms = Array.from(
+        new Set(
+          [
+            normalizeEnglishTerm(c.englishName),
+            normalizeUrduTerm(translated.urduName),
+            ...(translated.urduAliases || "")
+              .split(/[,;/]+/)
+              .map((s) => normalizeUrduTerm(s)),
+            ...(c.normalizedTerms || "").split(/\|+/).map((s) => s.trim()),
+          ].filter(Boolean)
+        )
+      ).join(" | ");
+
+      await db.chiefComplaintCandidate.update({
+        where: { id: c.id },
+        data: {
+          proposedUrduName: translated.urduName,
+          urduAliases: c.urduAliases || translated.urduAliases || null,
+          transliteration: c.transliteration || translated.transliteration || null,
+          normalizedTerms,
+          translationSource: translated.translationSource,
+          translationMethod: translated.translationMethod,
+          translationConfidence: translated.translationConfidence,
+          translationStatus: translated.translationStatus,
+          lastTranslatedAt: new Date(),
+          needsUrduReview: translated.needsUrduReview,
+          workflowStatus: nextWorkflowStatus,
+          reviewReason: nextReviewReason,
+        },
+      });
+
+      if (translated.needsUrduReview) {
+        needsContextualVerification++;
+      } else {
+        successfullyTranslated++;
+      }
+    } catch {
+      failedAfterRetries++;
+    }
+  }
+
+  return {
+    totalScanned,
+    successfullyTranslated,
+    alreadyTranslated,
+    needsContextualVerification,
+    failedAfterRetries,
+    promotedToNew,
+    masterUpdated,
+    nextCursor,
+    done: !hasMore,
+  };
 }
 
 export function buildMasterScopeKey(name: string): string {

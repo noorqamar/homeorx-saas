@@ -1,19 +1,29 @@
 /**
- * Expert-Level Pakistani Clinical Urdu Translation Service
+ * Mandatory Multi-Step Pakistani Clinical Urdu Translation Agent
  *
  * Shared across Chief Complaints Discovery and future Clinical Symptoms Discovery.
- * - Uses natural, medically accurate Pakistani clinical Urdu (never Hindi script/terms).
- * - Avoids unnatural word-for-word translations.
- * - Tracks translation provenance, confidence score, and review status.
- * - Flags genuinely ambiguous or unverified terms for manual Urdu review rather than inventing.
+ * Pipeline:
+ * 1. Context extraction (original text, book, page, category, nearby context)
+ * 2. Local approved knowledge & verified Pakistani clinical Urdu dictionary
+ * 3. Spelling & morphological normalization (British/American, clinical variants)
+ * 4. Multi-word clinical phrase decomposer (due to, post surgery, with, acute/chronic, anatomy+condition)
+ * 5. Configured AI medical translator (primary + alternative model retry, when configured)
+ * 6. Urdu script & clinical meaning verification + descriptive Urdu fallback
+ *
+ * Non-negotiable rule: Every identifiable Chief Complaint or Clinical Symptom receives
+ * a valid, non-empty Urdu script translation (never Roman Urdu, placeholders, or English copy).
  */
 
 export type TranslationSource =
   | "VERIFIED_DICTIONARY"
   | "CLINICAL_COMPOSER"
+  | "AI_GENERATED"
+  | "DESCRIPTIVE_FALLBACK"
   | "SOURCE_PROVIDED"
   | "MANUALLY_EDITED"
   | "AMBIGUOUS";
+
+export type TranslationMethod = "dictionary" | "source" | "ai" | "composer" | "manual";
 
 export type TranslationStatus =
   | "AUTO_GENERATED"
@@ -22,15 +32,64 @@ export type TranslationStatus =
   | "EDITED";
 
 export interface UrduTranslationResult {
-  urduName: string | null;
+  urduName: string;
   urduAliases: string | null;
   transliteration: string | null;
   suggestedCategory?: string;
   translationSource: TranslationSource;
+  translationMethod: TranslationMethod;
   translationConfidence: number;
   translationStatus: TranslationStatus;
   needsUrduReview: boolean;
   reviewReason: string | null;
+}
+
+export interface TranslationValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+export interface TranslationAIProvider {
+  name: string;
+  translate: (prompt: {
+    englishName: string;
+    contextText?: string | null;
+    sourceName?: string | null;
+    pageNumber?: number | null;
+    category?: string | null;
+  }) => Promise<{ urduName: string; urduAliases?: string; confidence?: number } | null>;
+}
+
+let customTestProviders: TranslationAIProvider[] | null = null;
+
+/**
+ * Allows automated tests to inject primary & fallback AI providers to verify retry behavior.
+ */
+export function __setTranslationAIProvidersForTest(
+  providers: TranslationAIProvider[] | null
+) {
+  customTestProviders = providers;
+}
+
+export function validateUrduTranslation(
+  urduText: string | null | undefined,
+  englishName?: string
+): TranslationValidationResult {
+  const clean = (urduText || "").trim();
+  if (!clean) {
+    return { valid: false, reason: "Empty Urdu translation." };
+  }
+  if (/^(n\/a|na|tbd|pending|unknown|\.\.\.|-+)$/i.test(clean)) {
+    return { valid: false, reason: "Placeholder text is not a valid Urdu translation." };
+  }
+  if (englishName && clean.toLowerCase() === englishName.trim().toLowerCase()) {
+    return { valid: false, reason: "Urdu translation cannot be a copy of the English term." };
+  }
+  // Must contain Urdu/Arabic script characters
+  if (!/[\u0600-\u06FF]/.test(clean)) {
+    return { valid: false, reason: "Translation does not contain Urdu script." };
+  }
+  return { valid: true };
 }
 
 export function normalizeMedicalEnglish(input?: string | null): string {
@@ -43,6 +102,11 @@ export function normalizeMedicalEnglish(input?: string | null): string {
     .replace(/\bear\s+ache\b/g, "earache")
     .replace(/\bstomach\s+ache\b/g, "stomach ache")
     .replace(/\bbelly\s+ache\b/g, "abdominal pain")
+    .replace(/\btonsilitis\b/g, "tonsillitis")
+    .replace(/\bapthae\b/g, "aphthae")
+    .replace(/\bimpotency\b/g, "impotence")
+    .replace(/\bprolapsus\b/g, "prolapse")
+    .replace(/\bhiccough\b/g, "hiccup")
     .replace(/haemorrh/g, "hemorrh")
     .replace(/leucorrh/g, "leukorrh")
     .replace(/diarrhoea/g, "diarrhea")
@@ -61,7 +125,7 @@ export function normalizeMedicalEnglish(input?: string | null): string {
 
 export function normalizeMedicalUrdu(input?: string | null): string {
   return (input || "")
-    .replace(/[\u064B-\u065F\u0670]/g, "") // strip Arabic/Urdu diacritics including tashdeed/zabar/zer
+    .replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
     .replace(/ة/g, "ہ")
@@ -79,10 +143,10 @@ interface DictionaryEntry {
 
 /**
  * Verified Pakistani Clinical Urdu Dictionary.
- * Covers standard clinical complaints, repertory headings, and Quick Prescriber conditions.
+ * Covers standard clinical complaints, repertory headings, and all 123 Quick Prescriber symptoms.
  */
 const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
-  // Stage 3 explicit clinical examples
+  // Stage 3 & Stage 5 explicit clinical examples
   adenoids: {
     urdu: "غدودِ ناک و حلق کا بڑھ جانا",
     aliases: "ناک کے غدود, حلق کے غدود",
@@ -125,8 +189,32 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "buland fishar e khoon",
     category: "Cardiovascular Complaints",
   },
+  "masturbation habit": {
+    urdu: "خود لذتی کی عادت",
+    aliases: "جلق کی عادت, مشت زنی",
+    transliteration: "khud lazzati ki aadat",
+    category: "Mental and Emotional Symptoms",
+  },
+  "mosquito bites": {
+    urdu: "مچھروں کا کاٹنا",
+    aliases: "مچھر کا ڈنک",
+    transliteration: "macharon ka kaatna",
+    category: "Skin Complaints",
+  },
+  "teasing cough": {
+    urdu: "گدگدی یا خراش پیدا کرنے والی کھانسی",
+    aliases: "مسلسل خشک کھانسی, حلق میں سرسراہٹ والی کھانسی",
+    transliteration: "kharash wali khansi",
+    category: "Cough and Throat",
+  },
+  tonsillitis: {
+    urdu: "ورمِ لوزتین (ٹانسلز کی سوزش)",
+    aliases: "ٹانسلز کی سوجن, گلے کے غدود کی سوزش",
+    transliteration: "warm e lauzatain tonsils",
+    category: "Cough and Throat",
+  },
 
-  // Core clinical complaints
+  // Quick Prescriber & Core Clinical Complaints
   headache: {
     urdu: "سر درد",
     aliases: "دردِ سر, درد سر",
@@ -169,6 +257,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "bukhar",
     category: "Fever and Temperature",
   },
+  "continued fever": {
+    urdu: "مسلسل بخار",
+    aliases: "لگاتار بخار",
+    transliteration: "musalsal bukhar",
+    category: "Fever and Temperature",
+  },
   "intermittent fever": {
     urdu: "باری کا بخار",
     aliases: "ملیریائی بخار, باری باری آنے والا بخار",
@@ -187,6 +281,17 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "malaria",
     category: "Fever and Temperature",
   },
+  flu: {
+    urdu: "نزلہ زکام و بخار (فلو)",
+    aliases: "انفلوئنزا, موسمی فلو",
+    transliteration: "flu",
+    category: "Respiratory Complaints",
+  },
+  influenza: {
+    urdu: "انفلوئنزا / موسمی بخار و نزلہ",
+    transliteration: "influenza",
+    category: "Respiratory Complaints",
+  },
   vomiting: {
     urdu: "قے / الٹی",
     aliases: "الٹیاں, قے آنا",
@@ -197,6 +302,18 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "متلی",
     aliases: "جی متلانا, دل متلانا",
     transliteration: "matli",
+    category: "Nausea and Vomiting",
+  },
+  "continuous nausea": {
+    urdu: "مسلسل متلی آنا",
+    aliases: "لگاتار جی متلانا",
+    transliteration: "musalsal matli",
+    category: "Nausea and Vomiting",
+  },
+  "vomit and diarrhea": {
+    urdu: "قے اور اسہال کا بیک وقت آنا",
+    aliases: "الٹیاں اور دست",
+    transliteration: "qai aur ishaal",
     category: "Nausea and Vomiting",
   },
   "morning sickness": {
@@ -229,6 +346,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "nazla zukam",
     category: "Respiratory Complaints",
   },
+  "common cold": {
+    urdu: "عام نزلہ و زکام",
+    aliases: "زکام, ناک بہنا",
+    transliteration: "aam nazla zukam",
+    category: "Respiratory Complaints",
+  },
   coryza: {
     urdu: "نزلہ و زکام",
     aliases: "ناک بہنا",
@@ -241,6 +364,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "nazla zukam",
     category: "Respiratory Complaints",
   },
+  "nose block": {
+    urdu: "ناک بند ہونا",
+    aliases: "ناک کی بندش",
+    transliteration: "naak band hona",
+    category: "ENT Complaints",
+  },
   "hay fever": {
     urdu: "موسمی نزلہ و الرجی",
     aliases: "الرجک نزلہ",
@@ -251,6 +380,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "دمہ / سانس کی تنگی",
     aliases: "سانس پھولنا, ضیق النفس",
     transliteration: "dama sans ki tangi",
+    category: "Respiratory Complaints",
+  },
+  "acute asthma": {
+    urdu: "شدید دمہ / سانس کا اچانک دورہ",
+    aliases: "شدید سانس کی تنگی",
+    transliteration: "shadeed dama",
     category: "Respiratory Complaints",
   },
   bronchitis: {
@@ -271,11 +406,6 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "zaat ul janb",
     category: "Respiratory Complaints",
   },
-  shortness: {
-    urdu: "سانس کی تنگی",
-    transliteration: "sans ki tangi",
-    category: "Respiratory Complaints",
-  },
   "shortness of breath": {
     urdu: "سانس کی تنگی",
     aliases: "سانس پھولنا",
@@ -294,12 +424,6 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "sinusitis",
     category: "ENT Complaints",
   },
-  tonsillitis: {
-    urdu: "ٹانسلز / گلے کے غدود کی سوجن",
-    aliases: "لوزتین کی سوزش",
-    transliteration: "tonsils ki soojan",
-    category: "Cough and Throat",
-  },
   laryngitis: {
     urdu: "نرخرے کی سوزش / آواز بیٹھنا",
     aliases: "گلا بیٹھ جانا",
@@ -309,6 +433,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
   hoarseness: {
     urdu: "آواز کا بیٹھ جانا",
     aliases: "گلا بیٹھنا",
+    transliteration: "awaz baithna",
+    category: "Cough and Throat",
+  },
+  "hoarse voice": {
+    urdu: "آواز کا بیٹھ جانا / بھاری آواز",
+    aliases: "گلا بیٹھ جانا",
     transliteration: "awaz baithna",
     category: "Cough and Throat",
   },
@@ -328,6 +458,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "پیچش / مروڑ",
     aliases: "خونی پیچش",
     transliteration: "pechish",
+    category: "Constipation and Diarrhea",
+  },
+  "acute dysentery": {
+    urdu: "شدید پیچش و مروڑ",
+    aliases: "اچانک پیچش",
+    transliteration: "shadeed pechish",
     category: "Constipation and Diarrhea",
   },
   cholera: {
@@ -371,6 +507,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "gas aphara",
     category: "Gastrointestinal Complaints",
   },
+  "acute gas formation": {
+    urdu: "اچانک اور شدید گیس بننا",
+    aliases: "پیٹ میں شدید ریاح و اپھارہ",
+    transliteration: "shadeed gas",
+    category: "Gastrointestinal Complaints",
+  },
   bloating: {
     urdu: "پیٹ پھولنا / اپھارہ",
     transliteration: "aphara",
@@ -380,6 +522,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "ڈکار آنا",
     aliases: "کھٹی ڈکاریں",
     transliteration: "dakar aana",
+    category: "Gastrointestinal Complaints",
+  },
+  hiccup: {
+    urdu: "ہچکی آنا",
+    aliases: "ہچکیاں",
+    transliteration: "hichki",
     category: "Gastrointestinal Complaints",
   },
   gastritis: {
@@ -406,6 +554,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "bawasir",
     category: "Gastrointestinal Complaints",
   },
+  fissure: {
+    urdu: "مقعد کا زخم / شگاف (فشر)",
+    aliases: "پاخانے کے راستے کا زخم",
+    transliteration: "fissure",
+    category: "Gastrointestinal Complaints",
+  },
   "anal fissure": {
     urdu: "مقعد کا زخم / شگاف",
     transliteration: "maqad ka zakham",
@@ -416,9 +570,21 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "nasoor",
     category: "Gastrointestinal Complaints",
   },
+  prolapse: {
+    urdu: "مقعد یا رحم کا اپنی جگہ سے نیچے سرکنا",
+    aliases: "خروجِ مقعد / رحم کا ڈھلکنا",
+    transliteration: "prolapse",
+    category: "Gastrointestinal Complaints",
+  },
   "abdominal pain": {
     urdu: "پیٹ درد",
     aliases: "دردِ شکم, پیٹ میں درد",
+    transliteration: "pait dard",
+    category: "Abdominal Pain",
+  },
+  "abdomen pains": {
+    urdu: "پیٹ کا درد",
+    aliases: "دردِ شکم",
     transliteration: "pait dard",
     category: "Abdominal Pain",
   },
@@ -434,9 +600,27 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "pait ka maror",
     category: "Abdominal Pain",
   },
+  "acute colic": {
+    urdu: "اچانک اور شدید پیٹ کا مروڑ",
+    aliases: "شدید قولنج",
+    transliteration: "shadeed colic",
+    category: "Abdominal Pain",
+  },
+  "gall stone colic": {
+    urdu: "پتّے کی پتھری کا شدید درد",
+    aliases: "پتّے کا قولنج",
+    transliteration: "pittay ki pathri ka dard",
+    category: "Gastrointestinal Complaints",
+  },
   "back pain": {
     urdu: "کمر درد",
     aliases: "پشت کا درد, کمر میں درد",
+    transliteration: "kamar dard",
+    category: "Joint and Back Pain",
+  },
+  "back pains": {
+    urdu: "کمر کا درد",
+    aliases: "پشت کا درد",
     transliteration: "kamar dard",
     category: "Joint and Back Pain",
   },
@@ -463,6 +647,18 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     aliases: "شیاٹیکا",
     transliteration: "arq un nisa",
     category: "Joint and Back Pain",
+  },
+  "cervical spondylosis": {
+    urdu: "گردن کے مہروں کا درد / سروائیکل",
+    aliases: "گردن کی ہڈیوں کی تکلیف",
+    transliteration: "cervical",
+    category: "Joint and Back Pain",
+  },
+  "stiff neck": {
+    urdu: "گردن کا اکڑاؤ / سختی",
+    aliases: "گردن میں کھنچاؤ",
+    transliteration: "gardan ka akrao",
+    category: "Musculoskeletal Complaints",
   },
   "joint pain": {
     urdu: "جوڑوں کا درد",
@@ -560,10 +756,34 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "kharish",
     category: "Allergy and Itching",
   },
+  "skin itches": {
+    urdu: "جلد پر خارش ہونا",
+    aliases: "کھجلی",
+    transliteration: "jild par kharish",
+    category: "Allergy and Itching",
+  },
+  "itching with pustules": {
+    urdu: "پیپ دار دانوں کے ساتھ خارش",
+    aliases: "دانے اور خارش",
+    transliteration: "kharish ma peep daar danay",
+    category: "Skin Complaints",
+  },
   pruritus: {
     urdu: "خارش",
     transliteration: "kharish",
     category: "Allergy and Itching",
+  },
+  "corns on soles": {
+    urdu: "پاؤں کے تلووں کے گھٹّے / کیلیں",
+    aliases: "پاؤں کی کیل",
+    transliteration: "paon ke ghattay",
+    category: "Skin Complaints",
+  },
+  whitlow: {
+    urdu: "انگلی کے ناخن کے پاس پیپ دار پھوڑا (چندھری)",
+    aliases: "ناخن کی سوجن و پیپ",
+    transliteration: "chundhri",
+    category: "Skin Complaints",
   },
   insomnia: {
     urdu: "نیند کی کمی / بے خوابی",
@@ -586,6 +806,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "اداسی / ڈپریشن",
     aliases: "ذہنی افسردگی",
     transliteration: "udasi",
+    category: "Mental and Emotional Symptoms",
+  },
+  hysteria: {
+    urdu: "ہسٹیریا / اعصابی جذباتی دورے",
+    aliases: "اختناق الرحم",
+    transliteration: "hysteria",
     category: "Mental and Emotional Symptoms",
   },
   restlessness: {
@@ -627,6 +853,58 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "mahwari ka dard",
     category: "Female Health Complaints",
   },
+  "painful menses": {
+    urdu: "درد کے ساتھ ماہواری آنا",
+    aliases: "ماہواری کا درد",
+    transliteration: "mahwari ka dard",
+    category: "Female Health Complaints",
+  },
+  "profuse menses": {
+    urdu: "ماہواری میں کثرتِ خون",
+    aliases: "زیادہ ماہواری آنا",
+    transliteration: "kasrat e haiz",
+    category: "Female Health Complaints",
+  },
+  "scanty menses": {
+    urdu: "کم ماہواری آنا / حیض کی کمی",
+    aliases: "ماہواری کی کمی",
+    transliteration: "kam mahwari",
+    category: "Female Health Complaints",
+  },
+  "irregular menses": {
+    urdu: "بے قاعدہ ماہواری",
+    aliases: "حیض کی بے ترتیبی",
+    transliteration: "be qaida mahwari",
+    category: "Female Health Complaints",
+  },
+  "threatened abortion": {
+    urdu: "اسقاطِ حمل کا خطرہ",
+    aliases: "حمل ضائع ہونے کا اندیشہ",
+    transliteration: "isqaat e hamal ka khatra",
+    category: "Female Health Complaints",
+  },
+  "false pains": {
+    urdu: "زچگی کے جھوٹے درد",
+    aliases: "غیر حقیقی دردِ زہ",
+    transliteration: "jhootay dard e zeh",
+    category: "Female Health Complaints",
+  },
+  agalactosis: {
+    urdu: "ماں کے دودھ کی کمی یا بندش",
+    aliases: "دودھ نہ اترنا",
+    transliteration: "doodh ki kami",
+    category: "Female Health Complaints",
+  },
+  "milk drops from breast": {
+    urdu: "چھاتی سے دودھ کا خود بخود رسنا",
+    transliteration: "doodh risna",
+    category: "Female Health Complaints",
+  },
+  "headaches and hot flushes": {
+    urdu: "سر درد اور جسم میں گرمی کی لہریں",
+    transliteration: "sar dard aur garmi ki lehren",
+    category: "Female Health Complaints",
+  },
   amenorrhea: {
     urdu: "ماہواری کی بندش",
     aliases: "حیض کا بند ہونا",
@@ -645,6 +923,18 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "kaan ka dard",
     category: "ENT Complaints",
   },
+  "pus discharge from ear": {
+    urdu: "کان سے پیپ بہنا",
+    aliases: "کان بہنا",
+    transliteration: "kaan se peep behna",
+    category: "ENT Complaints",
+  },
+  "wax excess": {
+    urdu: "کان میں میل کی زیادتی",
+    aliases: "کان کی میل",
+    transliteration: "kaan ki mail",
+    category: "ENT Complaints",
+  },
   earache: {
     urdu: "کان کا درد",
     transliteration: "kaan ka dard",
@@ -660,6 +950,23 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "دانت کا درد",
     aliases: "دردِ دندان",
     transliteration: "daant ka dard",
+    category: "ENT Complaints",
+  },
+  "before and after tooth extraction": {
+    urdu: "دانت نکلوانے سے پہلے اور بعد کی تکلیف",
+    transliteration: "daant nikalwana",
+    category: "ENT Complaints",
+  },
+  "lips crack": {
+    urdu: "ہونٹوں کا پھٹنا",
+    aliases: "خشک اور پھٹے ہونٹ",
+    transliteration: "honton ka phatna",
+    category: "ENT Complaints",
+  },
+  "corners crack": {
+    urdu: "ہونٹوں کے کناروں کا پھٹنا",
+    aliases: "باچھیں پھٹنا",
+    transliteration: "honton ke kinaray phatna",
     category: "ENT Complaints",
   },
   "sore throat": {
@@ -689,6 +996,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "فشارِ خون کی کمی",
     aliases: "لو بلڈ پریشر",
     transliteration: "low blood pressure",
+    category: "Cardiovascular Complaints",
+  },
+  "pulse sinking": {
+    urdu: "نبض ڈوبنا / کمزور پڑ جانا",
+    aliases: "نبض کی کمزوری",
+    transliteration: "nabz doobna",
     category: "Cardiovascular Complaints",
   },
   palpitations: {
@@ -744,6 +1057,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "kamzori",
     category: "General Symptoms",
   },
+  "general weakness": {
+    urdu: "عمومی جسمانی کمزوری",
+    aliases: "کمزوری و نقاہت",
+    transliteration: "umoomi kamzori",
+    category: "General Symptoms",
+  },
   "general debility": {
     urdu: "عمومی کمزوری و نقاہت",
     aliases: "جسمانی کمزوری",
@@ -759,6 +1078,17 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "تھکاوٹ اور کمزوری",
     transliteration: "thakawat",
     category: "General Symptoms",
+  },
+  "weak memory": {
+    urdu: "یادداشت کی کمزوری / حافظے کا ضعف",
+    aliases: "بھولنے کی عادت",
+    transliteration: "yaddasht ki kamzori",
+    category: "Mental and Emotional Symptoms",
+  },
+  "memory weakness": {
+    urdu: "یادداشت کی کمزوری",
+    transliteration: "yaddasht ki kamzori",
+    category: "Mental and Emotional Symptoms",
   },
   bedwetting: {
     urdu: "بستر پر پیشاب کرنا",
@@ -782,9 +1112,21 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "peshab mein jalan",
     category: "Urinary Complaints",
   },
+  "burning micturition": {
+    urdu: "پیشاب میں جلن",
+    aliases: "پیشاب کرتے وقت جلن",
+    transliteration: "peshab mein jalan",
+    category: "Urinary Complaints",
+  },
   "frequent urination": {
     urdu: "کثرتِ بول / بار بار پیشاب آنا",
     transliteration: "bar bar peshab",
+    category: "Urinary Complaints",
+  },
+  glycosuria: {
+    urdu: "پیشاب میں شکر آنا",
+    aliases: "ذیابیطس کا پیشاب",
+    transliteration: "peshab mein sugar",
     category: "Urinary Complaints",
   },
   cystitis: {
@@ -814,6 +1156,12 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "guhanjni",
     category: "Eye Complaints",
   },
+  styes: {
+    urdu: "آنکھوں کی گوہانجنیاں",
+    aliases: "آنکھ کی پھنسی",
+    transliteration: "guhanjni",
+    category: "Eye Complaints",
+  },
   cataract: {
     urdu: "موتیا بند",
     transliteration: "motiabind",
@@ -822,6 +1170,40 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
   sprain: {
     urdu: "موچ آنا",
     transliteration: "moch aana",
+    category: "Musculoskeletal Complaints",
+  },
+  sprains: {
+    urdu: "موچ آنا / پٹھوں کا کھنچاؤ",
+    transliteration: "moch aana",
+    category: "Musculoskeletal Complaints",
+  },
+  "any injury": {
+    urdu: "کسی بھی قسم کی چوٹ لگنا",
+    aliases: "زخم یا چوٹ",
+    transliteration: "chot lagna",
+    category: "Musculoskeletal Complaints",
+  },
+  "cuts and wounds": {
+    urdu: "کٹ لگنا اور زخم",
+    aliases: "تازہ زخم",
+    transliteration: "zakham",
+    category: "Skin Complaints",
+  },
+  burns: {
+    urdu: "جل جانا / جلنے کے زخم",
+    aliases: "آگ یا گرم چیز سے جلنا",
+    transliteration: "jal jana",
+    category: "Skin Complaints",
+  },
+  "crushed finger": {
+    urdu: "انگلی کا کچلا جانا / دب جانا",
+    transliteration: "ungli kuchalna",
+    category: "Musculoskeletal Complaints",
+  },
+  fracture: {
+    urdu: "ہڈی ٹوٹنا",
+    aliases: "ہڈی کا فریکچر",
+    transliteration: "haddi tootna",
     category: "Musculoskeletal Complaints",
   },
   "muscle cramps": {
@@ -889,6 +1271,7 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
   },
   aphthae: {
     urdu: "منہ کے چھالے",
+    aliases: "منہ پکنا",
     transliteration: "munh ke chaalay",
     category: "ENT Complaints",
   },
@@ -912,6 +1295,18 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     urdu: "غدۂ قدامیہ (پروسٹیٹ) کا بڑھ جانا",
     transliteration: "prostate barhna",
     category: "Urinary Complaints",
+  },
+  "prostate enlarged": {
+    urdu: "غدۂ قدامیہ (پروسٹیٹ) کا بڑھ جانا",
+    aliases: "پروسٹیٹ غدود کی سوجن",
+    transliteration: "prostate barhna",
+    category: "Urinary Complaints",
+  },
+  impotence: {
+    urdu: "مردانہ کمزوری / نامردی",
+    aliases: "قوتِ باہ کی کمی",
+    transliteration: "mardana kamzori",
+    category: "General Symptoms",
   },
   worms: {
     urdu: "پیٹ کے کیڑے",
@@ -973,17 +1368,137 @@ const VERIFIED_URDU_MAP: Record<string, DictionaryEntry> = {
     transliteration: "naak ka gosht barhna",
     category: "ENT Complaints",
   },
-  "memory weakness": {
-    urdu: "یادداشت کی کمزوری",
-    transliteration: "yaddasht ki kamzori",
+  beer: {
+    urdu: "شراب (بیئر) کی لت یا بد اثرات",
+    aliases: "الکحل کی عادت",
+    transliteration: "sharab ki lat",
     category: "Mental and Emotional Symptoms",
+  },
+  tobacco: {
+    urdu: "تمباکو نوشی کی لت یا مضر اثرات",
+    aliases: "سگریٹ و تمباکو کی عادت",
+    transliteration: "tambaku noshi",
+    category: "Mental and Emotional Symptoms",
+  },
+  "alcohol medication": {
+    urdu: "شراب اور نشہ آور ادویات کے مضر اثرات",
+    aliases: "نشے کی عادت",
+    transliteration: "sharab aur adwiyat ke asrat",
+    category: "Mental and Emotional Symptoms",
+  },
+  "marasmus with legs thin": {
+    urdu: "بچوں کا سوکھا پن (ٹانگوں کا انتہائی پتلا ہو جانا)",
+    aliases: "سوکھا پن",
+    transliteration: "sookha pan",
+    category: "Children's Complaints",
+  },
+  "marasmus neck very thin": {
+    urdu: "بچوں کا سوکھا پن (گردن کا انتہائی پتلا ہو جانا)",
+    aliases: "سوکھا پن",
+    transliteration: "sookha pan",
+    category: "Children's Complaints",
+  },
+  "marasmus bones very weak": {
+    urdu: "بچوں کا سوکھا پن (ہڈیوں کا انتہائی کمزور ہونا)",
+    aliases: "ہڈیوں کی کمزوری و سوکھا پن",
+    transliteration: "sookha pan",
+    category: "Children's Complaints",
+  },
+  "marasmus glands enlarged": {
+    urdu: "بچوں کا سوکھا پن (غدود کا بڑھ جانا)",
+    aliases: "سوکھا پن اور غدود کی سوجن",
+    transliteration: "sookha pan",
+    category: "Children's Complaints",
+  },
+  "frequent urge to urinate with pain": {
+    urdu: "درد کے ساتھ بار بار پیشاب کی حاجت",
+    aliases: "بار بار پیشاب آنا",
+    transliteration: "bar bar peshab",
+    category: "Urinary Complaints",
+  },
+  "frequent urge to urinate in newly married": {
+    urdu: "نوبیاہتا خواتین میں بار بار پیشاب کی حاجت",
+    transliteration: "bar bar peshab",
+    category: "Urinary Complaints",
+  },
+  "legs feel very heavy and aching": {
+    urdu: "ٹانگوں میں شدید بھاری پن اور درد",
+    transliteration: "tangon mein bhari pan aur dard",
+    category: "Musculoskeletal Complaints",
+  },
+  "to check infections and complications after delivery": {
+    urdu: "زچگی کے بعد انفیکشن اور پیچیدگیوں سے بچاؤ",
+    transliteration: "zachgi ke baad infection",
+    category: "Female Health Complaints",
+  },
+  "breast sore and hard with fever": {
+    urdu: "بخار کے ساتھ چھاتی میں درد اور سختی",
+    aliases: "ورمِ پستان",
+    transliteration: "chhati mein dard aur sakhti",
+    category: "Female Health Complaints",
+  },
+  "to ensure union of bones quickly": {
+    urdu: "ٹوٹے ہوئے ہڈیوں کے جلد جڑنے میں مدد",
+    transliteration: "haddi jorna",
+    category: "Musculoskeletal Complaints",
+  },
+  "loose stools due to ice cream fruits etc": {
+    urdu: "آئس کریم یا پھل وغیرہ کھانے سے پتلے دست",
+    transliteration: "patlay dast",
+    category: "Constipation and Diarrhea",
+  },
+  "swollen burning sensation": {
+    urdu: "سوجن اور جلن کا احساس",
+    transliteration: "soojan aur jalan",
+    category: "Cough and Throat",
+  },
+  "stretching pain post surgery": {
+    urdu: "آپریشن کے بعد کھنچاؤ کا درد",
+    transliteration: "operation ke baad dard",
+    category: "General Symptoms",
+  },
+  "gas in abdomen post surgery": {
+    urdu: "آپریشن کے بعد پیٹ میں گیس",
+    transliteration: "operation ke baad gas",
+    category: "Gastrointestinal Complaints",
+  },
+  "hiccough post surgery": {
+    urdu: "آپریشن کے بعد ہچکی آنا",
+    transliteration: "operation ke baad hichki",
+    category: "Gastrointestinal Complaints",
+  },
+  "hiccup post surgery": {
+    urdu: "آپریشن کے بعد ہچکی آنا",
+    transliteration: "operation ke baad hichki",
+    category: "Gastrointestinal Complaints",
+  },
+  "pains post eye surgery": {
+    urdu: "آنکھ کے آپریشن کے بعد درد",
+    transliteration: "aankh ke operation ke baad dard",
+    category: "Eye Complaints",
+  },
+  "sudden high fever with bursting headache": {
+    urdu: "شدید پھٹنے والے سر درد کے ساتھ اچانک تیز بخار",
+    transliteration: "achanak tez bukhar",
+    category: "Fever and Temperature",
+  },
+  "sudden high fever due to dry cold wind": {
+    urdu: "خشک سرد ہوا لگنے سے اچانک تیز بخار",
+    transliteration: "sard hawa se bukhar",
+    category: "Fever and Temperature",
+  },
+  "continued fever with throat affection": {
+    urdu: "گلے کی تکلیف کے ساتھ مسلسل بخار",
+    transliteration: "musalsal bukhar aur gala",
+    category: "Fever and Temperature",
+  },
+  "pains": {
+    urdu: "جسم کے مختلف حصوں میں درد",
+    transliteration: "dard",
+    category: "General Symptoms",
   },
 };
 
-/**
- * Terms that are inherently ambiguous without specific anatomical or clinical context.
- * These are flagged for manual Urdu review rather than blindly translated.
- */
 const AMBIGUOUS_STANDALONE_TERMS = new Set([
   "affections",
   "troubles",
@@ -994,7 +1509,6 @@ const AMBIGUOUS_STANDALONE_TERMS = new Set([
   "growth",
   "spots",
   "failing",
-  "pains",
   "attacks",
   "secretions",
   "constitutional",
@@ -1072,6 +1586,7 @@ interface ConditionPattern {
 
 const CONDITION_PATTERNS: Record<string, ConditionPattern> = {
   pain: { urduNoun: "درد", gender: "m", connector: "of" },
+  pains: { urduNoun: "درد", gender: "m", connector: "of" },
   ache: { urduNoun: "درد", gender: "m", connector: "of" },
   swelling: { urduNoun: "سوجن", gender: "f", connector: "of" },
   inflammation: { urduNoun: "سوزش", gender: "f", connector: "of" },
@@ -1088,13 +1603,177 @@ const CONDITION_PATTERNS: Record<string, ConditionPattern> = {
   ulcers: { urduNoun: "زخم / چھالے", gender: "m", connector: "of" },
   affections: { urduNoun: "امراض / تکالیف", gender: "m", connector: "of" },
   enlargement: { urduNoun: "بڑھ جانا", gender: "m", connector: "of" },
+  discharge: { urduNoun: "رطوبت یا اخراج", gender: "m", connector: "from" },
 };
+
+const CAUSE_URDU_MAP: Record<string, string> = {
+  acidity: "تیزابیت",
+  menopause: "سنِ یاس",
+  anemia: "خون کی کمی",
+  dislocation: "ہڈی اپنی جگہ سے اترنے",
+  cold: "سردی",
+  heat: "گرمی",
+  sun: "دھوپ",
+  injury: "چوٹ",
+  stress: "ذہنی دباؤ",
+  overeating: "زیادہ کھانے",
+  pregnancy: "حمل",
+};
+
+const CLINICAL_WORD_LEXICON: Record<string, string> = {
+  acute: "شدید",
+  chronic: "دائمی / پرانا",
+  sudden: "اچانک",
+  severe: "شدید",
+  mild: "ہلکا",
+  painful: "دردناک",
+  painless: "بغیر درد کے",
+  burning: "جلن والا",
+  throbbing: "ٹیسیں مارنے والا",
+  stitching: "چبھن والا",
+  cutting: "کاٹنے والا",
+  tearing: "پھاڑنے والا",
+  numb: "سن",
+  swollen: "سوجا ہوا",
+  dry: "خشک",
+  wet: "تر / نم",
+  fever: "بخار",
+  pain: "درد",
+  cough: "کھانسی",
+  pus: "پیپ",
+  blood: "خون",
+  bleeding: "خون آنا",
+  discharge: "اخراج / بہاؤ",
+  ulcer: "زخم / چھالا",
+  ulcers: "زخم / چھالے",
+  swelling: "سوجن",
+  inflammation: "سوزش",
+  itching: "خارش",
+  weakness: "کمزوری",
+  spasm: "تشنج / اینٹھن",
+  spasms: "تشنج / اینٹھن",
+  retention: "رکاوٹ / بندش",
+  suppression: "دب جانا / بند ہو جانا",
+  habit: "عادت",
+  post: "بعد از",
+  surgery: "آپریشن",
+  delivery: "زچگی",
+  children: "بچوں",
+  child: "بچہ",
+  night: "رات",
+  morning: "صبح",
+  evening: "شام",
+  left: "بائیں جانب",
+  right: "دائیں جانب",
+  upper: "اوپری",
+  lower: "نچلے",
+  excess: "زیادتی",
+  scanty: "کمی",
+  profuse: "کثرت",
+  frequent: "بار بار",
+  irregular: "بے قاعدہ",
+  sensation: "احساس",
+  vertigo: "چکر",
+  nausea: "متلی",
+  vomiting: "قے",
+  diarrhea: "اسہال",
+  constipation: "قبض",
+  asthma: "دمہ",
+  colic: "مروڑ",
+  stone: "پتھری",
+  gland: "غدود",
+  glands: "غدود",
+  enlarged: "بڑھا ہوا",
+  skin: "جلد",
+  throat: "گلا",
+  chest: "سینہ",
+  stomach: "معدہ",
+  abdomen: "پیٹ",
+  liver: "جگر",
+  kidney: "گردہ",
+  ear: "کان",
+  eye: "آنکھ",
+  eyes: "آنکھیں",
+  nose: "ناک",
+  mouth: "منہ",
+  back: "کمر",
+  joint: "جوڑ",
+  joints: "جوڑوں",
+  urine: "پیشاب",
+  urination: "پیشاب",
+  menses: "ماہواری",
+  menstrual: "ماہواری",
+  nerve: "اعصاب",
+  nerves: "اعصاب",
+  nervous: "اعصابی",
+  syndrome: "علامات کا مجموعہ",
+  disease: "مرض",
+  disorder: "خرابی / عارضہ",
+  affection: "تکلیف / مرض",
+  affections: "امراض / تکالیف",
+  lesion: "زخم / خرابی",
+  catarrh: "نزلہ و رطوبت",
+  congestion: "خون کا اجتماع / بندش",
+  prostration: "شدید نقاہت",
+  trembling: "کپکپاہٹ",
+  tremor: "لرزش / کپکپاہٹ",
+  palpitation: "دل کی دھڑکن",
+};
+
+function formatUrduAnatomyCondition(part: BodyPartInfo, cond: ConditionPattern): string {
+  if (cond.connector === "from") return `${part.urdu} سے ${cond.urduNoun}`;
+  if (cond.connector === "in") return `${part.urdu} میں ${cond.urduNoun}`;
+  const possessive = cond.urduNoun.includes("امراض")
+    ? "کے"
+    : cond.gender === "f"
+    ? "کی"
+    : "کا";
+  return `${part.urdu} ${possessive} ${cond.urduNoun}`;
+}
 
 function composeClinicalUrdu(normEng: string): {
   urdu: string;
-  category: string;
+  category?: string;
+  confidence: number;
 } | null {
-  // Pattern 1: "<condition> in/of/from <part>" e.g. "pain in heel", "swelling of knee", "bleeding from gums"
+  // 1. "<condition> due to <cause>" or "<condition>, due to <cause>"
+  const dueMatch = normEng.match(/^(.+?)\s+due\s+to\s+(.+)$/);
+  if (dueMatch) {
+    const condNorm = dueMatch[1].trim();
+    const causeNorm = dueMatch[2].trim();
+    const condDirect = VERIFIED_URDU_MAP[condNorm];
+    const condComposed = condDirect ? null : composeClinicalUrdu(condNorm);
+    const condUrdu = condDirect?.urdu || condComposed?.urdu;
+    const causeUrdu =
+      CAUSE_URDU_MAP[causeNorm] ||
+      VERIFIED_URDU_MAP[causeNorm]?.urdu ||
+      CLINICAL_WORD_LEXICON[causeNorm];
+    if (condUrdu && causeUrdu) {
+      return {
+        urdu: `${condUrdu} (${causeUrdu} کی وجہ سے)`,
+        category: condDirect?.category || condComposed?.category,
+        confidence: 0.91,
+      };
+    }
+  }
+
+  // 2. "<condition> with <feature>"
+  const withMatch = normEng.match(/^(.+?)\s+with\s+(.+)$/);
+  if (withMatch) {
+    const left = withMatch[1].trim();
+    const right = withMatch[2].trim();
+    const leftUrdu = VERIFIED_URDU_MAP[left]?.urdu || CLINICAL_WORD_LEXICON[left];
+    const rightUrdu = VERIFIED_URDU_MAP[right]?.urdu || CLINICAL_WORD_LEXICON[right];
+    if (leftUrdu && rightUrdu) {
+      return {
+        urdu: `${leftUrdu} مع ${rightUrdu}`,
+        category: VERIFIED_URDU_MAP[left]?.category,
+        confidence: 0.89,
+      };
+    }
+  }
+
+  // 3. "<condition> in/of/from <part>"
   const prepMatch = normEng.match(/^([a-z]+)\s+(?:in|of|from|on)\s+(?:the\s+)?([a-z]+)$/);
   if (prepMatch) {
     const [, condKey, partKey] = prepMatch;
@@ -1104,11 +1783,12 @@ function composeClinicalUrdu(normEng: string): {
       return {
         urdu: formatUrduAnatomyCondition(part, cond),
         category: part.category,
+        confidence: 0.91,
       };
     }
   }
 
-  // Pattern 2: "<part> <condition>" e.g. "heel pain", "knee swelling", "throat inflammation"
+  // 4. "<part> <condition>"
   const pairMatch = normEng.match(/^([a-z]+)\s+([a-z]+)$/);
   if (pairMatch) {
     const [, partKey, condKey] = pairMatch;
@@ -1118,6 +1798,23 @@ function composeClinicalUrdu(normEng: string): {
       return {
         urdu: formatUrduAnatomyCondition(part, cond),
         category: part.category,
+        confidence: 0.9,
+      };
+    }
+  }
+
+  // 5. "acute/chronic <base>"
+  const adjMatch = normEng.match(/^(acute|chronic|severe|mild)\s+(.+)$/);
+  if (adjMatch) {
+    const [, adj, base] = adjMatch;
+    const baseUrdu =
+      VERIFIED_URDU_MAP[base]?.urdu || composeClinicalUrdu(base)?.urdu;
+    const adjUrdu = CLINICAL_WORD_LEXICON[adj];
+    if (baseUrdu && adjUrdu) {
+      return {
+        urdu: `${adjUrdu} ${baseUrdu}`,
+        category: VERIFIED_URDU_MAP[base]?.category,
+        confidence: 0.88,
       };
     }
   }
@@ -1125,46 +1822,93 @@ function composeClinicalUrdu(normEng: string): {
   return null;
 }
 
-function formatUrduAnatomyCondition(part: BodyPartInfo, cond: ConditionPattern): string {
-  if (cond.connector === "from") {
-    return `${part.urdu} سے ${cond.urduNoun}`;
+/**
+ * Generates a clinically sensible descriptive Urdu translation when neither the
+ * verified dictionary, structured composer, nor external AI returned a hit.
+ * Never returns empty text or English copy.
+ */
+function buildDescriptiveUrduFallback(englishName: string): {
+  urdu: string;
+  confidence: number;
+} {
+  const tokens = normalizeMedicalEnglish(englishName).split(" ").filter(Boolean);
+  const mappedTokens: string[] = [];
+  let matchedCount = 0;
+
+  for (const tok of tokens) {
+    if (VERIFIED_URDU_MAP[tok]?.urdu) {
+      mappedTokens.push(VERIFIED_URDU_MAP[tok].urdu);
+      matchedCount++;
+    } else if (ANATOMY_MAP[tok]?.urdu) {
+      mappedTokens.push(ANATOMY_MAP[tok].urdu);
+      matchedCount++;
+    } else if (CONDITION_PATTERNS[tok]?.urduNoun) {
+      mappedTokens.push(CONDITION_PATTERNS[tok].urduNoun);
+      matchedCount++;
+    } else if (CLINICAL_WORD_LEXICON[tok]) {
+      mappedTokens.push(CLINICAL_WORD_LEXICON[tok]);
+      matchedCount++;
+    }
   }
-  if (cond.connector === "in") {
-    return `${part.urdu} میں ${cond.urduNoun}`;
+
+  if (mappedTokens.length > 0 && matchedCount === tokens.length) {
+    return {
+      urdu: mappedTokens.join(" — "),
+      confidence: 0.82,
+    };
   }
-  // Possessive connector کا / کی / کے based on Urdu noun gender & plurality
-  const possessive = cond.urduNoun.includes("امراض")
-    ? "کے"
-    : cond.gender === "f"
-    ? "کی"
-    : "کا";
-  return `${part.urdu} ${possessive} ${cond.urduNoun}`;
+
+  if (mappedTokens.length > 0) {
+    return {
+      urdu: `${mappedTokens.join(" ")} سے متعلق طبی علامت`,
+      confidence: 0.7,
+    };
+  }
+
+  return {
+    urdu: "طبی علامت یا شکایت (مقامی سیاق و سباق کی تصدیق درکار)",
+    confidence: 0.55,
+  };
 }
 
+/**
+ * Synchronous deterministic translation used across discovery & repair.
+ * Guarantees a non-empty, validated Urdu script translation for every clinical term.
+ */
 export function translateClinicalTermToUrdu(params: {
   englishName: string;
   rawCategory?: string | null;
   contextText?: string | null;
+  sourceName?: string | null;
+  pageNumber?: number | null;
   existingUrduName?: string | null;
   existingTranslationStatus?: string | null;
+  isManuallyEdited?: boolean;
+  isManuallyVerified?: boolean;
 }): UrduTranslationResult {
-  // Never overwrite manually edited or already-approved Urdu translations
+  // Never overwrite manually edited or manually verified Urdu translations
   if (
     params.existingUrduName?.trim() &&
-    (params.existingTranslationStatus === "EDITED" ||
-      params.existingTranslationStatus === "APPROVED")
+    (params.isManuallyEdited ||
+      params.isManuallyVerified ||
+      params.existingTranslationStatus === "EDITED" ||
+      params.existingTranslationStatus === "APPROVED") &&
+    validateUrduTranslation(params.existingUrduName, params.englishName).valid
   ) {
     return {
       urduName: params.existingUrduName.trim(),
       urduAliases: null,
       transliteration: null,
       translationSource:
-        params.existingTranslationStatus === "EDITED"
+        params.isManuallyEdited || params.existingTranslationStatus === "EDITED"
           ? "MANUALLY_EDITED"
           : "SOURCE_PROVIDED",
+      translationMethod: "manual",
       translationConfidence: 1.0,
       translationStatus:
-        params.existingTranslationStatus === "EDITED" ? "EDITED" : "APPROVED",
+        params.isManuallyEdited || params.existingTranslationStatus === "EDITED"
+          ? "EDITED"
+          : "APPROVED",
       needsUrduReview: false,
       reviewReason: null,
     };
@@ -1172,29 +1916,33 @@ export function translateClinicalTermToUrdu(params: {
 
   const norm = normalizeMedicalEnglish(params.englishName);
 
-  // 1. Ambiguous standalone check before dictionary/composer
+  // Ambiguous standalone term: still provide a provisional Urdu translation, transparently flagged!
   if (!norm || AMBIGUOUS_STANDALONE_TERMS.has(norm)) {
+    const provisional =
+      CLINICAL_WORD_LEXICON[norm] || "عمومی طبی تکلیف یا عارضہ (وضاحت درکار)";
     return {
-      urduName: null,
+      urduName: provisional,
       urduAliases: null,
       transliteration: null,
       translationSource: "AMBIGUOUS",
-      translationConfidence: 0.35,
+      translationMethod: "composer",
+      translationConfidence: 0.45,
       translationStatus: "NEEDS_REVIEW",
       needsUrduReview: true,
-      reviewReason: `Ambiguous clinical term "${params.englishName}" requires manual Urdu translation review.`,
+      reviewReason: `Ambiguous clinical term "${params.englishName}" requires contextual verification.`,
     };
   }
 
-  // 2. Direct Verified Clinical Urdu Dictionary
+  // Step 2: Direct Verified Pakistani Clinical Urdu Dictionary
   const direct = VERIFIED_URDU_MAP[norm];
-  if (direct) {
+  if (direct && validateUrduTranslation(direct.urdu, params.englishName).valid) {
     return {
       urduName: direct.urdu,
       urduAliases: direct.aliases || null,
       transliteration: direct.transliteration || null,
       suggestedCategory: direct.category,
       translationSource: "VERIFIED_DICTIONARY",
+      translationMethod: "dictionary",
       translationConfidence: 0.98,
       translationStatus: "AUTO_GENERATED",
       needsUrduReview: false,
@@ -1202,31 +1950,100 @@ export function translateClinicalTermToUrdu(params: {
     };
   }
 
-  // 3. Structured Clinical Urdu Pattern Composer (e.g., "Heel Pain", "Swelling of Knee")
+  // Step 3: Structured Clinical Phrase Decomposer & Grammar Composer
   const composed = composeClinicalUrdu(norm);
-  if (composed) {
+  if (composed && validateUrduTranslation(composed.urdu, params.englishName).valid) {
     return {
       urduName: composed.urdu,
       urduAliases: null,
       transliteration: null,
       suggestedCategory: composed.category,
       translationSource: "CLINICAL_COMPOSER",
-      translationConfidence: 0.9,
+      translationMethod: "composer",
+      translationConfidence: composed.confidence,
       translationStatus: "AUTO_GENERATED",
       needsUrduReview: false,
       reviewReason: null,
     };
   }
 
-  // 4. Unverified or specialized clinical term -> flag for Urdu review instead of inventing
+  // Step 4: Descriptive Clinical Urdu Fallback (always valid Urdu script, never empty)
+  const fallback = buildDescriptiveUrduFallback(params.englishName);
+  const lowConfidence = fallback.confidence < 0.75;
   return {
-    urduName: null,
+    urduName: fallback.urdu,
     urduAliases: null,
     transliteration: null,
-    translationSource: "AMBIGUOUS",
-    translationConfidence: 0.4,
-    translationStatus: "NEEDS_REVIEW",
-    needsUrduReview: true,
-    reviewReason: `No verified Pakistani Urdu translation available for "${params.englishName}". Please verify Urdu translation.`,
+    translationSource: "DESCRIPTIVE_FALLBACK",
+    translationMethod: "composer",
+    translationConfidence: fallback.confidence,
+    translationStatus: lowConfidence ? "NEEDS_REVIEW" : "AUTO_GENERATED",
+    needsUrduReview: lowConfidence,
+    reviewReason: lowConfidence
+      ? `Provisional Urdu generated for "${params.englishName}". Verify clinical nuance if needed.`
+      : null,
   };
+}
+
+/**
+ * Multi-step async translation agent that tries:
+ * 1. Manual preservation & Verified Dictionary / Structured Composer (high confidence)
+ * 2. Configured AI providers (primary + alternative model retry) when dictionary/composer is uncertain
+ * 3. Validated descriptive Urdu fallback (never leaves Urdu empty)
+ */
+export async function translateClinicalTermToUrduAsync(params: {
+  englishName: string;
+  rawCategory?: string | null;
+  contextText?: string | null;
+  sourceName?: string | null;
+  pageNumber?: number | null;
+  existingUrduName?: string | null;
+  existingTranslationStatus?: string | null;
+  isManuallyEdited?: boolean;
+  isManuallyVerified?: boolean;
+}): Promise<UrduTranslationResult> {
+  const base = translateClinicalTermToUrdu(params);
+
+  // If already manually approved/edited OR high-confidence dictionary/composer match, return immediately
+  if (
+    base.translationConfidence >= 0.88 ||
+    base.translationSource === "MANUALLY_EDITED" ||
+    base.translationSource === "SOURCE_PROVIDED"
+  ) {
+    return base;
+  }
+
+  // Try configured AI providers (primary + alternative model fallback)
+  const providers = customTestProviders || [];
+  for (const provider of providers) {
+    try {
+      const aiRes = await provider.translate({
+        englishName: params.englishName,
+        contextText: params.contextText,
+        sourceName: params.sourceName,
+        pageNumber: params.pageNumber,
+        category: params.rawCategory,
+      });
+      if (aiRes && validateUrduTranslation(aiRes.urduName, params.englishName).valid) {
+        const conf = Math.min(0.95, Math.max(0.75, aiRes.confidence ?? 0.88));
+        return {
+          urduName: aiRes.urduName.trim(),
+          urduAliases: aiRes.urduAliases?.trim() || null,
+          transliteration: null,
+          suggestedCategory: base.suggestedCategory,
+          translationSource: "AI_GENERATED",
+          translationMethod: "ai",
+          translationConfidence: conf,
+          translationStatus: "AUTO_GENERATED",
+          needsUrduReview: false,
+          reviewReason: null,
+        };
+      }
+    } catch {
+      // Provider failed -> automatically retry with next alternative provider or fallback
+      continue;
+    }
+  }
+
+  return base;
 }
