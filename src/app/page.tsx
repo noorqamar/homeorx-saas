@@ -458,6 +458,8 @@ export default function HomePage() {
               src="/images/dr-noorul-qamar-studio.jpg"
               alt="Consultation with Dr. Noor ul Qamar (D.H.M.S, R.H.M.P)"
               fill
+              loading="lazy"
+              quality={75}
               className="object-contain lg:object-cover object-bottom lg:object-[center_top]"
               sizes="(max-width: 1024px) 100vw, 33vw"
             />

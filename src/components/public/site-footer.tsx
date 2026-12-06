@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Phone, MapPin, MessageCircle, ArrowUp } from "lucide-react";
 import { CLINIC_INFO, getWhatsAppBookingUrl } from "@/data/clinic-info";
-import { TREATMENT_CATEGORIES } from "@/data/treatments";
+import { TREATMENT_CATEGORIES } from "@/data/treatment-categories";
 
 export function SiteFooter() {
   const [quickPhoneOrConcern, setQuickPhoneOrConcern] = useState("");

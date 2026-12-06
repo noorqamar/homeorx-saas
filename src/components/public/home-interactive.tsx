@@ -106,6 +106,8 @@ export function TestimonialSplitSlider({
           src="/images/doctor-consultation.jpg"
           alt="Clinical Consultation at Dr. Noor ul Qamar Homeopathy Care"
           fill
+          loading="lazy"
+          quality={75}
           className="object-cover object-center"
           sizes="(max-width: 1024px) 100vw, 50vw"
         />
@@ -249,6 +251,8 @@ export function AboutHeroQuickConsult() {
             alt="Dr. Noor ul Qamar"
             width={64}
             height={70}
+            loading="lazy"
+            quality={75}
             className="w-full h-full object-cover object-[center_top]"
           />
         </div>

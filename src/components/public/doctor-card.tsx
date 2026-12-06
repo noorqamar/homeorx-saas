@@ -32,6 +32,7 @@ export function DoctorPortrait({
             height={1024}
             priority={priority}
             fetchPriority={priority ? "high" : undefined}
+            quality={75}
             className="w-full h-full object-contain object-bottom sm:object-cover sm:object-[center_top] transition-transform duration-500 group-hover:scale-[1.015]"
             sizes="(max-width: 640px) 95vw, (max-width: 1024px) 45vw, 370px"
           />

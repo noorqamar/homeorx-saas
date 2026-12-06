@@ -16,7 +16,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { CLINIC_INFO } from "@/data/clinic-info";
-import { TREATMENT_CATEGORIES } from "@/data/treatments";
+import { TREATMENT_CATEGORIES } from "@/data/treatment-categories";
 
 interface MegaMenuLink {
   label: string;
@@ -553,6 +553,8 @@ export function SiteHeader() {
                         <img
                           src={card.image}
                           alt={card.alt}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>
