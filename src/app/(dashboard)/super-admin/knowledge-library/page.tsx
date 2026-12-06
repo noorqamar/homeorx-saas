@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentDoctor } from "@/app/actions/auth";
 import { getKnowledgeLibraryOverview } from "@/app/actions/knowledge-library";
 import { getDiscoveredComplaintCandidates } from "@/app/actions/complaint-discovery";
+import { getDiscoveredClinicalSymptoms } from "@/app/actions/clinical-symptoms";
 import { KnowledgeLibraryClient } from "./knowledge-library-client";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +13,10 @@ export default async function KnowledgeLibraryPage() {
     redirect("/login?reauth=1");
   }
 
-  const [overview, discoveryData] = await Promise.all([
+  const [overview, discoveryData, symptomDiscoveryData] = await Promise.all([
     getKnowledgeLibraryOverview(),
     getDiscoveredComplaintCandidates({ filter: "NEW", pageSize: 100 }),
+    getDiscoveredClinicalSymptoms({ filter: "NEW", pageSize: 100 }),
   ]);
 
   return (
@@ -23,6 +25,7 @@ export default async function KnowledgeLibraryPage() {
       initialJobs={overview.jobs}
       initialAuditLogs={overview.auditLogs}
       initialDiscoveryData={discoveryData}
+      initialSymptomDiscoveryData={symptomDiscoveryData}
     />
   );
 }

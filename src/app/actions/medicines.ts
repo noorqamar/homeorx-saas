@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireApprovedDoctor, requireSuperAdmin } from "@/lib/rbac";
 import { getClinicalLibraryOptions } from "@/app/actions/clinical-libraries";
 import { getChiefComplaintOptions } from "@/app/actions/chief-complaints";
+import { getClinicalSymptomOptions } from "@/app/actions/clinical-symptoms";
 import { normalizeAbbreviationPunctuation } from "@/lib/medicine-abbreviation";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
@@ -177,10 +178,11 @@ const getCachedGlobalCatalog = unstable_cache(
 export async function getPrescriptionOptions() {
   await requireApprovedDoctor();
 
-  const [catalog, clinical, chiefComplaints] = await Promise.all([
+  const [catalog, clinical, chiefComplaints, clinicalSymptoms] = await Promise.all([
     getCachedGlobalCatalog(),
     getClinicalLibraryOptions(),
     getChiefComplaintOptions(),
+    getClinicalSymptomOptions(),
   ]);
 
   return {
@@ -189,6 +191,7 @@ export async function getPrescriptionOptions() {
     relievingFactors: clinical.relievingFactors,
     investigations: clinical.investigations,
     chiefComplaints,
+    clinicalSymptoms,
   };
 }
 

@@ -34,25 +34,28 @@ import {
 } from "@/lib/knowledge-constants";
 import { DeleteKnowledgeSourceModal } from "@/components/knowledge-library/delete-source-modal";
 import { DiscoveredComplaintsPanel } from "@/components/knowledge-library/discovered-complaints-panel";
+import { DiscoveredSymptomsPanel } from "@/components/knowledge-library/discovered-symptoms-panel";
 
 export function KnowledgeLibraryClient({
   initialSources,
   initialJobs,
   initialAuditLogs,
   initialDiscoveryData,
+  initialSymptomDiscoveryData,
 }: {
   initialSources: any[];
   initialJobs: any[];
   initialAuditLogs: any[];
   initialDiscoveryData: any;
+  initialSymptomDiscoveryData: any;
 }) {
   const router = useRouter();
   const [sources, setSources] = useState(initialSources);
   const [jobs, setJobs] = useState(initialJobs);
   const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
-  const [activeTab, setActiveTab] = useState<"SOURCES" | "DISCOVERED_COMPLAINTS" | "JOBS" | "AUDIT">(
-    "SOURCES"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "SOURCES" | "DISCOVERED_COMPLAINTS" | "DISCOVERED_SYMPTOMS" | "JOBS" | "AUDIT"
+  >("SOURCES");
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,7 +254,11 @@ export function KnowledgeLibraryClient({
           { id: "SOURCES", label: `Sources (${sources.length})` },
           {
             id: "DISCOVERED_COMPLAINTS",
-            label: `Discovered Chief Complaints (${initialDiscoveryData?.counts?.pending ?? 0} Pending)`,
+            label: `Discovered Chief Complaints (${initialDiscoveryData?.counts?.newCount ?? 0} Ready)`,
+          },
+          {
+            id: "DISCOVERED_SYMPTOMS",
+            label: `Discovered Clinical Symptoms (${initialSymptomDiscoveryData?.counts?.newCount ?? 0} Ready)`,
           },
           { id: "JOBS", label: `Import Queue & History (${jobs.length})` },
           { id: "AUDIT", label: `Audit Logs (${auditLogs.length})` },
@@ -415,6 +422,10 @@ export function KnowledgeLibraryClient({
 
       {activeTab === "DISCOVERED_COMPLAINTS" && (
         <DiscoveredComplaintsPanel initialData={initialDiscoveryData} />
+      )}
+
+      {activeTab === "DISCOVERED_SYMPTOMS" && (
+        <DiscoveredSymptomsPanel initialData={initialSymptomDiscoveryData} />
       )}
 
       {activeTab === "JOBS" && (

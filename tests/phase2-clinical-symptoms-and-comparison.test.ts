@@ -1,0 +1,491 @@
+import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
+import { startEphemeralPostgres } from "./helpers/pg-test-server";
+
+(process.env as Record<string, string | undefined>).NODE_ENV = "test";
+process.env.HOMEORX_TEST_HARNESS = "1";
+process.env.AUTH_SECRET =
+  "test-suite-cryptographic-auth-secret-key-at-least-64-characters-long";
+process.env.SESSION_SECRET = process.env.AUTH_SECRET;
+
+let passed = 0;
+
+async function runTest(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    passed++;
+    console.log(`✅ PASS: ${name}`);
+  } catch (err) {
+    console.error(`❌ FAIL: ${name}`);
+    throw err;
+  }
+}
+
+async function main() {
+  const pgServer = await startEphemeralPostgres();
+  process.env.DATABASE_URL = pgServer.databaseUrl;
+  process.env.DIRECT_URL = pgServer.databaseUrl;
+
+  const { db } = await import("../src/lib/db");
+  const { signSessionToken, __setTestSessionToken } = await import("../src/lib/auth");
+  const { ensureChiefComplaintsSeeded } = await import("../src/lib/chief-complaints-seed");
+  const {
+    approveSymptomCandidateAction,
+    getClinicalSymptomOptions,
+    getDiscoveredClinicalSymptoms,
+    getRelatedClinicalSymptomsForComplaints,
+    rejectSymptomCandidateAction,
+    runQuickPrescriberSymptomDiscoveryAction,
+    searchClinicalSymptoms,
+  } = await import("../src/app/actions/clinical-symptoms");
+  const {
+    confirmComparisonRemedySelectionAction,
+    runComparativeRemedyAnalysisAction,
+  } = await import("../src/app/actions/comparative-remedy-analysis");
+  const {
+    compareSymptomCandidateWithMaster,
+    parseClinicalSymptomAttributes,
+  } = await import("../src/lib/clinical-symptom-discovery");
+  const { rankComparativeRemedyEvidence } = await import(
+    "../src/lib/comparative-remedy-analysis"
+  );
+  const { createKnowledgeSource } = await import(
+    "../src/app/actions/knowledge-library"
+  );
+  const { POST: uploadDocumentPost } = await import(
+    "../src/app/api/admin/knowledge-library/upload/route"
+  );
+
+  // Seed Super Admin, Doctor A, Doctor B, Patient A
+  const adminTenant = await db.tenant.create({
+    data: {
+      id: "tenant-superadmin",
+      name: "Admin Clinic",
+      clinicName: "Admin Clinic",
+      accountStatus: "active",
+    },
+  });
+  const superAdmin = await db.doctor.create({
+    data: {
+      tenantId: adminTenant.id,
+      email: "ch.noorulqamar@gmail.com",
+      firebaseUid: "uid-p2-admin",
+      name: "Dr. Super Admin",
+      role: "SUPER_ADMIN",
+      status: "APPROVED",
+      accountStatus: "active",
+      active: true,
+      emailVerified: true,
+      tokenVersion: 1,
+    },
+  });
+
+  const tenantA = await db.tenant.create({
+    data: {
+      id: "tenant-p2-a",
+      name: "Clinic A",
+      clinicName: "Clinic A",
+      accountStatus: "active",
+    },
+  });
+  const docA = await db.doctor.create({
+    data: {
+      tenantId: tenantA.id,
+      email: "doca@clinic.test",
+      firebaseUid: "uid-p2-doca",
+      name: "Dr. A",
+      role: "DOCTOR",
+      status: "APPROVED",
+      accountStatus: "active",
+      active: true,
+      emailVerified: true,
+      tokenVersion: 1,
+    },
+  });
+
+  const tenantB = await db.tenant.create({
+    data: {
+      id: "tenant-p2-b",
+      name: "Clinic B",
+      clinicName: "Clinic B",
+      accountStatus: "active",
+    },
+  });
+  const docB = await db.doctor.create({
+    data: {
+      tenantId: tenantB.id,
+      email: "docb@clinic.test",
+      firebaseUid: "uid-p2-docb",
+      name: "Dr. B",
+      role: "DOCTOR",
+      status: "APPROVED",
+      accountStatus: "active",
+      active: true,
+      emailVerified: true,
+      tokenVersion: 1,
+    },
+  });
+
+  const patientA = await db.patient.create({
+    data: {
+      tenantId: tenantA.id,
+      ownerDoctorId: docA.id,
+      patientNumber: "PAT-P2-1",
+      name: "Ayesha",
+      gender: "FEMALE",
+    },
+  });
+
+  const makeToken = (d: any, role: "DOCTOR" | "SUPER_ADMIN") =>
+    signSessionToken({
+      doctorId: d.id,
+      tenantId: d.tenantId,
+      role,
+      email: d.email,
+      name: d.name,
+      firebaseUid: d.firebaseUid,
+      tokenVersion: 1,
+      mfaVerified: true,
+      iat: Date.now(),
+      exp: Date.now() + 60 * 60 * 1000,
+    });
+
+  const adminToken = makeToken(superAdmin, "SUPER_ADMIN");
+  const docAToken = makeToken(docA, "DOCTOR");
+  const docBToken = makeToken(docB, "DOCTOR");
+
+  await ensureChiefComplaintsSeeded(db);
+
+  await runTest("1. Phase 1 preservation & Clinical Symptoms separation + modality distinction", async () => {
+    const masterHeadache = await db.chiefComplaint.findFirst({
+      where: { tenantId: null, name: "Headache" },
+    });
+    const masterVertigo = await db.chiefComplaint.findFirst({
+      where: { tenantId: null, name: "Vertigo" },
+    });
+    assert.ok(masterHeadache && masterVertigo);
+
+    const sunAttrs = parseClinicalSymptomAttributes("Headache worse from sunlight");
+    assert.equal(sunAttrs.aggravatingFactors, "sunlight");
+
+    const pressAttrs = parseClinicalSymptomAttributes("Headache better by pressure");
+    assert.equal(pressAttrs.amelioratingFactors, "pressure");
+
+    // Distinct modalities must NEVER be merged as duplicates
+    const existingMasters = [
+      {
+        id: "s-sun",
+        tenantId: null,
+        englishName: "Headache worse from sunlight",
+        urduName: "سر درد (دھوپ سے شدت)",
+        category: "Headache and Migraine",
+        aggravatingFactors: "sunlight",
+        amelioratingFactors: null,
+        timeConditions: null,
+        laterality: null,
+        isActive: true,
+      },
+    ];
+    const cmp = compareSymptomCandidateWithMaster(
+      "Headache better by pressure",
+      "سر درد (دباؤ سے افاقہ)",
+      pressAttrs,
+      existingMasters
+    );
+    assert.equal(cmp.matchStatus, "NEW_SYMPTOM");
+  });
+
+  await runTest("2. Quick Prescriber Initial Symptom Backfill + Book Discovery + Super Admin Approval & Traceability", async () => {
+    __setTestSessionToken(adminToken);
+
+    const qpReport = await runQuickPrescriberSymptomDiscoveryAction();
+    assert.equal(qpReport.totalEntriesAnalyzed, 123);
+    assert.ok(qpReport.newClinicalSymptomCandidates > 0);
+    assert.ok(qpReport.nonSymptomOrInstructionCount > 0);
+
+    // Upload Book 1 (Published) & Book 2 (Draft/Unpublished)
+    const book1 = await createKnowledgeSource({
+      name: "Boericke Materia Medica",
+      sourceType: "MATERIA_MEDICA",
+      title: "Boericke Pocket Manual",
+      edition: "9th Edition",
+    });
+    await db.knowledgeSource.update({
+      where: { id: book1.id },
+      data: {
+        status: "PUBLISHED",
+        copyrightDeclared: true,
+        copyrightStatus: "PUBLIC_DOMAIN",
+      },
+    });
+
+    const fd1 = new FormData();
+    fd1.append("sourceId", book1.id);
+    fd1.append("edition", "9th Edition");
+    fd1.append(
+      "file",
+      new File(
+        [
+          Buffer.from(
+            "HEADACHE\nHeadache worse from sunlight - Glonoinum 30C, Natrum Muriaticum 200C\nHeadache better by pressure - Bryonia Alba 30C\n",
+            "utf8"
+          ),
+        ],
+        "boericke.txt",
+        { type: "text/plain" }
+      )
+    );
+    const up1 = await uploadDocumentPost(
+      new NextRequest("http://localhost:3000/api/admin/knowledge-library/upload", {
+        method: "POST",
+        body: fd1,
+        headers: { origin: "http://localhost:3000", host: "localhost:3000" },
+      })
+    );
+    assert.equal(up1.status, 200);
+
+    const disc = await getDiscoveredClinicalSymptoms({ sourceId: book1.id, filter: "NEW" });
+    const sunCand = disc.candidates.find((c) =>
+      c.englishName.toLowerCase().includes("sunlight")
+    );
+    const pressCand = disc.candidates.find((c) =>
+      c.englishName.toLowerCase().includes("pressure")
+    );
+    assert.ok(sunCand && pressCand);
+    assert.ok(sunCand.proposedUrduName && /[\u0600-\u06FF]/.test(sunCand.proposedUrduName));
+
+    // Approve both symptoms
+    const app1 = await approveSymptomCandidateAction({ candidateId: sunCand.id });
+    const app2 = await approveSymptomCandidateAction({ candidateId: pressCand.id });
+    assert.equal(app1.success, true);
+    assert.equal(app2.success, true);
+
+    // Verify source page traceability
+    const refs = await db.symptomSourceReference.findMany({
+      where: { clinicalSymptomId: app1.symptom.id },
+    });
+    assert.equal(refs.length, 1);
+    assert.equal(refs[0].sourceName, "Boericke Materia Medica");
+    assert.equal(refs[0].pageNumber, 1);
+
+    // Verify independent symptom & multi-complaint association
+    const independent = await db.clinicalSymptom.create({
+      data: {
+        tenantId: null,
+        englishName: "Vertigo on rising from bed",
+        urduName: "بستر سے اٹھنے پر چکر آنا",
+        category: "Neurological Complaints",
+        scopeKey: "global:vertigo-on-rising-from-bed-test",
+        isActive: true,
+      },
+    });
+    const headache = await db.chiefComplaint.findFirst({
+      where: { tenantId: null, name: "Headache" },
+    });
+    const vertigo = await db.chiefComplaint.findFirst({
+      where: { tenantId: null, name: "Vertigo" },
+    });
+    assert.ok(headache && vertigo);
+    await db.chiefComplaintSymptom.createMany({
+      data: [
+        { chiefComplaintId: headache.id, clinicalSymptomId: independent.id },
+        { chiefComplaintId: vertigo.id, clinicalSymptomId: independent.id },
+      ],
+    });
+    const links = await db.chiefComplaintSymptom.findMany({
+      where: { clinicalSymptomId: independent.id },
+    });
+    assert.equal(links.length, 2);
+  });
+
+  await runTest("3. Bilingual Clinical Symptom Search (English, Urdu, Aliases, & Related Suggestions)", async () => {
+    __setTestSessionToken(docAToken);
+
+    const all = await getClinicalSymptomOptions();
+    assert.ok(all.some((s) => s.englishName.includes("sunlight")));
+
+    const engSearch = await searchClinicalSymptoms("sunlight");
+    assert.ok(engSearch.some((s) => s.englishName.includes("sunlight")));
+
+    const urSearch = await searchClinicalSymptoms("دھوپ");
+    assert.ok(urSearch.some((s) => s.englishName.includes("sunlight")));
+
+    const related = await getRelatedClinicalSymptomsForComplaints(["Headache"]);
+    assert.ok(related.some((s) => s.englishName.includes("sunlight")));
+  });
+
+  await runTest("4. Multi-Book Comparative Remedy Analysis: aggregation, unpublished exclusion, explainable ranking, & doctor-controlled selection", async () => {
+    __setTestSessionToken(adminToken);
+
+    // Create a second published book mentioning Natrum Muriaticum & Belladonna
+    const book2 = await createKnowledgeSource({
+      name: "Clarke Clinical Repertory",
+      sourceType: "REPERTORY",
+      title: "Clarke Repertory",
+      edition: "3rd Edition",
+    });
+    await db.knowledgeSource.update({
+      where: { id: book2.id },
+      data: {
+        status: "PUBLISHED",
+        copyrightDeclared: true,
+        copyrightStatus: "PUBLIC_DOMAIN",
+      },
+    });
+
+    const sunSym = await db.clinicalSymptom.findFirst({
+      where: { englishName: { contains: "sunlight" } },
+    });
+    const pressSym = await db.clinicalSymptom.findFirst({
+      where: { englishName: { contains: "pressure" } },
+    });
+    assert.ok(sunSym && pressSym);
+
+    // Add direct evidence in Book 2 for Natrum Muriaticum on BOTH symptoms, plus an unpublished source that MUST be excluded
+    const draftBook = await createKnowledgeSource({
+      name: "Unpublished Draft Book",
+      sourceType: "BOOK",
+      title: "Draft Book",
+    });
+    await db.remedySymptomEvidence.createMany({
+      data: [
+        {
+          evidenceKey: "ev-clarke-natmur-sun",
+          clinicalSymptomId: sunSym.id,
+          remedyName: "Natrum Muriaticum",
+          potency: "200C",
+          sourceId: book2.id,
+          sourceName: book2.name,
+          edition: "3rd Edition",
+          pageNumber: 42,
+          originalExcerpt: "Headache worse from sunlight — Natrum Mur 200C",
+          evidenceStrength: "MODALITY_MATCH",
+          isPublished: true,
+        },
+        {
+          evidenceKey: "ev-clarke-natmur-press",
+          clinicalSymptomId: pressSym.id,
+          remedyName: "Natrum Muriaticum",
+          potency: "200C",
+          sourceId: book2.id,
+          sourceName: book2.name,
+          edition: "3rd Edition",
+          pageNumber: 43,
+          originalExcerpt: "Headache better by pressure — Natrum Mur 200C",
+          evidenceStrength: "DIRECT",
+          isPublished: true,
+        },
+        {
+          evidenceKey: "ev-draft-secret-remedy",
+          clinicalSymptomId: sunSym.id,
+          remedyName: "UnpublishedSecretRemedy",
+          potency: "1M",
+          sourceId: draftBook.id,
+          sourceName: draftBook.name,
+          pageNumber: 1,
+          originalExcerpt: "Unpublished test",
+          evidenceStrength: "DIRECT",
+          isPublished: false,
+        },
+      ],
+    });
+
+    // Doctor A runs Comparative Remedy Analysis
+    __setTestSessionToken(docAToken);
+    const run1 = await runComparativeRemedyAnalysisAction({
+      patientId: patientA.id,
+      chiefComplaints: ["Headache"],
+      selectedSymptoms: [
+        { id: sunSym.id, englishName: sunSym.englishName },
+        { id: pressSym.id, englishName: pressSym.englishName },
+      ],
+    });
+    const run2 = await runComparativeRemedyAnalysisAction({
+      patientId: patientA.id,
+      chiefComplaints: ["Headache"],
+      selectedSymptoms: [
+        { id: sunSym.id, englishName: sunSym.englishName },
+        { id: pressSym.id, englishName: pressSym.englishName },
+      ],
+    });
+
+    assert.equal(run1.analysis.insufficientEvidence, false);
+    // Deterministic ranking reproducibility
+    assert.deepEqual(
+      run1.analysis.rankedRemedies.map((r) => [r.remedyName, r.correspondenceScore]),
+      run2.analysis.rankedRemedies.map((r) => [r.remedyName, r.correspondenceScore])
+    );
+
+    // Unpublished book remedy must NEVER appear
+    assert.equal(
+      run1.analysis.rankedRemedies.some(
+        (r) => r.remedyName === "UnpublishedSecretRemedy"
+      ),
+      false
+    );
+
+    // Natrum Muriaticum ranks #1 because it matches BOTH symptoms across published books
+    assert.equal(run1.analysis.rankedRemedies[0].remedyName, "Natrum Muriaticum");
+    assert.equal(run1.analysis.rankedRemedies[0].matchedSymptoms.length, 2);
+
+    // Confirm no auto-prescribing: selectedByDoctor starts false, turns true only after explicit doctor confirmation
+    const beforeConfirm = await db.remedyComparisonResult.findFirst({
+      where: { sessionId: run1.sessionId, remedyName: "Natrum Muriaticum" },
+    });
+    assert.equal(beforeConfirm?.selectedByDoctor, false);
+
+    await confirmComparisonRemedySelectionAction({
+      sessionId: run1.sessionId,
+      remedyName: "Natrum Muriaticum",
+    });
+    const afterConfirm = await db.remedyComparisonResult.findFirst({
+      where: { sessionId: run1.sessionId, remedyName: "Natrum Muriaticum" },
+    });
+    assert.equal(afterConfirm?.selectedByDoctor, true);
+
+    // Insufficient evidence handling
+    const emptyAnalysis = rankComparativeRemedyEvidence(
+      [{ englishName: "Rare Unmatched Symptom" }],
+      []
+    );
+    assert.equal(emptyAnalysis.insufficientEvidence, true);
+    assert.equal(
+      emptyAnalysis.insufficientReason,
+      "Insufficient source evidence for a reliable ranking."
+    );
+  });
+
+  await runTest("5. Security & Tenant Isolation: Regular Doctor blocked from master edits & cross-tenant comparison sessions", async () => {
+    __setTestSessionToken(docAToken);
+    await assert.rejects(
+      () => runQuickPrescriberSymptomDiscoveryAction(),
+      /FORBIDDEN/i
+    );
+    await assert.rejects(
+      () => rejectSymptomCandidateAction({ candidateId: "non-existent" }),
+      /FORBIDDEN/i
+    );
+
+    // Doctor B cannot run comparative analysis on Doctor A's patient
+    __setTestSessionToken(docBToken);
+    await assert.rejects(
+      () =>
+        runComparativeRemedyAnalysisAction({
+          patientId: patientA.id,
+          chiefComplaints: ["Headache"],
+          selectedSymptoms: [{ englishName: "Headache worse from sunlight" }],
+        }),
+      /FORBIDDEN/i
+    );
+  });
+
+  __setTestSessionToken(null);
+  await db.$disconnect();
+  await pgServer.stop();
+  console.log(`\n🎉 All ${passed} Phase 2 Clinical Symptoms & Comparative Analysis tests passed!`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

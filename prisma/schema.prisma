@@ -566,6 +566,7 @@ model ChiefComplaint {
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   origins               ChiefComplaintOrigin[]
+  symptomLinks          ChiefComplaintSymptom[]
 
   @@index([tenantId])
   @@index([category])
@@ -724,6 +725,9 @@ model KnowledgeSource {
   auditLogs           KnowledgeAuditLog[]
   complaintCandidates ChiefComplaintCandidate[]
   complaintOrigins    ChiefComplaintOrigin[]
+  symptomReferences   SymptomSourceReference[]
+  symptomCandidates   SymptomDiscoveryCandidate[]
+  remedyEvidence      RemedySymptomEvidence[]
 
   @@index([status])
   @@index([sourceType])
@@ -897,4 +901,194 @@ model KnowledgeAuditLog {
 
   @@index([sourceId])
   @@index([timestamp])
+}
+
+
+// ================= PHASE 2: CLINICAL SYMPTOMS LIBRARY & COMPARATIVE REMEDY ANALYSIS =================
+
+model ClinicalSymptom {
+  id                    String                   @id @default(cuid())
+  tenantId              String?
+  englishName           String
+  urduName              String
+  category              String
+  subcategory           String?
+  location              String?
+  sensation             String?
+  modalities            String?
+  aggravatingFactors    String?
+  amelioratingFactors   String?
+  concomitantSymptoms   String?
+  timeConditions        String?
+  laterality            String?
+  englishAliases        String?
+  urduAliases           String?
+  transliteration       String?
+  normalizedSearchTerms String?
+  scopeKey              String                   @unique
+  isActive              Boolean                  @default(true)
+  displayOrder          Int                      @default(0)
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  complaintLinks        ChiefComplaintSymptom[]
+  sourceReferences      SymptomSourceReference[]
+  remedyEvidence        RemedySymptomEvidence[]
+
+  @@index([tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@index([englishName])
+  @@index([urduName])
+}
+
+model ChiefComplaintSymptom {
+  id                String          @id @default(cuid())
+  chiefComplaintId  String
+  chiefComplaint    ChiefComplaint  @relation(fields: [chiefComplaintId], references: [id], onDelete: Cascade)
+  clinicalSymptomId String
+  clinicalSymptom   ClinicalSymptom @relation(fields: [clinicalSymptomId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+
+  @@unique([chiefComplaintId, clinicalSymptomId])
+  @@index([chiefComplaintId])
+  @@index([clinicalSymptomId])
+}
+
+model SymptomSourceReference {
+  id                String          @id @default(cuid())
+  referenceKey      String          @unique
+  clinicalSymptomId String
+  clinicalSymptom   ClinicalSymptom @relation(fields: [clinicalSymptomId], references: [id], onDelete: Cascade)
+  sourceId          String
+  source            KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceName        String
+  edition           String?
+  sourceVersionId   String?
+  documentId        String?
+  pageNumber        Int?
+  originalText      String
+  knowledgeEntryId  String?
+  approvedBy        String
+  approvedAt        DateTime        @default(now())
+
+  @@index([clinicalSymptomId])
+  @@index([sourceId])
+}
+
+model SymptomDiscoveryCandidate {
+  id                    String          @id @default(cuid())
+  candidateKey          String          @unique
+  sourceId              String
+  source                KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceVersionId       String?
+  documentId            String?
+  edition               String?
+  pageNumber            Int?
+  knowledgeEntryId      String?
+  quickPrescriberEntryId String?
+  originalText          String
+  extractedCategory     String?
+  extractedSubcategory  String?
+  englishName           String
+  proposedUrduName      String
+  linkedComplaintId     String?
+  linkedComplaintName   String?
+  location              String?
+  sensation             String?
+  modalities            String?
+  aggravatingFactors    String?
+  amelioratingFactors   String?
+  concomitantSymptoms   String?
+  timeConditions        String?
+  laterality            String?
+  englishAliases        String?
+  urduAliases           String?
+  transliteration       String?
+  suggestedCategory     String
+  suggestedSubcategory  String?
+  normalizedTerms       String
+  matchStatus           String          // EXACT_EXISTING, EXISTING_ALIAS, SIMILAR_EXISTING, NEW_SYMPTOM, NEEDS_MANUAL_REVIEW
+  matchConfidence       Float           @default(0)
+  matchedSymptomId      String?
+  matchedSymptomName    String?
+  matchReason           String?
+  translationSource     String?
+  translationMethod     String?
+  translationConfidence Float           @default(0)
+  translationStatus     String          @default("AUTO_GENERATED")
+  needsUrduReview       Boolean         @default(false)
+  workflowStatus        String          @default("NEW") // NEW, AUTO_MATCHED, ADDED, NEEDS_REVIEW, ARCHIVED_REJECTED
+  reviewReason          String?
+  reviewStatus          String          @default("PENDING") // PENDING, APPROVED, MERGED, REJECTED
+  reviewedBy            String?
+  reviewedAt            DateTime?
+  reviewNotes           String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([sourceId])
+  @@index([workflowStatus])
+  @@index([reviewStatus])
+  @@index([matchStatus])
+  @@index([matchedSymptomId])
+  @@index([linkedComplaintId])
+}
+
+model RemedySymptomEvidence {
+  id                String          @id @default(cuid())
+  evidenceKey       String          @unique
+  clinicalSymptomId String
+  clinicalSymptom   ClinicalSymptom @relation(fields: [clinicalSymptomId], references: [id], onDelete: Cascade)
+  remedyName        String
+  potency           String?
+  relationshipType  String          @default("single")
+  sourceId          String
+  source            KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceName        String
+  edition           String?
+  sourceVersionId   String?
+  pageNumber        Int?
+  originalExcerpt   String
+  evidenceStrength  String          @default("DIRECT") // DIRECT, MODALITY_MATCH, CONCOMITANT_MATCH, BROAD_ASSOCIATION, CONTRADICTORY
+  isPublished       Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+
+  @@index([clinicalSymptomId])
+  @@index([remedyName])
+  @@index([sourceId])
+  @@index([isPublished])
+}
+
+model RemedyComparisonSession {
+  id                   String                   @id @default(cuid())
+  tenantId             String
+  doctorId             String
+  patientId            String?
+  chiefComplaintsJson  String
+  selectedSymptomsJson String
+  algorithmVersion     String                   @default("v1.0")
+  sourcesCheckedJson   String
+  insufficientEvidence Boolean                  @default(false)
+  createdAt            DateTime                 @default(now())
+  results              RemedyComparisonResult[]
+
+  @@index([tenantId, doctorId])
+  @@index([tenantId, patientId])
+}
+
+model RemedyComparisonResult {
+  id                        String                  @id @default(cuid())
+  sessionId                 String
+  session                   RemedyComparisonSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rank                      Int
+  remedyName                String
+  correspondenceScore       Float
+  matchedSymptomsJson       String
+  unmatchedSymptomsJson     String
+  contradictoryEvidenceJson String?
+  supportingSourcesJson     String
+  potencySummary            String?
+  selectedByDoctor          Boolean                 @default(false)
+
+  @@index([sessionId, rank])
 }

@@ -584,7 +584,7 @@ export async function runKnowledgeDocumentIngestionJob(params: {
       },
     });
 
-    // Stage 8: Automatically discover new Chief Complaint candidates after document processing
+    // Stage 8: Automatically discover new Chief Complaint & Clinical Symptom candidates after document processing
     try {
       const { discoverComplaintsFromKnowledgeSource } = await import(
         "./complaint-discovery"
@@ -598,6 +598,22 @@ export async function runKnowledgeDocumentIngestionJob(params: {
       console.warn(
         "[KnowledgeIngestion] Complaint discovery note:",
         discoveryErr?.message || discoveryErr
+      );
+    }
+
+    try {
+      const { discoverClinicalSymptomsFromKnowledgeSource } = await import(
+        "./clinical-symptom-discovery"
+      );
+      await discoverClinicalSymptomsFromKnowledgeSource({
+        sourceId,
+        versionId,
+        documentId,
+      });
+    } catch (symErr: any) {
+      console.warn(
+        "[KnowledgeIngestion] Clinical symptom discovery note:",
+        symErr?.message || symErr
       );
     }
 

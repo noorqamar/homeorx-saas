@@ -53,6 +53,9 @@ import {
   type SelectedInvestigationItem,
 } from "@/components/prescriptions/clinical-selection-sections";
 import { ChiefComplaintSelector } from "@/components/prescriptions/chief-complaint-selector";
+import { ClinicalSymptomSelector } from "@/components/prescriptions/clinical-symptom-selector";
+import { ComparativeRemedyDrawer } from "@/components/prescriptions/comparative-remedy-drawer";
+import type { ClinicalSymptomOption } from "@/lib/clinical-symptom-search";
 import type { ClinicalLibraryOption } from "@/app/actions/clinical-libraries";
 import type { ChiefComplaintOption } from "@/lib/complaint-search";
 import { containsUrdu } from "@/lib/urdu-text";
@@ -161,6 +164,7 @@ export function PrescriptionFormClient({
     relievingFactors?: ClinicalLibraryOption[];
     investigations?: ClinicalLibraryOption[];
     chiefComplaints?: ChiefComplaintOption[];
+    clinicalSymptoms?: ClinicalSymptomOption[];
   };
   initialRxNumber?: string;
   initialData?: any;
@@ -278,6 +282,10 @@ export function PrescriptionFormClient({
   const [submitAction, setSubmitAction] = useState<"save" | "print" | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showQuickPrescriber, setShowQuickPrescriber] = useState(false);
+  const [showComparativeAnalysis, setShowComparativeAnalysis] = useState(false);
+  const [selectedClinicalSymptoms, setSelectedClinicalSymptoms] = useState<
+    ClinicalSymptomOption[]
+  >([]);
   const [showComplaintSuggestions, setShowComplaintSuggestions] = useState(false);
   const [complaintSuggestions, setComplaintSuggestions] =
     useState<QuickPrescriberSuggestionsResult | null>(null);
@@ -669,7 +677,10 @@ export function PrescriptionFormClient({
         patientId: selectedPatient.id,
         prescriptionDate: prescriptionDate,
         chiefComplaint: chiefComplaint || null,
-        symptoms: null,
+        symptoms:
+          selectedClinicalSymptoms.length > 0
+            ? selectedClinicalSymptoms.map((s) => s.englishName).join("\n")
+            : null,
         clinicalNotes: clinicalNotes || null,
         generalInstructions: generalInstructions || null,
         followUpDays: followUpDays ? Number(followUpDays) : null,
@@ -761,7 +772,10 @@ export function PrescriptionFormClient({
     prescriptionDate: prescriptionDate,
     createdAt: prescriptionDate,
     chiefComplaint: chiefComplaint || null,
-    symptoms: null,
+    symptoms:
+      selectedClinicalSymptoms.length > 0
+        ? selectedClinicalSymptoms.map((s) => s.englishName).join("\n")
+        : null,
     clinicalNotes: clinicalNotes || null,
     generalInstructions: generalInstructions || null,
     followUpDays: followUpDays ? Number(followUpDays) : null,
@@ -1114,6 +1128,15 @@ export function PrescriptionFormClient({
                 />
               </div>
             </div>
+
+            {/* Phase 2: Separate Clinical Symptoms & Multi-Book Comparative Remedy Analysis */}
+            <ClinicalSymptomSelector
+              library={preloadedOptions.clinicalSymptoms || []}
+              chiefComplaintText={chiefComplaint}
+              selectedSymptoms={selectedClinicalSymptoms}
+              onChangeSymptoms={setSelectedClinicalSymptoms}
+              onOpenCompareRemedies={() => setShowComparativeAnalysis(true)}
+            />
           </CardContent>
         </Card>
 
@@ -1769,6 +1792,25 @@ export function PrescriptionFormClient({
         defaultDose={defaultDose}
         defaultFrequency={defaultFrequency}
         defaultInstruction={defaultInstruction}
+      />
+
+      {/* Phase 2: Multi-Book Comparative Remedy Analysis Drawer */}
+      <ComparativeRemedyDrawer
+        isOpen={showComparativeAnalysis}
+        onClose={() => setShowComparativeAnalysis(false)}
+        patientId={selectedPatient?.id || null}
+        chiefComplaints={parsedComplaints}
+        selectedSymptoms={selectedClinicalSymptoms}
+        onConfirmAddRemedy={({ medicineName, potency }) =>
+          handleAddFromQuickPrescriber({
+            medicineName,
+            potency: potency || "30C",
+            dose: defaultDose,
+            frequency: defaultFrequency,
+            duration: "3 days",
+            instructions: defaultInstruction,
+          })
+        }
       />
     </div>
   );

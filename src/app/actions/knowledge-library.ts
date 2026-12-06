@@ -886,6 +886,15 @@ export async function deleteKnowledgeSource(input: {
     await tx.chiefComplaintOrigin.deleteMany({
       where: { sourceId },
     });
+    await tx.symptomDiscoveryCandidate.deleteMany({
+      where: { sourceId },
+    });
+    await tx.symptomSourceReference.deleteMany({
+      where: { sourceId },
+    });
+    await tx.remedySymptomEvidence.deleteMany({
+      where: { sourceId },
+    });
     await tx.knowledgeAuditLog.deleteMany({
       where: { sourceId },
     });
