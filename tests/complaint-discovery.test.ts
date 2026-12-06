@@ -212,9 +212,10 @@ async function main() {
     );
     assert.equal(res1.status, 200);
 
-    const discovered = await getDiscoveredComplaintCandidates({ sourceId: book1Id });
+    const discovered = await getDiscoveredComplaintCandidates({ sourceId: book1Id, filter: "ALL" });
     const melasma = discovered.candidates.find((c) => c.englishName === "Melasma Chloasma");
     assert.ok(melasma);
+    assert.equal(melasma.workflowStatus, "NEEDS_REVIEW");
     assert.equal(melasma.needsUrduReview, true);
     assert.equal(melasma.pageNumber, 1);
 
@@ -278,12 +279,16 @@ async function main() {
       })
     );
 
-    const book2Discovered = await getDiscoveredComplaintCandidates({ sourceId: book2Id });
+    const book2Discovered = await getDiscoveredComplaintCandidates({
+      sourceId: book2Id,
+      filter: "ALL",
+    });
     const melasma2 = book2Discovered.candidates.find((c) => c.englishName === "Melasma Chloasma");
     assert.ok(melasma2);
     assert.equal(melasma2.matchStatus, "EXACT_EXISTING");
+    assert.equal(melasma2.workflowStatus, "AUTO_MATCHED");
 
-    // Approving exact match attaches second book origin without duplicating master ChiefComplaint
+    // Repeated/subsequent approval of auto-matched candidate attaches second book origin without duplicating master ChiefComplaint
     const approve2 = await approveComplaintCandidateAction({
       candidateId: melasma2.id,
       proposedUrduName: "چہرے کی چھائیاں",
@@ -361,6 +366,233 @@ async function main() {
     // Existing prescriptions and initial complaints remain intact
     const rxCheck = await db.prescription.findUnique({ where: { id: existingRx.id } });
     assert.equal(rxCheck?.chiefComplaint, "Headache\nVomiting");
+  });
+
+  await runTest("6. Smart Duplicate Grouping: spelling, Urdu aliases, word-order, & clinical distinction guard", async () => {
+    const {
+      compareCandidateWithMasterLibrary,
+    } = await import("../src/lib/complaint-discovery");
+
+    const sampleMasters = [
+      {
+        id: "m1",
+        tenantId: null,
+        name: "Back Pain",
+        urduName: "کمر درد",
+        category: "Joint and Back Pain",
+        synonyms: "Backache, Lumbago",
+        urduAliases: "پشت کا درد",
+        transliteration: "kamar dard",
+        normalizedSearchTerms: "back pain | backache | کمر درد",
+        isActive: true,
+      },
+      {
+        id: "m2",
+        tenantId: null,
+        name: "Headache",
+        urduName: "سر درد",
+        category: "Headache and Migraine",
+        synonyms: "Cephalalgia",
+        urduAliases: "دردِ سر, درد سر",
+        transliteration: "sar dard",
+        normalizedSearchTerms: "headache | سر درد",
+        isActive: true,
+      },
+      {
+        id: "m3",
+        tenantId: null,
+        name: "Diarrhea",
+        urduName: "اسہال / دست",
+        category: "Constipation and Diarrhea",
+        synonyms: "Loose stools",
+        urduAliases: "پیٹ خراب",
+        transliteration: "ishaal",
+        normalizedSearchTerms: "diarrhea | اسہال",
+        isActive: true,
+      },
+      {
+        id: "m4",
+        tenantId: null,
+        name: "High Blood Pressure",
+        urduName: "بلند فشارِ خون",
+        category: "Cardiovascular Complaints",
+        synonyms: "Hypertension",
+        urduAliases: "ہائی بلڈ پریشر",
+        transliteration: "high blood pressure",
+        normalizedSearchTerms: "high blood pressure | hypertension",
+        isActive: true,
+      },
+      {
+        id: "m5",
+        tenantId: null,
+        name: "Chest Pain",
+        urduName: "سینے کا درد",
+        category: "Cardiovascular Complaints",
+        synonyms: null,
+        urduAliases: null,
+        transliteration: null,
+        normalizedSearchTerms: "chest pain",
+        isActive: true,
+      },
+      {
+        id: "m6",
+        tenantId: null,
+        name: "Dry Cough",
+        urduName: "خشک کھانسی",
+        category: "Cough and Throat",
+        synonyms: null,
+        urduAliases: null,
+        transliteration: null,
+        normalizedSearchTerms: "dry cough",
+        isActive: true,
+      },
+    ];
+
+    // 1 & 2. Spelling variations
+    const backAche = compareCandidateWithMasterLibrary("Back Ache", null, sampleMasters);
+    assert.equal(backAche.autoMatchEligible, true);
+    assert.equal(backAche.matchedComplaintId, "m1");
+
+    const diarrhoea = compareCandidateWithMasterLibrary("Diarrhoea", null, sampleMasters);
+    assert.equal(diarrhoea.autoMatchEligible, true);
+    assert.equal(diarrhoea.matchedComplaintId, "m3");
+
+    // 3. English & Urdu equivalent
+    const urduHeadache = compareCandidateWithMasterLibrary("Pain in Skull", "سر درد", sampleMasters);
+    assert.equal(urduHeadache.autoMatchEligible, true);
+    assert.equal(urduHeadache.matchedComplaintId, "m2");
+
+    // 4. Urdu alias match
+    const urduAlias = compareCandidateWithMasterLibrary("Head Trouble", "درد سر", sampleMasters);
+    assert.equal(urduAlias.autoMatchEligible, true);
+    assert.equal(urduAlias.matchedComplaintId, "m2");
+
+    // 5. Word-order variation
+    const wordOrder = compareCandidateWithMasterLibrary("Pain in Back", null, sampleMasters);
+    assert.equal(wordOrder.autoMatchEligible, true);
+    assert.equal(wordOrder.matchedComplaintId, "m1");
+
+    // 6. Clinically distinct conditions MUST NOT be grouped as duplicates
+    const lowBp = compareCandidateWithMasterLibrary("Low Blood Pressure", null, sampleMasters);
+    assert.equal(lowBp.autoMatchEligible, false);
+    assert.equal(lowBp.matchStatus, "NEW_CANDIDATE");
+
+    const chestAffections = compareCandidateWithMasterLibrary("Chest Affections", null, sampleMasters);
+    assert.equal(chestAffections.autoMatchEligible, false);
+    assert.equal(chestAffections.matchStatus, "NEW_CANDIDATE");
+
+    const whoopingCough = compareCandidateWithMasterLibrary("Whooping Cough", null, sampleMasters);
+    assert.equal(whoopingCough.autoMatchEligible, false);
+    assert.equal(whoopingCough.matchStatus, "NEW_CANDIDATE");
+  });
+
+  await runTest("7. Expert Urdu translation, ambiguity queue, concurrent idempotent Approve & Add, & legacy Urdu backfill", async () => {
+    __setTestSessionToken(adminToken);
+    const { translateClinicalTermToUrdu } = await import("../src/lib/urdu-medical-translator");
+    const { backfillMissingMasterUrduTranslations } = await import(
+      "../src/lib/complaint-discovery"
+    );
+
+    // Stage 3 translation quality checks
+    const adenoids = translateClinicalTermToUrdu({ englishName: "Adenoids" });
+    assert.equal(adenoids.urduName, "غدودِ ناک و حلق کا بڑھ جانا");
+    assert.equal(adenoids.needsUrduReview, false);
+
+    const chest = translateClinicalTermToUrdu({ englishName: "Chest Affections" });
+    assert.equal(chest.urduName, "سینے کے امراض");
+    assert.equal(chest.needsUrduReview, false);
+
+    const cramps = translateClinicalTermToUrdu({ englishName: "Cramps" });
+    assert.equal(cramps.urduName, "تشنج یا پٹھوں میں کھنچاؤ");
+
+    const dwarfish = translateClinicalTermToUrdu({ englishName: "Dwarfish" });
+    assert.equal(dwarfish.urduName, "غیر معمولی طور پر پستہ قد");
+
+    const warts = translateClinicalTermToUrdu({ englishName: "Warts" });
+    assert.equal(warts.urduName, "مسّے");
+
+    const heelPain = translateClinicalTermToUrdu({ englishName: "Heel Pain" });
+    assert.equal(heelPain.urduName, "ایڑی کا درد");
+    assert.equal(heelPain.translationSource, "CLINICAL_COMPOSER");
+
+    // Ambiguous term goes to review queue
+    const ambiguous = translateClinicalTermToUrdu({ englishName: "Affections" });
+    assert.equal(ambiguous.needsUrduReview, true);
+    assert.equal(ambiguous.translationSource, "AMBIGUOUS");
+
+    // Upload a book with Adenoids + Heel Pain + Affections
+    const smartBook = await createKnowledgeSource({
+      name: "Clarke Prescriber",
+      sourceType: "REPERTORY",
+      title: "Clarke Clinical Repertory",
+    });
+
+    const fd = new FormData();
+    fd.append("sourceId", smartBook.id);
+    fd.append(
+      "file",
+      new File(
+        [
+          Buffer.from(
+            "RESPIRATORY\nAdenoids - Agraphis 30\nEXTREMITIES\nHeel Pain - Phytolacca 30\nGENERAL\nAffections - Sulphur 30\n",
+            "utf8"
+          ),
+        ],
+        "clarke.txt",
+        { type: "text/plain" }
+      )
+    );
+    await uploadDocumentPost(
+      new NextRequest("http://localhost:3000/api/admin/knowledge-library/upload", {
+        method: "POST",
+        body: fd,
+        headers: { origin: "http://localhost:3000", host: "localhost:3000" },
+      })
+    );
+
+    const newQueue = await getDiscoveredComplaintCandidates({
+      sourceId: smartBook.id,
+      filter: "NEW",
+    });
+    const adenoidsCand = newQueue.candidates.find((c) => c.englishName === "Adenoids");
+    assert.ok(adenoidsCand);
+    assert.equal(adenoidsCand.workflowStatus, "NEW");
+    assert.equal(adenoidsCand.proposedUrduName, "غدودِ ناک و حلق کا بڑھ جانا");
+
+    const reviewQueue = await getDiscoveredComplaintCandidates({
+      sourceId: smartBook.id,
+      filter: "NEEDS_REVIEW",
+    });
+    assert.ok(reviewQueue.candidates.some((c) => c.englishName === "Affections"));
+
+    // Concurrent Approve & Add requests must be idempotent without duplicate master records
+    const [r1, r2] = await Promise.all([
+      approveComplaintCandidateAction({ candidateId: adenoidsCand.id }),
+      approveComplaintCandidateAction({ candidateId: adenoidsCand.id }),
+    ]);
+    assert.equal(r1.success, true);
+    assert.equal(r2.success, true);
+
+    const adenoidsMasters = await db.chiefComplaint.findMany({
+      where: { tenantId: null, name: "Adenoids" },
+    });
+    assert.equal(adenoidsMasters.length, 1);
+
+    // Existing approved record missing Urdu translation -> safely enriched by backfill
+    const legacy = await db.chiefComplaint.create({
+      data: {
+        tenantId: null,
+        name: "Dwarfish",
+        urduName: null,
+        category: "General Symptoms",
+        scopeKey: "global:dwarfish-legacy-test",
+        isActive: true,
+      },
+    });
+    const backfill = await backfillMissingMasterUrduTranslations();
+    assert.ok(backfill.updated >= 1);
+    const updatedLegacy = await db.chiefComplaint.findUnique({ where: { id: legacy.id } });
+    assert.equal(updatedLegacy?.urduName, "غیر معمولی طور پر پستہ قد");
   });
 
   __setTestSessionToken(null);

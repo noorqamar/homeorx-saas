@@ -596,10 +596,17 @@ model ChiefComplaintCandidate {
   suggestedSubcategory   String?
   normalizedTerms        String
   matchStatus            String          // EXACT_EXISTING, ALIAS_EXISTING, SIMILAR_EXISTING, NEW_CANDIDATE, NEEDS_MANUAL_REVIEW
+  matchConfidence        Float           @default(0)
   matchedComplaintId     String?
   matchedComplaintName   String?
   matchReason            String?
+  autoMatchedAt          DateTime?
+  translationSource      String?         // VERIFIED_DICTIONARY, CLINICAL_COMPOSER, SOURCE_PROVIDED, MANUALLY_EDITED, AMBIGUOUS
+  translationConfidence  Float           @default(0)
+  translationStatus      String          @default("PENDING") // AUTO_GENERATED, NEEDS_REVIEW, APPROVED, EDITED, PENDING
   needsUrduReview        Boolean         @default(false)
+  workflowStatus         String          @default("NEW") // NEW, AUTO_MATCHED, ADDED, NEEDS_REVIEW, ARCHIVED_REJECTED
+  reviewReason           String?
   reviewStatus           String          @default("PENDING") // PENDING, APPROVED, MERGED, REJECTED
   reviewedBy             String?
   reviewedAt             DateTime?
@@ -609,6 +616,8 @@ model ChiefComplaintCandidate {
 
   @@index([sourceId])
   @@index([reviewStatus])
+  @@index([workflowStatus])
+  @@index([translationStatus])
   @@index([matchStatus])
   @@index([needsUrduReview])
   @@index([matchedComplaintId])

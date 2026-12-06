@@ -2,6 +2,13 @@ import { db } from "./db";
 import { ensureChiefComplaintsSeeded } from "./chief-complaints-seed";
 import { syncQuickPrescriberToKnowledgeLibrary } from "./knowledge-library-migration";
 import { buildScopeKey } from "@/data/chief-complaints-library";
+import {
+  normalizeMedicalEnglish,
+  normalizeMedicalUrdu,
+  translateClinicalTermToUrdu,
+  type TranslationSource,
+  type TranslationStatus,
+} from "./urdu-medical-translator";
 
 export type ComplaintMatchStatus =
   | "EXACT_EXISTING"
@@ -9,6 +16,13 @@ export type ComplaintMatchStatus =
   | "SIMILAR_EXISTING"
   | "NEW_CANDIDATE"
   | "NEEDS_MANUAL_REVIEW";
+
+export type WorkflowStatus =
+  | "NEW"
+  | "AUTO_MATCHED"
+  | "ADDED"
+  | "NEEDS_REVIEW"
+  | "ARCHIVED_REJECTED";
 
 export interface MasterComplaintRecord {
   id: string;
@@ -25,30 +39,11 @@ export interface MasterComplaintRecord {
 }
 
 export function normalizeEnglishTerm(input?: string | null): string {
-  return (input || "")
-    .toLowerCase()
-    .replace(/['’`]/g, "")
-    .replace(/ae/g, "e")
-    .replace(/oe/g, "e")
-    .replace(/haemorrh/g, "hemorrh")
-    .replace(/leucorrh/g, "leukorrh")
-    .replace(/diarrh/g, "diarrh")
-    .replace(/tumour/g, "tumor")
-    .replace(/anaemi/g, "anemi")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return normalizeMedicalEnglish(input);
 }
 
 export function normalizeUrduTerm(input?: string | null): string {
-  return (input || "")
-    .replace(/[\u064B-\u065F\u0670]/g, "") // strip diacritics
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/ة/g, "ہ")
-    .replace(/[^\u0600-\u06FF0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return normalizeMedicalUrdu(input);
 }
 
 const STOP_WORDS = new Set([
@@ -105,82 +100,10 @@ function stringSimilarity(a: string, b: string): number {
   return 1 - levenshtein(na, nb) / maxLen;
 }
 
-/**
- * Verified clinical Urdu translations & transliterations for common complaints.
- * Strictly uses Pakistani clinical Urdu terminology (never Hindi script/vocabulary).
- * Unmapped complaints are intentionally flagged `needsUrduReview = true` rather than invented.
- */
-const VERIFIED_URDU_COMPLAINT_MAP: Record<
-  string,
-  { urdu: string; aliases?: string; transliteration?: string; category?: string }
-> = {
-  headache: { urdu: "سر درد", aliases: "sar dard, درد سر", transliteration: "sar dard", category: "Headache and Migraine" },
-  migraine: { urdu: "آدھے سر کا درد", aliases: "شقیقہ, درد شقیقہ", transliteration: "aadhe sar ka dard", category: "Headache and Migraine" },
-  vertigo: { urdu: "چکر آنا", aliases: "سر چکرانا", transliteration: "chakkar aana", category: "Neurological Complaints" },
-  dizziness: { urdu: "چکر آنا", aliases: "سر چکرانا", transliteration: "chakkar aana", category: "Neurological Complaints" },
-  fever: { urdu: "بخار", aliases: "تپ", transliteration: "bukhar", category: "Fever and Temperature" },
-  pyrexia: { urdu: "بخار", transliteration: "bukhar", category: "Fever and Temperature" },
-  vomiting: { urdu: "قے / الٹی", aliases: "الٹیاں, قے آنا", transliteration: "qai ulti", category: "Nausea and Vomiting" },
-  nausea: { urdu: "متلی", aliases: "جی متلانا", transliteration: "matli", category: "Nausea and Vomiting" },
-  cough: { urdu: "کھانسی", aliases: "سعال", transliteration: "khansi", category: "Cough and Throat" },
-  cold: { urdu: "نزلہ و زکام", aliases: "زکام", transliteration: "nazla zukam", category: "Respiratory Complaints" },
-  coryza: { urdu: "نزلہ و زکام", aliases: "ناک بہنا", transliteration: "nazla zukam", category: "Respiratory Complaints" },
-  asthma: { urdu: "دمہ / سانس کی تنگی", aliases: "سانس پھولنا", transliteration: "dama sans ki tangi", category: "Respiratory Complaints" },
-  sinusitis: { urdu: "سائنس / نزلہ کی بندش", transliteration: "sinus", category: "ENT Complaints" },
-  tonsillitis: { urdu: "ٹانسلز / گلے کے غدود کی سوجن", transliteration: "gala soojan", category: "Cough and Throat" },
-  constipation: { urdu: "قبض", transliteration: "qabz", category: "Constipation and Diarrhea" },
-  diarrhea: { urdu: "اسہال / دست", aliases: "پیٹ خراب", transliteration: "ishaal dast", category: "Constipation and Diarrhea" },
-  dysentery: { urdu: "پیچش / مروڑ", transliteration: "pechish", category: "Constipation and Diarrhea" },
-  acidity: { urdu: "تیزابیت / سینے کی جلن", aliases: "معدے کی تیزابیت", transliteration: "tezabiyat", category: "Gastrointestinal Complaints" },
-  indigestion: { urdu: "بدہضمی", transliteration: "badhazmi", category: "Gastrointestinal Complaints" },
-  flatulence: { urdu: "گیس / پیٹ پھولنا", aliases: "اپھارہ", transliteration: "gas aphara", category: "Gastrointestinal Complaints" },
-  piles: { urdu: "بواسیر", aliases: "مسے", transliteration: "bawasir", category: "Gastrointestinal Complaints" },
-  hemorrhoids: { urdu: "بواسیر", transliteration: "bawasir", category: "Gastrointestinal Complaints" },
-  "abdominal pain": { urdu: "پیٹ درد", aliases: "درد شکم", transliteration: "pait dard", category: "Abdominal Pain" },
-  "back pain": { urdu: "کمر درد", aliases: "پشت کا درد", transliteration: "kamar dard", category: "Joint and Back Pain" },
-  backache: { urdu: "کمر درد", transliteration: "kamar dard", category: "Joint and Back Pain" },
-  sciatica: { urdu: "عرق النساء / لنگڑی کا درد", transliteration: "arq un nisa", category: "Joint and Back Pain" },
-  "joint pain": { urdu: "جوڑوں کا درد", aliases: "گٹھیا", transliteration: "joron ka dard", category: "Joint and Back Pain" },
-  arthritis: { urdu: "جوڑوں کی سوزش / گٹھیا", transliteration: "gathiya", category: "Joint and Back Pain" },
-  "hair fall": { urdu: "بالوں کا گرنا", aliases: "بال جھڑنا", transliteration: "balon ka girna", category: "Skin & Hair" },
-  alopecia: { urdu: "بالوں کا گرنا / گنج پن", transliteration: "ganj pan", category: "Skin & Hair" },
-  acne: { urdu: "مہاسے / کیل مہاسے", aliases: "دانے", transliteration: "muhase", category: "Skin Complaints" },
-  eczema: { urdu: "ایگزیما / داد و چنبل", transliteration: "eczema", category: "Skin Complaints" },
-  psoriasis: { urdu: "چنبل / سورائسس", transliteration: "chanbal", category: "Skin Complaints" },
-  urticaria: { urdu: "پتی اچھلنا / چھپاکی", transliteration: "patti uchalna", category: "Allergy and Itching" },
-  itching: { urdu: "خارش", aliases: "جلد کی خارش", transliteration: "kharish", category: "Allergy and Itching" },
-  insomnia: { urdu: "نیند کی کمی / بے خوابی", transliteration: "neend ki kami", category: "Sleep Disorders" },
-  anxiety: { urdu: "گھبراہٹ و بے چینی", aliases: "ذہنی دباؤ", transliteration: "ghabrahat bechaini", category: "Mental and Emotional Symptoms" },
-  depression: { urdu: "اداسی / ڈپریشن", transliteration: "udasi", category: "Mental and Emotional Symptoms" },
-  "kidney stone": { urdu: "گردے کی پتھری", aliases: "پتھری کا درد", transliteration: "gurday ki pathri", category: "Urinary Complaints" },
-  "renal colic": { urdu: "گردے کا درد / پتھری", transliteration: "gurday ka dard", category: "Urinary Complaints" },
-  leukorrhea: { urdu: "لیکوریا / سیلان الرحم", transliteration: "leukorrhea", category: "Female Health Complaints" },
-  pcos: { urdu: "پولی سسٹک اووری (PCOS)", transliteration: "pcos", category: "Female Health Complaints" },
-  dysmenorrhea: { urdu: "ماہواری کا درد", transliteration: "mahwari ka dard", category: "Female Health Complaints" },
-  "ear pain": { urdu: "کان کا درد", transliteration: "kaan ka dard", category: "ENT Complaints" },
-  toothache: { urdu: "دانت کا درد", transliteration: "daant ka dard", category: "ENT Complaints" },
-  "sore throat": { urdu: "گلے کی خراش / درد", transliteration: "gale ki kharash", category: "Cough and Throat" },
-  "high blood pressure": { urdu: "بلند فشارِ خون / ہائی بلڈ پریشر", transliteration: "high blood pressure", category: "Cardiovascular Complaints" },
-  hypertension: { urdu: "ہائی بلڈ پریشر", transliteration: "hypertension", category: "Cardiovascular Complaints" },
-  palpitations: { urdu: "دل کی دھڑکن تیز ہونا", transliteration: "dil ki dhadkan", category: "Cardiovascular Complaints" },
-  "nosebleed": { urdu: "نکسیر پھوٹنا / ناک سے خون آنا", transliteration: "nakseer", category: "ENT Complaints" },
-  epistaxis: { urdu: "نکسیر پھوٹنا", transliteration: "nakseer", category: "ENT Complaints" },
-  boils: { urdu: "پھوڑے پھنسیاں", transliteration: "phode phunsiyan", category: "Skin Complaints" },
-  warts: { urdu: "مسے", transliteration: "masse", category: "Skin Complaints" },
-  jaundice: { urdu: "یرقان / پیلیا", transliteration: "yarqan", category: "Gastrointestinal Complaints" },
-  anemia: { urdu: "خون کی کمی", transliteration: "khoon ki kami", category: "General Symptoms" },
-  weakness: { urdu: "کمزوری / نقاہت", transliteration: "kamzori", category: "General Symptoms" },
-  bedwetting: { urdu: "بستر پر پیشاب کرنا", transliteration: "bistar par peshab", category: "Children's Complaints" },
-  teething: { urdu: "بچوں کے دانت نکلنے کی تکلیف", transliteration: "daant nikalna", category: "Children's Complaints" },
-  "burning urination": { urdu: "پیشاب میں جلن", transliteration: "peshab mein jalan", category: "Urinary Complaints" },
-  conjunctivitis: { urdu: "آنکھوں کی سرخی / آشوبِ چشم", transliteration: "aankhon ki surkhi", category: "Eye Complaints" },
-  "eye strain": { urdu: "آنکھوں کی تھکاوٹ / درد", transliteration: "aankhon ki thakawat", category: "Eye Complaints" },
-  "sprain": { urdu: "موچ آنا", transliteration: "moch aana", category: "Musculoskeletal Complaints" },
-  "muscle cramps": { urdu: "پٹھوں کا کھنچاؤ / اینٹھن", transliteration: "pathon ka khinchao", category: "Musculoskeletal Complaints" },
-};
-
 const VERIFIED_SYNONYM_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
   ["headache", "cephalalgia", "pain in head"],
+  ["backache", "back pain", "pain in back", "lumbago"],
+  ["abdominal pain", "stomach pain", "stomach ache", "pain in abdomen", "belly ache"],
   ["vomiting", "emesis", "throwing up"],
   ["fever", "pyrexia", "high temperature"],
   ["cold", "coryza", "rhinitis", "runny nose", "cold runny nose"],
@@ -189,17 +112,50 @@ const VERIFIED_SYNONYM_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
   ["vertigo", "dizziness", "giddiness"],
   ["insomnia", "sleeplessness"],
   ["nosebleed", "epistaxis"],
-  ["hair fall", "alopecia", "hair loss"],
+  ["hair fall", "alopecia", "hair loss", "loss of hair"],
   ["urticaria", "hives", "nettle rash"],
   ["indigestion", "dyspepsia"],
-  ["anemia", "anaemia", "low hemoglobin"],
+  ["anemia", "low hemoglobin"],
   ["kidney stone", "renal calculi", "renal colic"],
   ["burning urination", "dysuria", "painful urination"],
   ["sore throat", "pharyngitis", "throat pain"],
   ["high blood pressure", "hypertension"],
+  ["low blood pressure", "hypotension"],
   ["bedwetting", "enuresis", "nocturnal enuresis"],
   ["boils", "furuncles", "abscess"],
+  ["weakness", "debility", "general debility"],
+  ["warts", "verruca"],
+  ["shortness of breath", "dyspnea", "breathing difficulty"],
 ];
+
+/**
+ * Pairs of clinical qualifiers or core pathology nouns that indicate genuinely
+ * different clinical conditions even when surrounding words overlap.
+ */
+const CLINICAL_DISTINCTION_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
+  ["high", "low"],
+  ["acute", "chronic"],
+  ["dry", "whooping", "productive", "wet"],
+  ["left", "right"],
+  ["upper", "lower"],
+  ["pain", "affection", "affections", "swelling", "bleeding", "burning", "itching", "distension", "ulcer", "infection", "cancer", "paralysis"],
+  ["constipation", "diarrhea", "dysentery"],
+  ["frequent", "retention", "burning", "blood", "incontinence"],
+];
+
+function hasClinicalDistinctionConflict(tokensA: string[], tokensB: string[]): boolean {
+  const setA = new Set(tokensA);
+  const setB = new Set(tokensB);
+  for (const group of CLINICAL_DISTINCTION_GROUPS) {
+    const inA = group.filter((g) => setA.has(g));
+    const inB = group.filter((g) => setB.has(g));
+    if (inA.length > 0 && inB.length > 0) {
+      const differs = inA.some((g) => !setB.has(g)) || inB.some((g) => !setA.has(g));
+      if (differs) return true;
+    }
+  }
+  return false;
+}
 
 export function mapSourceCategoryToMasterCategory(rawCategory?: string | null): string {
   const c = (rawCategory || "").toUpperCase();
@@ -348,6 +304,8 @@ export function classifyComplaintCandidate(rawText: string): ClassificationResul
 
 export interface DuplicateComparisonResult {
   matchStatus: ComplaintMatchStatus;
+  matchConfidence: number;
+  autoMatchEligible: boolean;
   matchedComplaintId: string | null;
   matchedComplaintName: string | null;
   matchReason: string | null;
@@ -356,10 +314,18 @@ export interface DuplicateComparisonResult {
 export function compareCandidateWithMasterLibrary(
   englishName: string,
   proposedUrduName: string | null,
-  masterRecords: readonly MasterComplaintRecord[]
+  masterRecords: readonly MasterComplaintRecord[],
+  candidateUrduAliases?: string | null
 ): DuplicateComparisonResult {
   const normEng = normalizeEnglishTerm(englishName);
   const normUrdu = normalizeUrduTerm(proposedUrduName);
+  const candidateUrduAliasSet = new Set(
+    (candidateUrduAliases || "")
+      .split(/[,;/|]+/)
+      .map((s) => normalizeUrduTerm(s))
+      .filter(Boolean)
+  );
+  if (normUrdu) candidateUrduAliasSet.add(normUrdu);
   const candTokens = tokenizeMeaningful(englishName);
 
   // 1. Exact English or Exact Normalized Urdu match
@@ -367,14 +333,19 @@ export function compareCandidateWithMasterLibrary(
     if (normalizeEnglishTerm(m.name) === normEng && normEng.length > 0) {
       return {
         matchStatus: "EXACT_EXISTING",
+        matchConfidence: 1.0,
+        autoMatchEligible: true,
         matchedComplaintId: m.id,
         matchedComplaintName: m.name,
         matchReason: `Exact English match with "${m.name}".`,
       };
     }
-    if (normUrdu && m.urduName && normalizeUrduTerm(m.urduName) === normUrdu) {
+    const masterNormUrdu = m.urduName ? normalizeUrduTerm(m.urduName) : "";
+    if (masterNormUrdu && candidateUrduAliasSet.has(masterNormUrdu)) {
       return {
         matchStatus: "EXACT_EXISTING",
+        matchConfidence: 0.99,
+        autoMatchEligible: true,
         matchedComplaintId: m.id,
         matchedComplaintName: m.name,
         matchReason: `Exact Urdu match (${m.urduName}) with "${m.name}".`,
@@ -389,8 +360,9 @@ export function compareCandidateWithMasterLibrary(
 
   for (const m of masterRecords) {
     const aliasTokens = [
-      ...(m.synonyms || "").split(/[,;]+/),
-      ...(m.transliteration || "").split(/[,;]+/),
+      ...(m.synonyms || "").split(/[,;|]+/),
+      ...(m.transliteration || "").split(/[,;|]+/),
+      ...(m.normalizedSearchTerms || "").split(/\|+/),
     ]
       .map((s) => normalizeEnglishTerm(s))
       .filter(Boolean);
@@ -398,20 +370,24 @@ export function compareCandidateWithMasterLibrary(
     if (aliasTokens.includes(normEng)) {
       return {
         matchStatus: "ALIAS_EXISTING",
+        matchConfidence: 0.97,
+        autoMatchEligible: true,
         matchedComplaintId: m.id,
         matchedComplaintName: m.name,
         matchReason: `Matches existing alias/synonym on "${m.name}".`,
       };
     }
 
-    if (normUrdu && m.urduAliases) {
+    if (candidateUrduAliasSet.size > 0 && m.urduAliases) {
       const urduAliasTokens = m.urduAliases
-        .split(/[,;/]+/)
+        .split(/[,;/|]+/)
         .map((s) => normalizeUrduTerm(s))
         .filter(Boolean);
-      if (urduAliasTokens.includes(normUrdu)) {
+      if (urduAliasTokens.some((u) => candidateUrduAliasSet.has(u))) {
         return {
           matchStatus: "ALIAS_EXISTING",
+          matchConfidence: 0.96,
+          autoMatchEligible: true,
           matchedComplaintId: m.id,
           matchedComplaintName: m.name,
           matchReason: `Matches existing Urdu alias on "${m.name}".`,
@@ -429,6 +405,8 @@ export function compareCandidateWithMasterLibrary(
       if (matchesGroup) {
         return {
           matchStatus: "ALIAS_EXISTING",
+          matchConfidence: 0.96,
+          autoMatchEligible: true,
           matchedComplaintId: m.id,
           matchedComplaintName: m.name,
           matchReason: `Verified clinical synonym of "${m.name}".`,
@@ -437,12 +415,16 @@ export function compareCandidateWithMasterLibrary(
     }
   }
 
-  // 3. Conservative Token & Similarity check (never auto-merge distinct conditions)
+  // 3. Word-order variation (identical meaningful tokens, no clinical distinction conflict) -> auto-group
   let bestSimilar: { record: MasterComplaintRecord; score: number; reason: string } | null =
     null;
 
   for (const m of masterRecords) {
     const masterTokens = tokenizeMeaningful(m.name);
+    if (hasClinicalDistinctionConflict(candTokens, masterTokens)) {
+      continue;
+    }
+
     const sameTokenBag =
       candTokens.length > 0 &&
       candTokens.length === masterTokens.length &&
@@ -450,10 +432,12 @@ export function compareCandidateWithMasterLibrary(
 
     if (sameTokenBag) {
       return {
-        matchStatus: "SIMILAR_EXISTING",
+        matchStatus: "ALIAS_EXISTING",
+        matchConfidence: 0.94,
+        autoMatchEligible: true,
         matchedComplaintId: m.id,
         matchedComplaintName: m.name,
-        matchReason: `Same word tokens as "${m.name}" (e.g. word-order variation). Review before merging or adding.`,
+        matchReason: `Equivalent word-order variation of "${m.name}".`,
       };
     }
 
@@ -463,6 +447,7 @@ export function compareCandidateWithMasterLibrary(
       .filter(Boolean);
     for (const phrase of synPhrases) {
       const synTokens = tokenizeMeaningful(phrase);
+      if (hasClinicalDistinctionConflict(candTokens, synTokens)) continue;
       const overlap = candTokens.filter((t) => synTokens.includes(t)).length;
       if (
         candTokens.length >= 2 &&
@@ -471,6 +456,8 @@ export function compareCandidateWithMasterLibrary(
       ) {
         return {
           matchStatus: "SIMILAR_EXISTING",
+          matchConfidence: 0.84,
+          autoMatchEligible: false,
           matchedComplaintId: m.id,
           matchedComplaintName: m.name,
           matchReason: `Similar phrasing to "${m.name}" alias "${phrase}". Manual review required.`,
@@ -479,7 +466,7 @@ export function compareCandidateWithMasterLibrary(
     }
 
     const sim = stringSimilarity(englishName, m.name);
-    if (sim >= 0.72 && (!bestSimilar || sim > bestSimilar.score)) {
+    if (sim >= 0.78 && (!bestSimilar || sim > bestSimilar.score)) {
       bestSimilar = {
         record: m,
         score: sim,
@@ -490,11 +477,11 @@ export function compareCandidateWithMasterLibrary(
       masterTokens.length >= 2 &&
       candTokens.filter((t) => masterTokens.includes(t)).length >=
         Math.min(candTokens.length, masterTokens.length) &&
-      (!bestSimilar || 0.68 > bestSimilar.score)
+      (!bestSimilar || 0.75 > bestSimilar.score)
     ) {
       bestSimilar = {
         record: m,
-        score: 0.68,
+        score: 0.75,
         reason: `Overlapping clinical terms with "${m.name}". Manual review required.`,
       };
     }
@@ -502,8 +489,9 @@ export function compareCandidateWithMasterLibrary(
 
   if (bestSimilar) {
     return {
-      matchStatus:
-        bestSimilar.score >= 0.72 ? "SIMILAR_EXISTING" : "NEEDS_MANUAL_REVIEW",
+      matchStatus: bestSimilar.score >= 0.78 ? "SIMILAR_EXISTING" : "NEEDS_MANUAL_REVIEW",
+      matchConfidence: Number(bestSimilar.score.toFixed(2)),
+      autoMatchEligible: false,
       matchedComplaintId: bestSimilar.record.id,
       matchedComplaintName: bestSimilar.record.name,
       matchReason: bestSimilar.reason,
@@ -512,6 +500,8 @@ export function compareCandidateWithMasterLibrary(
 
   return {
     matchStatus: "NEW_CANDIDATE",
+    matchConfidence: 0,
+    autoMatchEligible: false,
     matchedComplaintId: null,
     matchedComplaintName: null,
     matchReason: "No matching record found in Chief Complaints master library.",
@@ -520,21 +510,34 @@ export function compareCandidateWithMasterLibrary(
 
 export function resolveProposedBilingualFields(
   englishName: string,
-  rawCategory?: string | null
+  rawCategory?: string | null,
+  options?: {
+    contextText?: string | null;
+    existingUrduName?: string | null;
+    existingTranslationStatus?: string | null;
+  }
 ) {
   const norm = normalizeEnglishTerm(englishName);
-  const direct = VERIFIED_URDU_COMPLAINT_MAP[norm];
+  const translated = translateClinicalTermToUrdu({
+    englishName,
+    rawCategory,
+    contextText: options?.contextText,
+    existingUrduName: options?.existingUrduName,
+    existingTranslationStatus: options?.existingTranslationStatus,
+  });
+
   const suggestedCategory =
-    direct?.category || mapSourceCategoryToMasterCategory(rawCategory);
-  const proposedUrduName = direct?.urdu || null;
-  const needsUrduReview = !proposedUrduName;
+    translated.suggestedCategory || mapSourceCategoryToMasterCategory(rawCategory);
+  const proposedUrduName = translated.urduName;
 
   const normalizedTerms = Array.from(
     new Set(
       [
         norm,
-        ...(direct?.aliases ? direct.aliases.split(/[,;/]+/).map((s) => s.trim()) : []),
-        direct?.transliteration || "",
+        ...(translated.urduAliases
+          ? translated.urduAliases.split(/[,;/]+/).map((s) => normalizeUrduTerm(s))
+          : []),
+        translated.transliteration || "",
         proposedUrduName ? normalizeUrduTerm(proposedUrduName) : "",
       ].filter(Boolean)
     )
@@ -542,11 +545,15 @@ export function resolveProposedBilingualFields(
 
   return {
     proposedUrduName,
-    englishAliases: direct?.transliteration || null,
-    urduAliases: direct?.aliases || null,
-    transliteration: direct?.transliteration || null,
+    englishAliases: translated.transliteration || null,
+    urduAliases: translated.urduAliases || null,
+    transliteration: translated.transliteration || null,
     suggestedCategory,
-    needsUrduReview,
+    needsUrduReview: translated.needsUrduReview,
+    translationSource: translated.translationSource as TranslationSource,
+    translationConfidence: translated.translationConfidence,
+    translationStatus: translated.translationStatus as TranslationStatus,
+    reviewReason: translated.reviewReason,
     normalizedTerms,
   };
 }
@@ -561,14 +568,149 @@ export interface DiscoveryRunReport {
   aliasMatches: number;
   similarMatches: number;
   newCandidates: number;
+  autoMatched: number;
   needsUrduReview: number;
   createdCandidates: number;
   skippedAlreadyReviewed: number;
 }
 
+/**
+ * Links a discovered occurrence to an existing canonical Master ChiefComplaint:
+ * - Preserves source book, version, page number, and original wording in ChiefComplaintOrigin.
+ * - Appends new English/Urdu aliases and normalized search terms to the canonical record without overwriting existing approved names.
+ * - Populates missing urduName on legacy approved records if a verified Urdu translation is available.
+ */
+async function attachOriginAndEnrichMaster(params: {
+  masterId: string;
+  sourceId: string;
+  sourceName: string;
+  sourceVersionId?: string | null;
+  documentId?: string | null;
+  pageNumber?: number | null;
+  originalText: string;
+  knowledgeEntryId?: string | null;
+  englishName: string;
+  proposedUrduName?: string | null;
+  urduAliases?: string | null;
+  transliteration?: string | null;
+  actorUserId?: string;
+  masterRecords: MasterComplaintRecord[];
+}) {
+  const originKey = `${params.masterId}:${params.sourceId}:${params.pageNumber ?? 0}:${normalizeEnglishTerm(params.originalText)}`;
+  await db.chiefComplaintOrigin.upsert({
+    where: { originKey },
+    create: {
+      originKey,
+      chiefComplaintId: params.masterId,
+      sourceId: params.sourceId,
+      sourceName: params.sourceName,
+      sourceVersionId: params.sourceVersionId || null,
+      documentId: params.documentId || null,
+      pageNumber: params.pageNumber ?? null,
+      originalText: params.originalText,
+      knowledgeEntryId: params.knowledgeEntryId || null,
+      approvedBy: params.actorUserId || "auto-discovery",
+    },
+    update: {
+      sourceVersionId: params.sourceVersionId || null,
+      documentId: params.documentId || null,
+      approvedAt: new Date(),
+    },
+  });
+
+  const master = await db.chiefComplaint.findUnique({
+    where: { id: params.masterId },
+  });
+  if (!master) return;
+
+  const existingSynList = (master.synonyms || "")
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const synNormSet = new Set(existingSynList.map((s) => normalizeEnglishTerm(s)));
+  synNormSet.add(normalizeEnglishTerm(master.name));
+
+  let changed = false;
+  if (
+    params.englishName.trim() &&
+    !synNormSet.has(normalizeEnglishTerm(params.englishName))
+  ) {
+    existingSynList.push(params.englishName.trim());
+    synNormSet.add(normalizeEnglishTerm(params.englishName));
+    changed = true;
+  }
+
+  const existingUrduAliasList = (master.urduAliases || "")
+    .split(/[,;/]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const urNormSet = new Set(existingUrduAliasList.map((s) => normalizeUrduTerm(s)));
+  if (master.urduName) urNormSet.add(normalizeUrduTerm(master.urduName));
+
+  let nextUrduName = master.urduName;
+  if (!nextUrduName?.trim() && params.proposedUrduName?.trim()) {
+    nextUrduName = params.proposedUrduName.trim();
+    urNormSet.add(normalizeUrduTerm(nextUrduName));
+    changed = true;
+  } else if (
+    params.proposedUrduName?.trim() &&
+    !urNormSet.has(normalizeUrduTerm(params.proposedUrduName))
+  ) {
+    existingUrduAliasList.push(params.proposedUrduName.trim());
+    urNormSet.add(normalizeUrduTerm(params.proposedUrduName));
+    changed = true;
+  }
+
+  for (const extraUrdu of (params.urduAliases || "").split(/[,;/]+/)) {
+    const clean = extraUrdu.trim();
+    if (clean && !urNormSet.has(normalizeUrduTerm(clean))) {
+      existingUrduAliasList.push(clean);
+      urNormSet.add(normalizeUrduTerm(clean));
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    const mergedSearchTerms = Array.from(
+      new Set(
+        [
+          normalizeEnglishTerm(master.name),
+          ...existingSynList.map((s) => normalizeEnglishTerm(s)),
+          nextUrduName ? normalizeUrduTerm(nextUrduName) : "",
+          ...existingUrduAliasList.map((s) => normalizeUrduTerm(s)),
+          master.transliteration ? normalizeEnglishTerm(master.transliteration) : "",
+          params.transliteration ? normalizeEnglishTerm(params.transliteration) : "",
+        ].filter(Boolean)
+      )
+    ).join(" | ");
+
+    const updated = await db.chiefComplaint.update({
+      where: { id: master.id },
+      data: {
+        urduName: nextUrduName,
+        synonyms: existingSynList.join(", ") || null,
+        urduAliases: existingUrduAliasList.join(", ") || null,
+        normalizedSearchTerms: mergedSearchTerms || null,
+      },
+    });
+
+    const idx = params.masterRecords.findIndex((r) => r.id === master.id);
+    if (idx !== -1) {
+      params.masterRecords[idx] = {
+        ...params.masterRecords[idx],
+        urduName: updated.urduName,
+        synonyms: updated.synonyms,
+        urduAliases: updated.urduAliases,
+        normalizedSearchTerms: updated.normalizedSearchTerms,
+      };
+    }
+  }
+}
+
 async function upsertDiscoveredCandidate(params: {
   candidateKey: string;
   sourceId: string;
+  sourceName: string;
   sourceVersionId?: string | null;
   documentId?: string | null;
   pageNumber?: number | null;
@@ -578,36 +720,74 @@ async function upsertDiscoveredCandidate(params: {
   extractedCategory?: string | null;
   extractedSubcategory?: string | null;
   englishName: string;
+  actorUserId?: string;
   masterRecords: MasterComplaintRecord[];
 }): Promise<{
   created: boolean;
   skippedReviewed: boolean;
   matchStatus: ComplaintMatchStatus;
+  workflowStatus: WorkflowStatus;
   needsUrduReview: boolean;
 }> {
   const existing = await db.chiefComplaintCandidate.findUnique({
     where: { candidateKey: params.candidateKey },
   });
 
-  // Never overwrite candidates that Super Admin already reviewed
-  if (existing && existing.reviewStatus !== "PENDING") {
+  // Never overwrite candidates that Super Admin already approved or archived
+  if (
+    existing &&
+    (existing.reviewStatus === "APPROVED" ||
+      existing.reviewStatus === "REJECTED" ||
+      existing.workflowStatus === "ADDED" ||
+      existing.workflowStatus === "ARCHIVED_REJECTED")
+  ) {
     return {
       created: false,
       skippedReviewed: true,
       matchStatus: existing.matchStatus as ComplaintMatchStatus,
+      workflowStatus: existing.workflowStatus as WorkflowStatus,
       needsUrduReview: existing.needsUrduReview,
     };
   }
 
   const bilingual = resolveProposedBilingualFields(
     params.englishName,
-    params.extractedCategory
+    params.extractedCategory,
+    {
+      contextText: params.originalText,
+      existingUrduName: existing?.proposedUrduName || null,
+      existingTranslationStatus: existing?.translationStatus || null,
+    }
   );
   const comparison = compareCandidateWithMasterLibrary(
     params.englishName,
     bilingual.proposedUrduName,
-    params.masterRecords
+    params.masterRecords,
+    bilingual.urduAliases
   );
+
+  const isAutoMatched =
+    comparison.autoMatchEligible && Boolean(comparison.matchedComplaintId);
+  const needsUrdu = !isAutoMatched && bilingual.needsUrduReview;
+  const needsSimilarityReview =
+    !isAutoMatched &&
+    (comparison.matchStatus === "SIMILAR_EXISTING" ||
+      comparison.matchStatus === "NEEDS_MANUAL_REVIEW");
+
+  const workflowStatus: WorkflowStatus = isAutoMatched
+    ? "AUTO_MATCHED"
+    : needsUrdu || needsSimilarityReview
+    ? "NEEDS_REVIEW"
+    : "NEW";
+
+  const reviewStatus = isAutoMatched ? "MERGED" : "PENDING";
+  const reviewReason = isAutoMatched
+    ? null
+    : needsSimilarityReview
+    ? comparison.matchReason
+    : needsUrdu
+    ? bilingual.reviewReason
+    : null;
 
   await db.chiefComplaintCandidate.upsert({
     where: { candidateKey: params.candidateKey },
@@ -631,12 +811,18 @@ async function upsertDiscoveredCandidate(params: {
       suggestedSubcategory: params.extractedSubcategory || null,
       normalizedTerms: bilingual.normalizedTerms,
       matchStatus: comparison.matchStatus,
+      matchConfidence: comparison.matchConfidence,
       matchedComplaintId: comparison.matchedComplaintId,
       matchedComplaintName: comparison.matchedComplaintName,
       matchReason: comparison.matchReason,
-      needsUrduReview:
-        comparison.matchStatus === "NEW_CANDIDATE" && bilingual.needsUrduReview,
-      reviewStatus: "PENDING",
+      autoMatchedAt: isAutoMatched ? new Date() : null,
+      translationSource: bilingual.translationSource,
+      translationConfidence: bilingual.translationConfidence,
+      translationStatus: bilingual.translationStatus,
+      needsUrduReview: needsUrdu,
+      workflowStatus,
+      reviewReason,
+      reviewStatus,
     },
     update: {
       sourceVersionId: params.sourceVersionId || null,
@@ -647,23 +833,52 @@ async function upsertDiscoveredCandidate(params: {
       extractedSubcategory: params.extractedSubcategory || null,
       englishName: params.englishName,
       proposedUrduName: bilingual.proposedUrduName,
+      englishAliases: bilingual.englishAliases,
+      urduAliases: bilingual.urduAliases,
+      transliteration: bilingual.transliteration,
       suggestedCategory: bilingual.suggestedCategory,
       normalizedTerms: bilingual.normalizedTerms,
       matchStatus: comparison.matchStatus,
+      matchConfidence: comparison.matchConfidence,
       matchedComplaintId: comparison.matchedComplaintId,
       matchedComplaintName: comparison.matchedComplaintName,
       matchReason: comparison.matchReason,
-      needsUrduReview:
-        comparison.matchStatus === "NEW_CANDIDATE" && bilingual.needsUrduReview,
+      autoMatchedAt: isAutoMatched ? new Date() : null,
+      translationSource: bilingual.translationSource,
+      translationConfidence: bilingual.translationConfidence,
+      translationStatus: bilingual.translationStatus,
+      needsUrduReview: needsUrdu,
+      workflowStatus,
+      reviewReason,
+      reviewStatus,
     },
   });
+
+  if (isAutoMatched && comparison.matchedComplaintId) {
+    await attachOriginAndEnrichMaster({
+      masterId: comparison.matchedComplaintId,
+      sourceId: params.sourceId,
+      sourceName: params.sourceName,
+      sourceVersionId: params.sourceVersionId,
+      documentId: params.documentId,
+      pageNumber: params.pageNumber,
+      originalText: params.originalText,
+      knowledgeEntryId: params.knowledgeEntryId,
+      englishName: params.englishName,
+      proposedUrduName: bilingual.proposedUrduName,
+      urduAliases: bilingual.urduAliases,
+      transliteration: bilingual.transliteration,
+      actorUserId: params.actorUserId,
+      masterRecords: params.masterRecords,
+    });
+  }
 
   return {
     created: !existing,
     skippedReviewed: false,
     matchStatus: comparison.matchStatus,
-    needsUrduReview:
-      comparison.matchStatus === "NEW_CANDIDATE" && bilingual.needsUrduReview,
+    workflowStatus,
+    needsUrduReview: needsUrdu,
   };
 }
 
@@ -710,6 +925,7 @@ export async function discoverComplaintsFromQuickPrescriber(
     aliasMatches: 0,
     similarMatches: 0,
     newCandidates: 0,
+    autoMatched: 0,
     needsUrduReview: 0,
     createdCandidates: 0,
     skippedAlreadyReviewed: 0,
@@ -726,6 +942,7 @@ export async function discoverComplaintsFromQuickPrescriber(
     const res = await upsertDiscoveredCandidate({
       candidateKey: `qp:${entry.id}`,
       sourceId,
+      sourceName: "Quick Prescriber",
       sourceVersionId: versionId,
       documentId: null,
       pageNumber: entry.sourcePage,
@@ -735,11 +952,13 @@ export async function discoverComplaintsFromQuickPrescriber(
       extractedCategory: entry.category,
       extractedSubcategory: entry.subcategory,
       englishName: classification.cleanedEnglishName,
+      actorUserId,
       masterRecords,
     });
 
     if (res.created) report.createdCandidates++;
     if (res.skippedReviewed) report.skippedAlreadyReviewed++;
+    if (res.workflowStatus === "AUTO_MATCHED") report.autoMatched++;
     if (res.matchStatus === "EXACT_EXISTING") report.exactMatches++;
     else if (res.matchStatus === "ALIAS_EXISTING") report.aliasMatches++;
     else if (res.matchStatus === "SIMILAR_EXISTING" || res.matchStatus === "NEEDS_MANUAL_REVIEW")
@@ -810,6 +1029,7 @@ export async function discoverComplaintsFromKnowledgeSource(params: {
     aliasMatches: 0,
     similarMatches: 0,
     newCandidates: 0,
+    autoMatched: 0,
     needsUrduReview: 0,
     createdCandidates: 0,
     skippedAlreadyReviewed: 0,
@@ -827,6 +1047,7 @@ export async function discoverComplaintsFromKnowledgeSource(params: {
     const res = await upsertDiscoveredCandidate({
       candidateKey: `kl:${source.id}:${normTerm}`,
       sourceId: source.id,
+      sourceName: source.name,
       sourceVersionId: entry.versionId,
       documentId: params.documentId || null,
       pageNumber: entry.sourcePage,
@@ -841,6 +1062,7 @@ export async function discoverComplaintsFromKnowledgeSource(params: {
 
     if (res.created) report.createdCandidates++;
     if (res.skippedReviewed) report.skippedAlreadyReviewed++;
+    if (res.workflowStatus === "AUTO_MATCHED") report.autoMatched++;
     if (res.matchStatus === "EXACT_EXISTING") report.exactMatches++;
     else if (res.matchStatus === "ALIAS_EXISTING") report.aliasMatches++;
     else if (res.matchStatus === "SIMILAR_EXISTING" || res.matchStatus === "NEEDS_MANUAL_REVIEW")
@@ -850,6 +1072,57 @@ export async function discoverComplaintsFromKnowledgeSource(params: {
   }
 
   return report;
+}
+
+/**
+ * Safely enriches existing approved Master ChiefComplaint records that are missing urduName,
+ * without overwriting any existing Urdu names.
+ */
+export async function backfillMissingMasterUrduTranslations(): Promise<{
+  checked: number;
+  updated: number;
+}> {
+  const missing = await db.chiefComplaint.findMany({
+    where: {
+      tenantId: null,
+      OR: [{ urduName: null }, { urduName: "" }],
+    },
+  });
+
+  let updated = 0;
+  for (const m of missing) {
+    const translated = translateClinicalTermToUrdu({
+      englishName: m.name,
+      rawCategory: m.category,
+    });
+    if (!translated.urduName || translated.needsUrduReview) continue;
+
+    const mergedSearch = Array.from(
+      new Set(
+        [
+          normalizeEnglishTerm(m.name),
+          normalizeUrduTerm(translated.urduName),
+          ...(m.normalizedSearchTerms || "").split(/\|+/).map((s) => s.trim()),
+          ...(translated.urduAliases || "")
+            .split(/[,;/]+/)
+            .map((s) => normalizeUrduTerm(s)),
+        ].filter(Boolean)
+      )
+    ).join(" | ");
+
+    await db.chiefComplaint.update({
+      where: { id: m.id },
+      data: {
+        urduName: translated.urduName,
+        urduAliases: m.urduAliases || translated.urduAliases || null,
+        transliteration: m.transliteration || translated.transliteration || null,
+        normalizedSearchTerms: mergedSearch || null,
+      },
+    });
+    updated++;
+  }
+
+  return { checked: missing.length, updated };
 }
 
 export function buildMasterScopeKey(name: string): string {

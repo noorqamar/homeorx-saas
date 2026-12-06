@@ -4,15 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Edit3,
   ExternalLink,
   GitMerge,
+  Layers,
   Loader2,
   RefreshCw,
   Sparkles,
-  XCircle,
-  AlertTriangle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,19 +25,28 @@ import {
   bulkApproveComplaintCandidatesAction,
   getDiscoveredComplaintCandidates,
   mergeComplaintCandidateAction,
-  rejectComplaintCandidateAction,
   runQuickPrescriberDiscoveryAction,
   updateComplaintCandidateAction,
 } from "@/app/actions/complaint-discovery";
 
-type FilterKey =
-  | "ALL"
-  | "NEW"
-  | "DUPLICATES"
-  | "SIMILAR"
-  | "NEEDS_URDU"
-  | "APPROVED"
-  | "REJECTED";
+type FilterKey = "NEW" | "NEEDS_REVIEW" | "AUTO_MATCHED" | "ADDED";
+
+interface AutoMatchedGroup {
+  masterId: string;
+  masterName: string;
+  masterUrduName: string | null;
+  masterCategory: string;
+  occurrences: Array<{
+    id: string;
+    sourceId: string;
+    sourceName: string;
+    pageNumber: number | null;
+    englishName: string;
+    originalText: string;
+    matchReason: string | null;
+    autoMatchedAt: Date | string | null;
+  }>;
+}
 
 export function DiscoveredComplaintsPanel({
   initialData,
@@ -44,14 +55,12 @@ export function DiscoveredComplaintsPanel({
     candidates: any[];
     counts: {
       all: number;
-      pending: number;
-      newCandidates: number;
-      existingDuplicates: number;
-      similarComplaints: number;
-      needsUrduReview: number;
-      approved: number;
-      rejected: number;
+      newCount: number;
+      needsReviewCount: number;
+      autoMatchedCount: number;
+      addedCount: number;
     };
+    autoMatchedGroups?: AutoMatchedGroup[];
     masterComplaints: Array<{
       id: string;
       name: string;
@@ -62,7 +71,8 @@ export function DiscoveredComplaintsPanel({
 }) {
   const router = useRouter();
   const [data, setData] = useState(initialData);
-  const [activeFilter, setActiveFilter] = useState<FilterKey>("ALL");
+  const [activeFilter, setActiveFilter] = useState<FilterKey>("NEW");
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [isBusy, setIsBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
@@ -70,7 +80,7 @@ export function DiscoveredComplaintsPanel({
     text: string;
   } | null>(null);
 
-  // Edit Modal state
+  // Edit / Resolve Modal state
   const [editing, setEditing] = useState<any | null>(null);
   const [editForm, setEditForm] = useState({
     englishName: "",
@@ -81,7 +91,7 @@ export function DiscoveredComplaintsPanel({
     suggestedCategory: "General Symptoms",
   });
 
-  // Merge Modal state
+  // Merge Modal state (used from Needs Review when resolving a similar match)
   const [merging, setMerging] = useState<any | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState("");
   const [mergeAddAlias, setMergeAddAlias] = useState(true);
@@ -110,7 +120,7 @@ export function DiscoveredComplaintsPanel({
       router.refresh();
       setBanner({
         type: "success",
-        text: `Quick Prescriber discovery complete: ${report.totalAnalyzed} analyzed • ${report.newCandidates} new candidates • ${report.exactMatches} exact & ${report.aliasMatches} alias matches • ${report.similarMatches} similar • ${report.needsUrduReview} needing Urdu review • ${report.rejectedNonComplaint} non-complaint terms skipped.`,
+        text: `Discovery complete: ${report.totalAnalyzed} analyzed • ${report.newCandidates} ready to add • ${report.autoMatched} auto-matched & linked • ${report.similarMatches + report.needsUrduReview} needing review.`,
       });
     } catch (err: any) {
       setBanner({
@@ -126,8 +136,7 @@ export function DiscoveredComplaintsPanel({
     const cleanIds = data.candidates
       .filter(
         (c) =>
-          c.reviewStatus === "PENDING" &&
-          c.matchStatus === "NEW_CANDIDATE" &&
+          c.workflowStatus === "NEW" &&
           !c.needsUrduReview &&
           Boolean(c.proposedUrduName?.trim())
       )
@@ -142,7 +151,7 @@ export function DiscoveredComplaintsPanel({
       router.refresh();
       setBanner({
         type: "success",
-        text: `Bulk approved ${res.approvedCount} validated bilingual Chief Complaint(s) into the master library.`,
+        text: `Added ${res.approvedCount} validated bilingual Chief Complaint(s) to the master library.`,
       });
     } catch (err: any) {
       setBanner({ type: "error", text: err?.message || "Bulk approval failed." });
@@ -155,29 +164,19 @@ export function DiscoveredComplaintsPanel({
     setBusyId(c.id);
     setBanner(null);
     try {
-      await approveComplaintCandidateAction({ candidateId: c.id });
+      const res = await approveComplaintCandidateAction({ candidateId: c.id });
       await reloadCandidates(activeFilter);
       router.refresh();
+      const extra =
+        res.autoLinkedSiblings && res.autoLinkedSiblings > 0
+          ? ` (${res.autoLinkedSiblings} duplicate occurrence(s) auto-linked)`
+          : "";
       setBanner({
         type: "success",
-        text: `Approved "${c.englishName}" (${c.proposedUrduName}) into the Master Chief Complaints Library.`,
+        text: `Added "${c.englishName}" (${c.proposedUrduName}) to the Master Chief Complaints Library.${extra}`,
       });
     } catch (err: any) {
       setBanner({ type: "error", text: err?.message || "Approval failed." });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleReject = async (c: any) => {
-    setBusyId(c.id);
-    setBanner(null);
-    try {
-      await rejectComplaintCandidateAction({ candidateId: c.id });
-      await reloadCandidates(activeFilter);
-      router.refresh();
-    } catch (err: any) {
-      setBanner({ type: "error", text: err?.message || "Rejection failed." });
     } finally {
       setBusyId(null);
     }
@@ -219,7 +218,7 @@ export function DiscoveredComplaintsPanel({
       router.refresh();
       setBanner({
         type: "success",
-        text: `Merged "${merging.englishName}" and recorded source traceability.`,
+        text: `Linked "${merging.englishName}" to existing master complaint and preserved source provenance.`,
       });
     } catch (err: any) {
       setBanner({ type: "error", text: err?.message || "Merge failed." });
@@ -230,11 +229,12 @@ export function DiscoveredComplaintsPanel({
 
   const bulkCleanCount = data.candidates.filter(
     (c) =>
-      c.reviewStatus === "PENDING" &&
-      c.matchStatus === "NEW_CANDIDATE" &&
+      c.workflowStatus === "NEW" &&
       !c.needsUrduReview &&
       Boolean(c.proposedUrduName?.trim())
   ).length;
+
+  const autoMatchedGroups = data.autoMatchedGroups || [];
 
   return (
     <div className="space-y-4">
@@ -243,11 +243,11 @@ export function DiscoveredComplaintsPanel({
           <div>
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-emerald-600" />
-              Discovered Chief Complaints Review Center
+              Discovered Chief Complaints
             </CardTitle>
             <p className="text-xs text-slate-500 mt-0.5">
-              Review patient-facing complaints extracted from Quick Prescriber &amp; uploaded
-              books before adding them to the bilingual Master Chief Complaints Library.
+              Duplicates are auto-grouped and Urdu translations are generated automatically.
+              Review new complaints below and click <strong>Approve &amp; Add</strong>.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -266,7 +266,7 @@ export function DiscoveredComplaintsPanel({
               )}
               Run Quick Prescriber Discovery
             </Button>
-            {bulkCleanCount > 0 && (
+            {activeFilter === "NEW" && bulkCleanCount > 0 && (
               <Button
                 type="button"
                 size="sm"
@@ -276,7 +276,7 @@ export function DiscoveredComplaintsPanel({
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
-                Bulk Approve Validated ({bulkCleanCount})
+                Approve All Ready ({bulkCleanCount})
               </Button>
             )}
           </div>
@@ -295,36 +295,181 @@ export function DiscoveredComplaintsPanel({
             </div>
           )}
 
-          {/* Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
+          {/* Simplified Workflow Summary Tabs */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: "ALL", label: `All Candidates (${data.counts.all})` },
-              { id: "NEW", label: `New Complaints (${data.counts.newCandidates})` },
-              { id: "DUPLICATES", label: `Existing Duplicates (${data.counts.existingDuplicates})` },
-              { id: "SIMILAR", label: `Similar Complaints (${data.counts.similarComplaints})` },
-              { id: "NEEDS_URDU", label: `Needs Urdu Review (${data.counts.needsUrduReview})` },
-              { id: "APPROVED", label: `Approved (${data.counts.approved})` },
-              { id: "REJECTED", label: `Rejected (${data.counts.rejected})` },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => handleFilterChange(f.id as FilterKey)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
-                  activeFilter === f.id
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+              {
+                id: "NEW" as FilterKey,
+                label: "New Complaints",
+                count: data.counts.newCount,
+                sub: "Ready for Approve & Add",
+                activeClass: "bg-emerald-600 text-white border-emerald-600",
+                idleClass: "bg-white text-slate-700 border-slate-200 hover:bg-emerald-50/60",
+              },
+              {
+                id: "NEEDS_REVIEW" as FilterKey,
+                label: "Needs Review",
+                count: data.counts.needsReviewCount,
+                sub: "Uncertain match or Urdu",
+                activeClass: "bg-amber-600 text-white border-amber-600",
+                idleClass: "bg-white text-slate-700 border-slate-200 hover:bg-amber-50/60",
+              },
+              {
+                id: "AUTO_MATCHED" as FilterKey,
+                label: "Auto-Matched",
+                count: data.counts.autoMatchedCount,
+                sub: `${autoMatchedGroups.length} canonical group(s)`,
+                activeClass: "bg-indigo-600 text-white border-indigo-600",
+                idleClass: "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50/60",
+              },
+              {
+                id: "ADDED" as FilterKey,
+                label: "Added",
+                count: data.counts.addedCount,
+                sub: "In Master Library",
+                activeClass: "bg-slate-900 text-white border-slate-900",
+                idleClass: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50",
+              },
+            ].map((tab) => {
+              const isActive = activeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleFilterChange(tab.id)}
+                  className={`p-3 rounded-xl border text-left transition-colors ${
+                    isActive ? tab.activeClass : tab.idleClass
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">{tab.label}</span>
+                    <span
+                      className={`text-sm font-extrabold ${
+                        isActive ? "text-white" : "text-slate-900"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-[10px] mt-0.5 ${
+                      isActive ? "text-white/85" : "text-slate-500"
+                    }`}
+                  >
+                    {tab.sub}
+                  </p>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Candidates List */}
-          {data.candidates.length === 0 ? (
+          {/* AUTO-MATCHED GROUPED VIEW (Collapsed by default, expandable per canonical complaint) */}
+          {activeFilter === "AUTO_MATCHED" ? (
+            autoMatchedGroups.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No auto-matched duplicate occurrences yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
+                {autoMatchedGroups.map((grp) => {
+                  const isExpanded = Boolean(expandedGroups[grp.masterId]);
+                  return (
+                    <div key={grp.masterId} className="bg-white">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGroups((prev) => ({
+                            ...prev,
+                            [grp.masterId]: !prev[grp.masterId],
+                          }))
+                        }
+                        className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-sm font-bold text-slate-900">
+                                {grp.masterName}
+                              </span>
+                              {grp.masterUrduName && (
+                                <span
+                                  dir="rtl"
+                                  className="urdu-inline text-sm font-bold text-emerald-800"
+                                >
+                                  {grp.masterUrduName}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500">
+                              {grp.masterCategory}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Badge className="bg-indigo-50 text-indigo-800 border-indigo-200 text-[10px]">
+                            AUTO-MATCHED
+                          </Badge>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            <Layers className="h-3 w-3" />
+                            {grp.occurrences.length} source
+                            {grp.occurrences.length === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="bg-slate-50/80 border-t border-slate-100 divide-y divide-slate-100 px-4 py-2">
+                          {grp.occurrences.map((occ) => (
+                            <div
+                              key={occ.id}
+                              className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-slate-800">
+                                    {occ.sourceName}
+                                    {occ.pageNumber ? ` • p.${occ.pageNumber}` : ""}
+                                  </span>
+                                  <span className="text-slate-500 font-mono text-[11px]">
+                                    &ldquo;{occ.originalText}&rdquo;
+                                  </span>
+                                </div>
+                                {occ.matchReason && (
+                                  <p className="text-[11px] text-slate-500">
+                                    {occ.matchReason}
+                                  </p>
+                                )}
+                              </div>
+                              <Link
+                                href={`/super-admin/knowledge-library/${occ.sourceId}`}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:underline shrink-0"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                Source Page
+                              </Link>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : data.candidates.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 space-y-2">
-              <p>No complaint candidates found for this filter.</p>
+              <p>
+                {activeFilter === "NEW"
+                  ? "No new complaints waiting to be added."
+                  : activeFilter === "NEEDS_REVIEW"
+                  ? "No complaints currently require manual review."
+                  : "No added complaints recorded yet."}
+              </p>
               {data.counts.all === 0 && (
                 <p>
                   Click <strong>Run Quick Prescriber Discovery</strong> above or upload a
@@ -336,6 +481,13 @@ export function DiscoveredComplaintsPanel({
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
               {data.candidates.map((c) => {
                 const rowBusy = busyId === c.id;
+                const statusBadge =
+                  c.workflowStatus === "NEW"
+                    ? { label: "NEW", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" }
+                    : c.workflowStatus === "NEEDS_REVIEW"
+                    ? { label: "NEEDS REVIEW", cls: "bg-amber-50 text-amber-800 border-amber-200" }
+                    : { label: "ADDED", cls: "bg-slate-100 text-slate-700 border-slate-200" };
+
                 return (
                   <div
                     key={c.id}
@@ -343,33 +495,22 @@ export function DiscoveredComplaintsPanel({
                   >
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant={
-                            c.matchStatus === "NEW_CANDIDATE"
-                              ? "primary"
-                              : c.matchStatus === "EXACT_EXISTING" ||
-                                c.matchStatus === "ALIAS_EXISTING"
-                              ? "default"
-                              : "default"
-                          }
-                          className="text-[10px]"
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded border ${statusBadge.cls}`}
                         >
-                          {c.matchStatus}
-                        </Badge>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                          {c.reviewStatus}
+                          {statusBadge.label}
                         </span>
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-800">
                           {c.source?.name}
                           {c.pageNumber ? ` • p.${c.pageNumber}` : ""}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
                           {c.suggestedCategory}
                         </span>
-                        {c.needsUrduReview && c.reviewStatus === "PENDING" && (
+                        {c.workflowStatus === "NEEDS_REVIEW" && c.needsUrduReview && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
                             <AlertTriangle className="h-3 w-3" />
-                            Needs Urdu Review
+                            Urdu Translation Needed
                           </span>
                         )}
                       </div>
@@ -385,15 +526,19 @@ export function DiscoveredComplaintsPanel({
                           </span>
                         ) : (
                           <span className="text-[11px] italic text-amber-700">
-                            Urdu translation pending review
+                            Urdu translation needs review
                           </span>
                         )}
                       </div>
 
-                      <p className="text-[11px] text-slate-500">
-                        Original: <span className="font-mono">{c.originalText}</span>
-                        {c.matchReason ? ` — ${c.matchReason}` : ""}
-                      </p>
+                      {(c.reviewReason || c.matchedComplaintName) && (
+                        <p className="text-[11px] text-slate-600">
+                          {c.matchedComplaintName
+                            ? `Possible match: "${c.matchedComplaintName}" — `
+                            : ""}
+                          {c.reviewReason || c.matchReason}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -402,10 +547,48 @@ export function DiscoveredComplaintsPanel({
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
                       >
                         <ExternalLink className="h-3 w-3" />
-                        Source Page
+                        Source
                       </Link>
 
-                      {c.reviewStatus === "PENDING" && (
+                      {c.workflowStatus === "NEW" && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={rowBusy}
+                            onClick={() => {
+                              setEditing(c);
+                              setEditForm({
+                                englishName: c.englishName || "",
+                                proposedUrduName: c.proposedUrduName || "",
+                                englishAliases: c.englishAliases || "",
+                                urduAliases: c.urduAliases || "",
+                                transliteration: c.transliteration || "",
+                                suggestedCategory: c.suggestedCategory || "General Symptoms",
+                              });
+                            }}
+                            className="text-xs text-slate-600"
+                            title="Edit before adding"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </Button>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            disabled={rowBusy || !c.proposedUrduName?.trim()}
+                            onClick={() => handleApprove(c)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                            Approve &amp; Add
+                          </Button>
+                        </>
+                      )}
+
+                      {c.workflowStatus === "NEEDS_REVIEW" && (
                         <>
                           <Button
                             type="button"
@@ -423,60 +606,47 @@ export function DiscoveredComplaintsPanel({
                                 suggestedCategory: c.suggestedCategory || "General Symptoms",
                               });
                             }}
-                            className="text-xs"
+                            className="text-xs font-semibold"
                           >
                             <Edit3 className="h-3.5 w-3.5 mr-1" />
-                            Edit
+                            Edit / Resolve
                           </Button>
 
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={rowBusy}
-                            onClick={() => {
-                              setMerging(c);
-                              setMergeTargetId(
-                                c.matchedComplaintId ||
-                                  data.masterComplaints[0]?.id ||
-                                  ""
-                              );
-                              setMergeAddAlias(true);
-                            }}
-                            className="text-xs text-indigo-700 border-indigo-200"
-                          >
-                            <GitMerge className="h-3.5 w-3.5 mr-1" />
-                            Merge
-                          </Button>
+                          {c.matchedComplaintId && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={rowBusy}
+                              onClick={() => {
+                                setMerging(c);
+                                setMergeTargetId(
+                                  c.matchedComplaintId ||
+                                    data.masterComplaints[0]?.id ||
+                                    ""
+                                );
+                                setMergeAddAlias(true);
+                              }}
+                              className="text-xs text-indigo-700 border-indigo-200"
+                            >
+                              <GitMerge className="h-3.5 w-3.5 mr-1" />
+                              Link to Existing
+                            </Button>
+                          )}
 
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="primary"
-                            disabled={rowBusy || !c.proposedUrduName?.trim()}
-                            title={
-                              !c.proposedUrduName?.trim()
-                                ? "Add verified Urdu translation via Edit before approving"
-                                : "Approve and add to Master Chief Complaints Library"
-                            }
-                            onClick={() => handleApprove(c)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                            Approve &amp; Add
-                          </Button>
-
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={rowBusy}
-                            onClick={() => handleReject(c)}
-                            className="text-xs text-rose-600 hover:bg-rose-50"
-                          >
-                            <XCircle className="h-3.5 w-3.5 mr-1" />
-                            Reject
-                          </Button>
+                          {Boolean(c.proposedUrduName?.trim()) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              disabled={rowBusy}
+                              onClick={() => handleApprove(c)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                              Approve &amp; Add
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>
@@ -488,12 +658,12 @@ export function DiscoveredComplaintsPanel({
         </CardContent>
       </Card>
 
-      {/* Edit Candidate Modal */}
+      {/* Edit / Resolve Modal */}
       {editing && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
             <h3 className="text-sm font-bold text-slate-900">
-              Edit Discovered Chief Complaint
+              Edit &amp; Resolve Discovered Chief Complaint
             </h3>
             <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
               <div>
@@ -588,7 +758,7 @@ export function DiscoveredComplaintsPanel({
                   disabled={busyId === editing.id}
                   className="bg-emerald-600 text-white font-bold"
                 >
-                  Save Candidate
+                  Save Changes
                 </Button>
               </div>
             </form>
@@ -596,12 +766,12 @@ export function DiscoveredComplaintsPanel({
         </div>
       )}
 
-      {/* Merge Confirmation Modal */}
+      {/* Link / Merge Confirmation Modal */}
       {merging && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
             <h3 className="text-sm font-bold text-slate-900">
-              Merge &ldquo;{merging.englishName}&rdquo; with Existing Complaint
+              Link &ldquo;{merging.englishName}&rdquo; to Existing Complaint
             </h3>
             <form onSubmit={handleConfirmMerge} className="space-y-3 text-xs">
               <div>
@@ -639,7 +809,7 @@ export function DiscoveredComplaintsPanel({
                   disabled={busyId === merging.id || !mergeTargetId}
                   className="bg-indigo-600 text-white font-bold"
                 >
-                  Confirm Merge
+                  Confirm Link
                 </Button>
               </div>
             </form>

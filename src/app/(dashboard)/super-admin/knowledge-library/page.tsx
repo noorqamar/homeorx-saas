@@ -14,7 +14,7 @@ export default async function KnowledgeLibraryPage() {
 
   const [overview, discoveryData] = await Promise.all([
     getKnowledgeLibraryOverview(),
-    getDiscoveredComplaintCandidates({ filter: "ALL", pageSize: 100 }),
+    getDiscoveredComplaintCandidates({ filter: "NEW", pageSize: 100 }),
   ]);
 
   return (

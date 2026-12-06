@@ -53,14 +53,18 @@ export async function getDiscoveredComplaintCandidates(filters?: {
 
   const [allForCounts, masterComplaints, origins] = await Promise.all([
     db.chiefComplaintCandidate.findMany({
-      where: whereSource,
+      where: {
+        ...whereSource,
+        workflowStatus: { not: "ARCHIVED_REJECTED" },
+        reviewStatus: { not: "REJECTED" },
+      },
       include: {
         source: {
           select: { id: true, name: true, slug: true, sourceType: true },
         },
       },
       orderBy: [
-        { reviewStatus: "asc" },
+        { workflowStatus: "asc" },
         { pageNumber: "asc" },
         { englishName: "asc" },
       ],
@@ -83,13 +87,21 @@ export async function getDiscoveredComplaintCandidates(filters?: {
 
   const counts = {
     all: allForCounts.length,
+    newCount: allForCounts.filter((c) => c.workflowStatus === "NEW").length,
+    needsReviewCount: allForCounts.filter(
+      (c) => c.workflowStatus === "NEEDS_REVIEW"
+    ).length,
+    autoMatchedCount: allForCounts.filter(
+      (c) => c.workflowStatus === "AUTO_MATCHED"
+    ).length,
+    addedCount: allForCounts.filter((c) => c.workflowStatus === "ADDED").length,
+    // Legacy aliases kept for compatibility
     pending: allForCounts.filter((c) => c.reviewStatus === "PENDING").length,
     newCandidates: allForCounts.filter(
-      (c) => c.reviewStatus === "PENDING" && c.matchStatus === "NEW_CANDIDATE"
+      (c) => c.workflowStatus === "NEW"
     ).length,
     existingDuplicates: allForCounts.filter(
-      (c) =>
-        c.matchStatus === "EXACT_EXISTING" || c.matchStatus === "ALIAS_EXISTING"
+      (c) => c.workflowStatus === "AUTO_MATCHED"
     ).length,
     similarComplaints: allForCounts.filter(
       (c) =>
@@ -100,31 +112,85 @@ export async function getDiscoveredComplaintCandidates(filters?: {
       (c) => c.reviewStatus === "PENDING" && c.needsUrduReview
     ).length,
     approved: allForCounts.filter(
-      (c) => c.reviewStatus === "APPROVED" || c.reviewStatus === "MERGED"
+      (c) => c.workflowStatus === "ADDED" || c.reviewStatus === "APPROVED"
     ).length,
-    rejected: allForCounts.filter((c) => c.reviewStatus === "REJECTED").length,
+    rejected: 0,
   };
 
-  const filterKey = filters?.filter || "ALL";
+  // Group AUTO_MATCHED occurrences by canonical master complaint
+  const masterMap = new Map(masterComplaints.map((m) => [m.id, m]));
+  const groupMap = new Map<
+    string,
+    {
+      masterId: string;
+      masterName: string;
+      masterUrduName: string | null;
+      masterCategory: string;
+      occurrences: Array<{
+        id: string;
+        sourceId: string;
+        sourceName: string;
+        pageNumber: number | null;
+        englishName: string;
+        originalText: string;
+        matchReason: string | null;
+        autoMatchedAt: Date | null;
+      }>;
+    }
+  >();
+
+  for (const c of allForCounts) {
+    if (c.workflowStatus !== "AUTO_MATCHED" || !c.matchedComplaintId) continue;
+    const master = masterMap.get(c.matchedComplaintId);
+    let grp = groupMap.get(c.matchedComplaintId);
+    if (!grp) {
+      grp = {
+        masterId: c.matchedComplaintId,
+        masterName: master?.name || c.matchedComplaintName || c.englishName,
+        masterUrduName: master?.urduName || c.proposedUrduName || null,
+        masterCategory: master?.category || c.suggestedCategory,
+        occurrences: [],
+      };
+      groupMap.set(c.matchedComplaintId, grp);
+    }
+    grp.occurrences.push({
+      id: c.id,
+      sourceId: c.sourceId,
+      sourceName: c.source?.name || "Knowledge Source",
+      pageNumber: c.pageNumber,
+      englishName: c.englishName,
+      originalText: c.originalText,
+      matchReason: c.matchReason,
+      autoMatchedAt: c.autoMatchedAt,
+    });
+  }
+
+  const autoMatchedGroups = Array.from(groupMap.values()).sort(
+    (a, b) => b.occurrences.length - a.occurrences.length
+  );
+
+  const filterKey = filters?.filter || "NEW";
   const filtered = allForCounts.filter((c) => {
     switch (filterKey) {
       case "NEW":
-        return c.reviewStatus === "PENDING" && c.matchStatus === "NEW_CANDIDATE";
+        return c.workflowStatus === "NEW";
+      case "NEEDS_REVIEW":
+        return c.workflowStatus === "NEEDS_REVIEW";
+      case "AUTO_MATCHED":
       case "DUPLICATES":
-        return (
-          c.matchStatus === "EXACT_EXISTING" || c.matchStatus === "ALIAS_EXISTING"
-        );
+        return c.workflowStatus === "AUTO_MATCHED";
+      case "ADDED":
+      case "APPROVED":
+        return c.workflowStatus === "ADDED";
       case "SIMILAR":
         return (
-          c.matchStatus === "SIMILAR_EXISTING" ||
-          c.matchStatus === "NEEDS_MANUAL_REVIEW"
+          c.workflowStatus === "NEEDS_REVIEW" &&
+          (c.matchStatus === "SIMILAR_EXISTING" ||
+            c.matchStatus === "NEEDS_MANUAL_REVIEW")
         );
       case "NEEDS_URDU":
-        return c.reviewStatus === "PENDING" && c.needsUrduReview;
-      case "APPROVED":
-        return c.reviewStatus === "APPROVED" || c.reviewStatus === "MERGED";
-      case "REJECTED":
-        return c.reviewStatus === "REJECTED";
+        return c.workflowStatus === "NEEDS_REVIEW" && c.needsUrduReview;
+      case "ALL":
       default:
         return true;
     }
@@ -137,6 +203,7 @@ export async function getDiscoveredComplaintCandidates(filters?: {
     candidates: paginated,
     totalFiltered: filtered.length,
     counts,
+    autoMatchedGroups,
     masterComplaints,
     origins,
   };
@@ -227,6 +294,25 @@ export async function updateComplaintCandidateAction(
   );
 
   const hasUrdu = Boolean(input.proposedUrduName && input.proposedUrduName.trim().length > 0);
+  const isAutoMatched =
+    comparison.autoMatchEligible && Boolean(comparison.matchedComplaintId);
+  const needsSimilarityReview =
+    !isAutoMatched &&
+    (comparison.matchStatus === "SIMILAR_EXISTING" ||
+      comparison.matchStatus === "NEEDS_MANUAL_REVIEW");
+  const workflowStatus = isAutoMatched
+    ? "AUTO_MATCHED"
+    : !hasUrdu || needsSimilarityReview
+    ? "NEEDS_REVIEW"
+    : "NEW";
+  const reviewReason = isAutoMatched
+    ? null
+    : needsSimilarityReview
+    ? comparison.matchReason
+    : !hasUrdu
+    ? "Urdu translation required before adding to the master library."
+    : null;
+
   const normalizedTerms = Array.from(
     new Set(
       [
@@ -251,10 +337,18 @@ export async function updateComplaintCandidateAction(
       suggestedSubcategory: input.suggestedSubcategory?.trim() || null,
       normalizedTerms,
       matchStatus: comparison.matchStatus,
+      matchConfidence: comparison.matchConfidence,
       matchedComplaintId: comparison.matchedComplaintId,
       matchedComplaintName: comparison.matchedComplaintName,
       matchReason: comparison.matchReason,
+      autoMatchedAt: isAutoMatched ? new Date() : null,
+      translationSource: "MANUALLY_EDITED",
+      translationConfidence: hasUrdu ? 1.0 : 0.4,
+      translationStatus: hasUrdu ? "EDITED" : "NEEDS_REVIEW",
       needsUrduReview: !hasUrdu,
+      workflowStatus,
+      reviewReason,
+      reviewStatus: isAutoMatched ? "MERGED" : "PENDING",
     },
   });
 
@@ -294,6 +388,27 @@ export async function approveComplaintCandidateAction(input: {
   });
   if (!candidate) throw new Error("Discovery candidate not found.");
 
+  // Idempotent return if already added or auto-matched
+  if (
+    candidate.workflowStatus === "ADDED" ||
+    candidate.reviewStatus === "APPROVED"
+  ) {
+    const existingComplaint = candidate.matchedComplaintId
+      ? await db.chiefComplaint.findUnique({
+          where: { id: candidate.matchedComplaintId },
+        })
+      : null;
+    if (existingComplaint) {
+      return {
+        success: true,
+        alreadyProcessed: true,
+        createdNew: false,
+        autoLinkedSiblings: 0,
+        complaint: existingComplaint,
+      };
+    }
+  }
+
   const englishName = (input.englishName ?? candidate.englishName).trim();
   const urduName = (input.proposedUrduName ?? candidate.proposedUrduName ?? "").trim();
   const category = (input.suggestedCategory ?? candidate.suggestedCategory).trim();
@@ -322,12 +437,24 @@ export async function approveComplaintCandidateAction(input: {
     const existingMaster = await tx.chiefComplaint.findMany({
       where: { tenantId: null },
     });
-    const matched = existingMaster.find(
-      (m) =>
-        m.scopeKey === scopeKey ||
-        normalizeEnglishTerm(m.name) === normEng ||
-        (m.urduName && normalizeUrduTerm(m.urduName) === normUr)
+
+    const dupCheck = compareCandidateWithMasterLibrary(
+      englishName,
+      urduName,
+      existingMaster,
+      urduAliases
     );
+
+    const matched =
+      existingMaster.find((m) => m.scopeKey === scopeKey) ||
+      (dupCheck.autoMatchEligible && dupCheck.matchedComplaintId
+        ? existingMaster.find((m) => m.id === dupCheck.matchedComplaintId)
+        : undefined) ||
+      existingMaster.find(
+        (m) =>
+          normalizeEnglishTerm(m.name) === normEng ||
+          (m.urduName && normalizeUrduTerm(m.urduName) === normUr)
+      );
 
     const normalizedSearchTerms = Array.from(
       new Set(
@@ -348,24 +475,73 @@ export async function approveComplaintCandidateAction(input: {
       const maxOrder = await tx.chiefComplaint.aggregate({
         _max: { displayOrder: true },
       });
-      complaintRecord = await tx.chiefComplaint.create({
+      try {
+        complaintRecord = await tx.chiefComplaint.create({
+          data: {
+            tenantId: null,
+            name: englishName,
+            urduName,
+            category,
+            subcategory,
+            synonyms: [englishAliases, urduAliases].filter(Boolean).join(", ") || null,
+            urduAliases,
+            transliteration,
+            normalizedSearchTerms,
+            language: "bilingual",
+            scopeKey,
+            isActive: true,
+            displayOrder: (maxOrder._max.displayOrder || 100) + 1,
+          },
+        });
+        createdNew = true;
+      } catch (err: any) {
+        // Concurrent request created the exact same scopeKey simultaneously -> link idempotently
+        if (err?.code === "P2002") {
+          const concurrent = await tx.chiefComplaint.findUnique({
+            where: { scopeKey },
+          });
+          if (!concurrent) throw err;
+          complaintRecord = concurrent;
+        } else {
+          throw err;
+        }
+      }
+    } else {
+      // Enrich existing canonical record if missing Urdu or new aliases
+      const existingSyn = (complaintRecord.synonyms || "")
+        .split(/[,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const synSet = new Set(existingSyn.map((s) => normalizeEnglishTerm(s)));
+      synSet.add(normalizeEnglishTerm(complaintRecord.name));
+      if (!synSet.has(normEng)) existingSyn.push(englishName);
+
+      const existingUr = (complaintRecord.urduAliases || "")
+        .split(/[,;/]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const urSet = new Set(existingUr.map((s) => normalizeUrduTerm(s)));
+      if (complaintRecord.urduName) urSet.add(normalizeUrduTerm(complaintRecord.urduName));
+      if (urduName && !urSet.has(normUr)) existingUr.push(urduName);
+
+      const mergedSearch = Array.from(
+        new Set(
+          [
+            ...(complaintRecord.normalizedSearchTerms || "").split(/\|+/).map((s) => s.trim()),
+            ...normalizedSearchTerms.split(/\|+/).map((s) => s.trim()),
+          ].filter(Boolean)
+        )
+      ).join(" | ");
+
+      complaintRecord = await tx.chiefComplaint.update({
+        where: { id: complaintRecord.id },
         data: {
-          tenantId: null,
-          name: englishName,
-          urduName,
-          category,
-          subcategory,
-          synonyms: [englishAliases, urduAliases].filter(Boolean).join(", ") || null,
-          urduAliases,
-          transliteration,
-          normalizedSearchTerms,
-          language: "bilingual",
-          scopeKey,
-          isActive: true,
-          displayOrder: (maxOrder._max.displayOrder || 100) + 1,
+          urduName: complaintRecord.urduName?.trim() || urduName,
+          synonyms: existingSyn.join(", ") || null,
+          urduAliases: existingUr.join(", ") || null,
+          normalizedSearchTerms: mergedSearch || null,
         },
       });
-      createdNew = true;
     }
 
     const originKey = `${complaintRecord.id}:${candidate.sourceId}:${candidate.pageNumber ?? 0}:${normalizeEnglishTerm(candidate.originalText)}`;
@@ -400,7 +576,10 @@ export async function approveComplaintCandidateAction(input: {
         suggestedCategory: category,
         suggestedSubcategory: subcategory,
         needsUrduReview: false,
+        workflowStatus: "ADDED",
+        translationStatus: "APPROVED",
         reviewStatus: "APPROVED",
+        reviewReason: null,
         matchedComplaintId: complaintRecord.id,
         matchedComplaintName: complaintRecord.name,
         reviewedBy: session.doctor.id,
@@ -408,7 +587,65 @@ export async function approveComplaintCandidateAction(input: {
       },
     });
 
-    return { complaintRecord, createdNew };
+    // Auto-link any other pending candidates from other books/pages that match this canonical record
+    const pendingSiblings = await tx.chiefComplaintCandidate.findMany({
+      where: {
+        id: { not: candidate.id },
+        workflowStatus: { in: ["NEW", "NEEDS_REVIEW"] },
+        reviewStatus: "PENDING",
+      },
+      include: { source: { select: { id: true, name: true } } },
+    });
+
+    let autoLinkedSiblings = 0;
+    for (const sib of pendingSiblings) {
+      const sibCmp = compareCandidateWithMasterLibrary(
+        sib.englishName,
+        sib.proposedUrduName,
+        [complaintRecord],
+        sib.urduAliases
+      );
+      if (sibCmp.autoMatchEligible) {
+        const sibOriginKey = `${complaintRecord.id}:${sib.sourceId}:${sib.pageNumber ?? 0}:${normalizeEnglishTerm(sib.originalText)}`;
+        await tx.chiefComplaintOrigin.upsert({
+          where: { originKey: sibOriginKey },
+          create: {
+            originKey: sibOriginKey,
+            chiefComplaintId: complaintRecord.id,
+            sourceId: sib.sourceId,
+            sourceName: sib.source.name,
+            sourceVersionId: sib.sourceVersionId,
+            documentId: sib.documentId,
+            pageNumber: sib.pageNumber,
+            originalText: sib.originalText,
+            knowledgeEntryId: sib.knowledgeEntryId,
+            approvedBy: session.doctor.id,
+          },
+          update: {
+            approvedAt: new Date(),
+          },
+        });
+
+        await tx.chiefComplaintCandidate.update({
+          where: { id: sib.id },
+          data: {
+            matchStatus: sibCmp.matchStatus,
+            matchConfidence: sibCmp.matchConfidence,
+            matchedComplaintId: complaintRecord.id,
+            matchedComplaintName: complaintRecord.name,
+            matchReason: sibCmp.matchReason,
+            autoMatchedAt: new Date(),
+            workflowStatus: "AUTO_MATCHED",
+            reviewStatus: "MERGED",
+            needsUrduReview: false,
+            reviewReason: null,
+          },
+        });
+        autoLinkedSiblings++;
+      }
+    }
+
+    return { complaintRecord, createdNew, autoLinkedSiblings };
   });
 
   await recordAuditLog({
@@ -421,6 +658,7 @@ export async function approveComplaintCandidateAction(input: {
       englishName,
       urduName,
       createdNew: result.createdNew,
+      autoLinkedSiblings: result.autoLinkedSiblings,
       sourceId: candidate.sourceId,
       pageNumber: candidate.pageNumber,
       adminEmail: session.doctor.email,
@@ -430,7 +668,9 @@ export async function approveComplaintCandidateAction(input: {
   revalidateComplaintPaths();
   return {
     success: true,
+    alreadyProcessed: false,
     createdNew: result.createdNew,
+    autoLinkedSiblings: result.autoLinkedSiblings,
     complaint: result.complaintRecord,
   };
 }
@@ -514,7 +754,11 @@ export async function mergeComplaintCandidateAction(input: {
     await tx.chiefComplaintCandidate.update({
       where: { id: candidate.id },
       data: {
+        workflowStatus: "AUTO_MATCHED",
+        autoMatchedAt: new Date(),
         reviewStatus: "MERGED",
+        needsUrduReview: false,
+        reviewReason: null,
         matchedComplaintId: target.id,
         matchedComplaintName: target.name,
         reviewedBy: session.doctor.id,
@@ -556,6 +800,7 @@ export async function rejectComplaintCandidateAction(input: {
   await db.chiefComplaintCandidate.update({
     where: { id: candidate.id },
     data: {
+      workflowStatus: "ARCHIVED_REJECTED",
       reviewStatus: "REJECTED",
       reviewedBy: session.doctor.id,
       reviewedAt: new Date(),
@@ -587,8 +832,8 @@ export async function bulkApproveComplaintCandidatesAction(candidateIds: string[
   const eligible = await db.chiefComplaintCandidate.findMany({
     where: {
       id: { in: candidateIds },
+      workflowStatus: "NEW",
       reviewStatus: "PENDING",
-      matchStatus: "NEW_CANDIDATE",
       needsUrduReview: false,
       proposedUrduName: { not: null },
     },
