@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
       success: true,
       role: pending.doctor.role,
       isSuperAdmin: pending.doctor.role === "SUPER_ADMIN",
-      redirectTo: pending.doctor.role === "SUPER_ADMIN" ? "/admin" : "/dashboard",
+      redirectTo: "/dashboard",
     });
   } catch (err: any) {
     return NextResponse.json(

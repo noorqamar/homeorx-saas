@@ -236,11 +236,7 @@ export async function middleware(request: NextRequest) {
   // Domain Separation: Commercial HomeoRX Platform (clinic.noorulqamar.com)
   if (host === COMMERCIAL_HOST) {
     if (pathname === "/") {
-      const target = sessionCheck.valid
-        ? sessionCheck.role === "SUPER_ADMIN"
-          ? "/admin"
-          : "/dashboard"
-        : "/login";
+      const target = sessionCheck.valid ? "/dashboard" : "/login";
       return NextResponse.redirect(new URL(target, `https://${COMMERCIAL_HOST}`));
     }
     if (isPersonalOnly) {
@@ -262,8 +258,7 @@ export async function middleware(request: NextRequest) {
   // Redirect already cryptographically verified users away from login/register
   // unless server-side verification requested re-authentication (e.g. stale tokenVersion / pre-MFA token).
   if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid && !isReauth) {
-    const target = sessionCheck.role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
-    return NextResponse.redirect(new URL(target, request.url));
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // Strictly block protected clinical & admin workspaces when no valid cryptographic session exists

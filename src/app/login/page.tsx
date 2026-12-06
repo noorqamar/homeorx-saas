@@ -158,7 +158,27 @@ export default function LoginPage() {
       return false;
     }
 
-    router.push(data.redirectTo || (data.isSuperAdmin ? "/admin" : "/dashboard"));
+    const resolvePostLoginDestination = (fallback?: string) => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const cb = params.get("callbackUrl");
+        if (
+          cb &&
+          cb.startsWith("/") &&
+          !cb.startsWith("//") &&
+          !cb.startsWith("/login") &&
+          !cb.startsWith("/register") &&
+          !cb.startsWith("/api/")
+        ) {
+          return cb;
+        }
+      } catch {
+        // Ignore malformed query string
+      }
+      return fallback || "/dashboard";
+    };
+
+    router.replace(resolvePostLoginDestination(data.redirectTo));
     router.refresh();
     return true;
   };
@@ -180,7 +200,13 @@ export default function LoginPage() {
       const verData = await verRes.json();
       if (!verRes.ok) throw new Error(verData?.error || "Passkey verification failed.");
 
-      router.push(verData.redirectTo || (verData.isSuperAdmin ? "/admin" : "/dashboard"));
+      const params = new URLSearchParams(window.location.search);
+      const cb = params.get("callbackUrl");
+      const safeCallback =
+        cb && cb.startsWith("/") && !cb.startsWith("//") && !cb.startsWith("/login") && !cb.startsWith("/register") && !cb.startsWith("/api/")
+          ? cb
+          : null;
+      router.replace(safeCallback || verData.redirectTo || "/dashboard");
       router.refresh();
     } catch (err: any) {
       setError(err?.message || "Passkey verification failed. Try again or use your authenticator code.");
@@ -204,7 +230,13 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Invalid verification code.");
 
-      router.push(data.redirectTo || (data.isSuperAdmin ? "/admin" : "/dashboard"));
+      const params = new URLSearchParams(window.location.search);
+      const cb = params.get("callbackUrl");
+      const safeCallback =
+        cb && cb.startsWith("/") && !cb.startsWith("//") && !cb.startsWith("/login") && !cb.startsWith("/register") && !cb.startsWith("/api/")
+          ? cb
+          : null;
+      router.replace(safeCallback || data.redirectTo || "/dashboard");
       router.refresh();
     } catch (err: any) {
       setError(err?.message || "Verification failed.");

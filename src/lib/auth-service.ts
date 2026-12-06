@@ -1048,6 +1048,6 @@ export async function authenticateWithFirebaseToken(
     isSuperAdmin: doctor.role === "SUPER_ADMIN",
     doctorId: doctor.id,
     tenantId: doctor.tenantId,
-    redirectTo: doctor.role === "SUPER_ADMIN" ? "/admin" : "/dashboard",
+    redirectTo: "/dashboard",
   };
 }
