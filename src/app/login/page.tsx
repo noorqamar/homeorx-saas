@@ -246,6 +246,7 @@ export default function LoginPage() {
 
   // Centralized OAuth redirect callback & Firebase session restoration
   useEffect(() => {
+    router.prefetch("/dashboard");
     if (!isFirebaseConfigured()) return;
 
     let isMounted = true;
@@ -263,7 +264,7 @@ export default function LoginPage() {
       setIsGoogleLoading(true);
       setIsRestoringGoogle(true);
       try {
-        const idToken = await user.getIdToken(true);
+        const idToken = await user.getIdToken();
         const ok = await exchangeTokenForSession(idToken);
         if (!ok && isMounted) {
           sessionExchangedRef.current = false;

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Menu,
   Calendar,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getCurrentDoctor } from "@/app/actions/auth";
@@ -27,6 +28,7 @@ export function Topbar({
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     if (initialDoctor) {
@@ -63,10 +65,14 @@ export function Topbar({
   };
 
   const handleLogout = async () => {
+    if (isLoggingOut) return;
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
-      await signOutFirebaseUser();
-      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-      router.push("/login");
+      setIsLoggingOut(true);
+      await Promise.allSettled([
+        signOutFirebaseUser(),
+        fetch("/api/auth/logout", { method: "POST", keepalive: true }),
+      ]);
+      router.replace("/login");
       router.refresh();
     }
   };
@@ -166,11 +172,16 @@ export function Topbar({
           <button
             type="button"
             onClick={handleLogout}
+            disabled={isLoggingOut}
             title="Sign Out"
             aria-label="Sign Out"
-            className="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-60"
           >
-            <LogOut className="h-4 w-4" />
+            {isLoggingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin text-rose-600" />
+            ) : (
+              <LogOut className="h-4 w-4" />
+            )}
           </button>
         </div>
       </div>

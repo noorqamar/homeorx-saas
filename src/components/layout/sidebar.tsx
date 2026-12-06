@@ -56,6 +56,7 @@ export function Sidebar({
   const router = useRouter();
   const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     setPendingHref(null);
@@ -89,11 +90,15 @@ export function Sidebar({
   }, [initialDoctor]);
 
   const handleLogout = async () => {
+    if (isLoggingOut) return;
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
+      setIsLoggingOut(true);
       setDoctorInfo(null);
-      await signOutFirebaseUser();
-      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-      router.push("/login");
+      await Promise.allSettled([
+        signOutFirebaseUser(),
+        fetch("/api/auth/logout", { method: "POST", keepalive: true }),
+      ]);
+      router.replace("/login");
       router.refresh();
     }
   };
@@ -222,10 +227,15 @@ export function Sidebar({
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[13.5px] font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50/60 transition-all group min-h-[44px]"
+            disabled={isLoggingOut}
+            className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[13.5px] font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50/60 transition-all group min-h-[44px] disabled:opacity-60"
           >
-            <LogOut className="h-4.5 w-4.5 text-slate-400 group-hover:text-rose-600 transition-colors shrink-0" />
-            <span className="truncate">Logout</span>
+            {isLoggingOut ? (
+              <Loader2 className="h-4.5 w-4.5 animate-spin text-rose-600 shrink-0" />
+            ) : (
+              <LogOut className="h-4.5 w-4.5 text-slate-400 group-hover:text-rose-600 transition-colors shrink-0" />
+            )}
+            <span className="truncate">{isLoggingOut ? "Logging out..." : "Logout"}</span>
           </button>
         </nav>
 
