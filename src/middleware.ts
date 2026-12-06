@@ -284,7 +284,11 @@ export async function middleware(request: NextRequest) {
   if (isReauth && sessionCookie) {
     response.cookies.delete("homeorx_session_token");
   }
-  if (isProtected || isSaasEntry) {
+  if (
+    isProtected ||
+    pathname === "/setup-super-admin" ||
+    pathname.startsWith("/setup-super-admin/")
+  ) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
   response.headers.set("X-Content-Type-Options", "nosniff");
