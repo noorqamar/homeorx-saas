@@ -109,7 +109,7 @@ export function formatClinicalDoctorName(rawName?: string | null): string {
   return clean || "Noor ul Qamar";
 }
 
-function splitClinicTitleLines(rawName: string): { primary: string; secondary: string | null } {
+export function splitClinicTitleLines(rawName: string): { primary: string; secondary: string | null } {
   const clean = rawName.trim();
   const match = clean.match(/^(.*?)\s+(homeopath(?:ic|y)?\s+clinic|homeopahic\s+clinic|clinic)$/i);
   if (match && match[1].trim()) {

@@ -23,7 +23,10 @@ import {
   QrCode,
   Clock,
 } from "lucide-react";
-import { formatClinicalDoctorName } from "@/components/prescription-templates/prescription-renderer";
+import {
+  formatClinicalDoctorName,
+  splitClinicTitleLines,
+} from "@/components/prescription-templates/prescription-renderer";
 import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
 import {
   LETTERHEAD_COLOR_PALETTE,
@@ -287,77 +290,109 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                   backgroundColor: resolveLetterheadBackgroundColor(formData.accentColor),
                 }}
               >
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-3 border-b-2 border-slate-800 pb-3">
-                  <div className="min-w-0 text-center sm:text-left">
-                    <div
-                      className="font-black text-emerald-950 uppercase leading-tight"
-                      style={{
-                        fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
-                        fontSize: `${formData.clinicNameFontSize}px`,
-                      }}
-                    >
-                      {formData.clinicName || "Your Clinic Name"}
-                    </div>
-                    {formData.tagline && (
-                      <p className="text-[10px] text-slate-700 font-semibold italic mt-0.5">
-                        {formData.tagline}
-                      </p>
-                    )}
-                    {formData.timings && (
-                      <div className="flex items-center justify-center sm:justify-start gap-1 text-[9px] text-emerald-900 font-semibold mt-0.5">
-                        <Clock className="h-3 w-3 text-emerald-700 shrink-0" />
-                        <span>{formData.timings}</span>
-                      </div>
-                    )}
-                  </div>
+                {(() => {
+                  const clinicTitleLines = splitClinicTitleLines(
+                    formData.clinicName || "Your Clinic Name"
+                  );
+                  const clinicSecondaryFontSize = Math.max(
+                    10,
+                    Math.round((Number(formData.clinicNameFontSize) || DEFAULT_CLINIC_NAME_FONT_SIZE) * 0.68)
+                  );
+                  return (
+                    <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3">
+                        {/* Left: Clinic Title (2-Line Hierarchy), Tagline & Timings */}
+                        <div className="w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5">
+                          <div className="space-y-0.5 min-w-0">
+                            <div
+                              className="font-black text-emerald-950 tracking-tight uppercase leading-tight"
+                              style={{
+                                fontFamily: resolveHeaderFontFamily(formData.clinicNameFontStyle),
+                              }}
+                            >
+                              <span
+                                className="block"
+                                style={{ fontSize: `${formData.clinicNameFontSize}px` }}
+                              >
+                                {clinicTitleLines.primary}
+                              </span>
+                              {clinicTitleLines.secondary && (
+                                <span
+                                  className="block font-extrabold tracking-wider text-emerald-900 mt-0.5"
+                                  style={{ fontSize: `${clinicSecondaryFontSize}px` }}
+                                >
+                                  {clinicTitleLines.secondary}
+                                </span>
+                              )}
+                            </div>
+                            {formData.tagline && (
+                              <p className="text-[9.5px] sm:text-[10px] text-slate-700 font-bold tracking-wide italic pt-0.5">
+                                {formData.tagline}
+                              </p>
+                            )}
+                            {formData.timings && (
+                              <div className="flex items-center justify-center sm:justify-start gap-1 text-[8.5px] sm:text-[9px] text-emerald-900 font-semibold pt-0.5">
+                                <Clock className="h-3 w-3 text-emerald-700 shrink-0" />
+                                <span>{formData.timings}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
 
-                  <div className="flex items-center justify-center shrink-0">
-                    {formData.logo ? (
-                      <img
-                        src={formData.logo}
-                        alt="Clinic Logo Preview"
-                        className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
-                      />
-                    ) : (
-                      <div
-                        className="h-16 w-16 sm:h-20 sm:w-20 rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-[10px] text-slate-400"
-                        aria-label="No clinic logo uploaded"
-                      >
-                        No Logo
-                      </div>
-                    )}
-                  </div>
+                        {/* Center: Clinic Logo */}
+                        <div className="flex items-start justify-center justify-self-center shrink-0 -mt-1.5">
+                          {formData.logo ? (
+                            <img
+                              src={formData.logo}
+                              alt="Clinic Logo Preview"
+                              className="h-24 w-24 sm:h-[122px] sm:w-[122px] object-contain shrink-0"
+                            />
+                          ) : (
+                            <div
+                              className="h-24 w-24 sm:h-[122px] sm:w-[122px] rounded-lg border border-dashed border-slate-300/80 flex items-center justify-center text-[10px] text-slate-400 shrink-0"
+                              aria-label="No clinic logo uploaded"
+                            >
+                              No Logo
+                            </div>
+                          )}
+                        </div>
 
-                  <div className="text-center sm:text-right border-t sm:border-t-0 border-slate-200/80 pt-2.5 sm:pt-0">
-                    <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-800 block">
-                      Homeopathic Doctor
-                    </span>
-                    <div
-                      className="font-black text-slate-900 leading-tight"
-                      style={{
-                        fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
-                        fontSize: `${formData.doctorNameFontSize}px`,
-                      }}
-                    >
-                      {formatClinicalDoctorName(formData.name)}
+                        {/* Right: Doctor Title & Credentials */}
+                        <div className="flex items-center w-full sm:w-auto shrink-0 justify-center sm:justify-end justify-self-center sm:justify-self-end text-center sm:text-right border-t sm:border-t-0 border-slate-200 pt-2.5">
+                          <div className="space-y-0.5 text-center sm:text-right">
+                            <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-center sm:text-left">
+                              Homeopathic Doctor
+                            </p>
+                            <div
+                              className="font-black text-slate-900 leading-tight"
+                              style={{
+                                fontFamily: resolveHeaderFontFamily(formData.doctorNameFontStyle),
+                                fontSize: `${formData.doctorNameFontSize}px`,
+                              }}
+                            >
+                              {formatClinicalDoctorName(formData.name)}
+                            </div>
+                            <div className="hidden sm:flex items-center w-full gap-1.5">
+                              <div className="h-px bg-slate-400 flex-1" />
+                              <span className="text-slate-500 text-[8px] shrink-0">❧</span>
+                              <div className="h-px bg-slate-400 flex-1" />
+                            </div>
+                            {formData.qualification && (
+                              <p className="text-[9px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider text-center sm:text-right">
+                                {formData.qualification}
+                              </p>
+                            )}
+                            {formData.registrationNumber && (
+                              <p className="text-[8.5px] sm:text-[9px] text-slate-500 font-medium text-center sm:text-right">
+                                Reg. No: <strong className="text-slate-700 font-mono">{formData.registrationNumber}</strong>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="hidden sm:flex items-center w-full gap-1.5 my-0.5">
-                      <div className="h-px bg-slate-400 flex-1" />
-                      <span className="text-slate-500 text-[8px] shrink-0">❧</span>
-                      <div className="h-px bg-slate-400 flex-1" />
-                    </div>
-                    {formData.qualification && (
-                      <p className="text-[10px] font-bold text-slate-700 uppercase mt-0.5">
-                        {formData.qualification}
-                      </p>
-                    )}
-                    {formData.registrationNumber && (
-                      <p className="text-[9px] text-slate-500 font-medium mt-0.5">
-                        Reg. No: <strong className="text-slate-700 font-mono">{formData.registrationNumber}</strong>
-                      </p>
-                    )}
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
             </div>
           </CardContent>
