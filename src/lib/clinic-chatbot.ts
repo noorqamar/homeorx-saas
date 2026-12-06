@@ -297,37 +297,85 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
       text: "Walaikum Assalam! How can I assist you today? You can ask about any symptom (e.g. PCOS, hair fall, acne, acidity, BPH, migraines), ask about clinic timings/fees, or book an appointment.",
       timestamp,
       quickReplies: [
+        "All Treatments (8 Wings)",
         "Book Appointment",
         "Women's Health & PCOS",
         "Men's Health (Confidential)",
         "Hair & Skin Care",
+        "Digestive & Stomach",
         "Clinic Timings & Address",
       ],
     };
   }
 
-  // 4. Broad Category / Wing Intents
+  // 4A. Master Overview of All 8 Treatment Wings & Major Highlights
+  if (
+    lower === "all treatments (8 wings)" ||
+    lower === "all treatments" ||
+    lower === "treatments" ||
+    lower === "services" ||
+    lower.includes("what do you treat") ||
+    lower.includes("which diseases") ||
+    lower.includes("kya ilaj") ||
+    lower.includes("kon kon si")
+  ) {
+    return {
+      id: makeMsgId("wings"),
+      role: "bot",
+      text: "Dr. Noor ul Qamar Homeopathy Care offers individualised constitutional care across 8 major clinical wings covering 101+ conditions—available in-clinic in Lahore and worldwide via WhatsApp.",
+      timestamp,
+      card: {
+        title: "8 Clinical Wings & Major Highlights (101+ Conditions)",
+        badge: "Complete Directory",
+        subtitle: "Tap any wing below or type your exact condition",
+        bullets: [
+          "Women's Health: PCOS, Irregular Periods, Fibroids, Fertility, Thyroid",
+          "Men's Health (Private): ED, Premature Ejaculation, BPH Prostate, Low Sperm",
+          "Skin & Hair: Hair Loss, Alopecia, Acne, Eczema, Psoriasis, Melasma, Vitiligo",
+          "Digestive & Liver: Acidity/GERD, IBS, Constipation, Piles, Fatty Liver",
+          "Respiratory & ENT: Asthma, Allergic Rhinitis (Nazla), Sinusitis, Tonsils",
+          "Joint & Pain: Arthritis, Sciatica, Back Pain, Cervical Spondylosis, Gout",
+          "Child & General Wellness: Immunity, Migraine, Anxiety/Sleep, Kidney Stones",
+        ],
+        linkHref: "/treatments",
+        linkLabel: "Browse All 101+ Treatments",
+      },
+      quickReplies: [
+        "Women's Health & PCOS",
+        "Men's Health (Confidential)",
+        "Hair & Skin Care",
+        "Digestive & Stomach",
+        "Respiratory & Allergy",
+        "Joint & Pain Care",
+        "Child Health",
+        "General Wellness",
+      ],
+    };
+  }
+
+  // 4B. Broad Category / Wing Intents
   if (lower === "women's health & pcos" || lower.includes("women's health") || lower.includes("womens health")) {
     return {
       id: makeMsgId("womens"),
       role: "bot",
-      text: "Dr. Noor ul Qamar runs a dedicated, 100% confidential Women’s Health & Fertility Wing supporting PCOS, irregular cycles, thyroid balance, low AMH, fibroids, endometriosis, and IVF/IUI companion care.",
+      text: "Dr. Noor ul Qamar runs a dedicated, 100% confidential Women’s Health & Fertility Wing supporting PCOS, irregular cycles, thyroid balance, low AMH, fibroids, endometriosis, ovarian cysts, and IVF/IUI companion care.",
       timestamp,
       card: {
         title: "Women’s Health & Fertility Wing",
         badge: "Confidential Care",
         subtitle: "10 Years Experience • Lahore & Worldwide Online",
         bullets: [
-          "PCOS & hormonal cycle synchronization",
-          "Low AMH, fertility & IVF/IUI companion guidance",
-          "Clear gynaecological red-flag safety guidelines",
+          "PCOS, Hormonal Acne & Cycle Synchronization",
+          "Uterine Fibroids, Ovarian Cysts & Endometriosis",
+          "Low AMH, Female Fertility & Recurrent Miscarriage Support",
+          "Menopause, Thyroid-Fertility & Clear Red-Flag Guidance",
         ],
         linkHref: "/womens-health",
         linkLabel: "Open Women’s Health Wing",
       },
       whatsappUrl: `https://wa.me/${CLINIC_INFO.whatsapp}?text=${encodeURIComponent("Hello Dr. Noor ul Qamar, I would like to book a private Women's Health consultation.")}`,
       whatsappLabel: "Private WhatsApp Enquiry",
-      quickReplies: ["Tell me about PCOS", "Irregular Periods", "Book Appointment"],
+      quickReplies: ["PCOS", "Irregular Periods", "Uterine Fibroids", "Female Infertility", "Book Appointment"],
     };
   }
 
@@ -335,7 +383,7 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
     return {
       id: makeMsgId("mens"),
       role: "bot",
-      text: "All Men’s Health consultations are 100% private and free from synthetic stimulants or steroids. Dr. Noor ul Qamar addresses performance anxiety, vascular stamina (ED), premature ejaculation (PE), and prostate enlargement (BPH).",
+      text: "All Men’s Health consultations are 100% private and free from synthetic stimulants or steroids. Dr. Noor ul Qamar addresses performance anxiety, vascular stamina (ED), premature ejaculation (PE), prostate enlargement (BPH), varicocele, and male fertility.",
       timestamp,
       card: {
         title: "Men’s Health & Urology Care",
@@ -344,35 +392,180 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
         bullets: [
           "Erectile Dysfunction & Circulatory Stamina",
           "Premature Ejaculation & Nervous Control",
-          "Prostate Enlargement (BPH) & Nighttime Urination",
+          "Prostate Enlargement (BPH) & Urinary Comfort",
+          "Varicocele, Low Sperm Count & Male Fertility Support",
         ],
         linkHref: "/mens-health",
         linkLabel: "Open Men’s Health Wing",
       },
       whatsappUrl: `https://wa.me/${CLINIC_INFO.whatsapp}?text=${encodeURIComponent("Hello Dr. Noor ul Qamar, I would like to book a private Men's Health consultation.")}`,
       whatsappLabel: "Private WhatsApp Enquiry",
-      quickReplies: ["Tell me about BPH Prostate", "Erectile Dysfunction", "Book Appointment"],
+      quickReplies: ["Erectile Dysfunction", "Premature Ejaculation", "BPH Prostate", "Low Sperm Count", "Varicocele", "Book Appointment"],
     };
   }
 
-  if (lower === "hair & skin care" || lower.includes("hair and skin")) {
+  if (lower === "hair & skin care" || lower === "hair fall & skin" || lower.includes("hair and skin")) {
     return {
       id: makeMsgId("hs"),
       role: "bot",
-      text: "For Skin & Hair concerns, Dr. Noor ul Qamar conducts a detailed root-cause review covering thyroid, anaemia/ferritin, stress, digestion, and dermatological triggers—alongside photos reviewed privately on WhatsApp.",
+      text: "For Skin & Hair concerns, Dr. Noor ul Qamar conducts a detailed root-cause review covering thyroid, anaemia/ferritin, stress, digestion, and dermatological triggers—with private photo assessment on WhatsApp.",
       timestamp,
       card: {
         title: "Skin & Hair Clinical Support",
         badge: "Root-Cause Review",
+        subtitle: "19+ Dermatological & Scalp Conditions",
         bullets: [
-          "Hair Loss, Alopecia Areata & Dandruff",
-          "Acne, Eczema, Psoriasis, Melasma & Vitiligo",
-          "Individualised Constitutional Care",
+          "Hair Loss, Alopecia Areata & Seborrheic Dandruff",
+          "Acne, Rosacea, Melasma / Pigmentation & Vitiligo",
+          "Eczema, Psoriasis, Urticaria (Hives) & Lichen Planus",
+          "Warts, Fungal Ringworm, Keloids & Lipoma Support",
         ],
         linkHref: "/treatments?category=Skin+%26+Hair",
         linkLabel: "View Skin & Hair Directory",
       },
-      quickReplies: ["Hair Loss", "Acne / Pimples", "Book Appointment"],
+      quickReplies: ["Hair Loss", "Alopecia Areata", "Acne", "Eczema", "Psoriasis", "Melasma", "Vitiligo", "Book Appointment"],
+    };
+  }
+
+  if (
+    lower === "digestive & stomach" ||
+    lower === "digestive health" ||
+    lower.includes("stomach") ||
+    lower.includes("digestive") ||
+    lower.includes("gastric") ||
+    lower.includes("pait")
+  ) {
+    return {
+      id: makeMsgId("dig"),
+      role: "bot",
+      text: "Our Digestive & Liver Care Wing evaluates dietary triggers, gut motility, stress-gut axis, and lab/ultrasound reports to build gentle, non-habit-forming constitutional care.",
+      timestamp,
+      card: {
+        title: "Digestive & Liver Wellness",
+        badge: "Gut & Liver Care",
+        subtitle: "15+ Gastrointestinal & Anorectal Conditions",
+        bullets: [
+          "Acidity / GERD, Heartburn & Peptic Ulcer Support",
+          "IBS, Chronic Constipation (Qabz) & Ulcerative Colitis",
+          "Piles (Hemorrhoids), Anal Fissure & Fistula Support",
+          "Fatty Liver, Hepatitis Support & Gallbladder Stones",
+        ],
+        linkHref: "/treatments?category=Digestive+Health",
+        linkLabel: "View Digestive Treatments",
+      },
+      quickReplies: ["Acidity / GERD", "IBS", "Constipation", "Piles", "Fatty Liver", "Gallbladder Stone", "Book Appointment"],
+    };
+  }
+
+  if (
+    lower === "respiratory & allergy" ||
+    lower === "respiratory health" ||
+    lower.includes("respiratory") ||
+    lower.includes("allergy") ||
+    lower.includes("ent")
+  ) {
+    return {
+      id: makeMsgId("resp"),
+      role: "bot",
+      text: "For Respiratory, Sinus & ENT conditions, homeopathic care focuses on reducing seasonal hypersensitivity, recurrent throat/sinus flares, and airway reactivity alongside your physician's care.",
+      timestamp,
+      card: {
+        title: "Respiratory & ENT Allergy Care",
+        badge: "Airway & Sinus",
+        subtitle: "15+ Respiratory, Nose, Throat & Ear Conditions",
+        bullets: [
+          "Asthma Support, Chronic Bronchitis & COPD Companion Care",
+          "Allergic Rhinitis (Nazla / Sneezing) & Sinusitis",
+          "Tonsillitis, Childhood Adenoids & Nasal Polyps",
+          "Vertigo (Dizziness), Tinnitus & Recurrent Ear Care",
+        ],
+        linkHref: "/treatments?category=Respiratory+Health",
+        linkLabel: "View Respiratory Treatments",
+      },
+      quickReplies: ["Asthma", "Allergic Rhinitis", "Sinusitis", "Tonsillitis", "Vertigo", "Bronchitis", "Book Appointment"],
+    };
+  }
+
+  if (
+    lower === "joint & pain care" ||
+    lower.includes("joint") ||
+    lower.includes("musculoskeletal") ||
+    lower.includes("orthopedic")
+  ) {
+    return {
+      id: makeMsgId("joint"),
+      role: "bot",
+      text: "Our Joint & Pain Care Wing addresses chronic inflammation, nerve compression, morning stiffness, and uric-acid imbalances without long-term steroid dependency.",
+      timestamp,
+      card: {
+        title: "Joint, Spine & Pain Care",
+        badge: "Mobility & Relief",
+        subtitle: "14+ Musculoskeletal & Nerve Conditions",
+        bullets: [
+          "Rheumatoid Arthritis, Osteoarthritis & Gout (Uric Acid)",
+          "Sciatica, Low Back Pain & Ankylosing Spondylitis",
+          "Cervical Spondylosis, Frozen Shoulder & Tennis Elbow",
+          "Plantar Fasciitis (Heel Pain), Carpal Tunnel & Fibromyalgia",
+        ],
+        linkHref: "/treatments?category=Joint+%26+Pain+Care",
+        linkLabel: "View Joint & Pain Treatments",
+      },
+      quickReplies: ["Arthritis", "Sciatica", "Low Back Pain", "Cervical Spondylosis", "Gout / Uric Acid", "Frozen Shoulder", "Book Appointment"],
+    };
+  }
+
+  if (
+    lower === "child health" ||
+    lower.includes("pediatric") ||
+    lower.includes("kids") ||
+    lower.includes("bachon")
+  ) {
+    return {
+      id: makeMsgId("child"),
+      role: "bot",
+      text: "Homeopathy is gentle, sweet-pill friendly, and widely used by parents for recurrent childhood infections, immunity, digestion, and developmental support.",
+      timestamp,
+      card: {
+        title: "Child Health & Pediatric Care",
+        badge: "Gentle & Safe",
+        subtitle: "Palatable Drops & Globules for Children",
+        bullets: [
+          "Recurrent Colds, Tonsils, Adenoids & Low Immunity",
+          "Poor Appetite, Colic, Constipation & Growth Support",
+          "Bedwetting (Enuresis) & Allergies",
+          "ADHD Focus & Autism Spectrum Companion Support",
+        ],
+        linkHref: "/treatments?category=Child+Health",
+        linkLabel: "View Child Health Treatments",
+      },
+      quickReplies: ["Child Immunity", "Tonsillitis", "Bedwetting", "ADHD Focus", "Book Appointment"],
+    };
+  }
+
+  if (
+    lower === "general wellness" ||
+    lower.includes("chronic care") ||
+    lower.includes("metabolic")
+  ) {
+    return {
+      id: makeMsgId("gen"),
+      role: "bot",
+      text: "Our General Wellness Wing supports chronic neurological, metabolic, and stress-related conditions with holistic case-taking alongside standard medical monitoring.",
+      timestamp,
+      card: {
+        title: "General Wellness & Chronic Care",
+        badge: "Holistic Care",
+        subtitle: "Neurological, Metabolic & Renal Support",
+        bullets: [
+          "Migraine, Tension Headaches & Anxiety / Sleep Support",
+          "Kidney Stones & Urinary Tract Wellness",
+          "Thyroid Balance & Obesity / Metabolic Care",
+          "Diabetes & Blood Pressure Companion Support",
+        ],
+        linkHref: "/treatments?category=General+Wellness",
+        linkLabel: "View General Wellness",
+      },
+      quickReplies: ["Migraine", "Anxiety & Sleep", "Kidney Stone", "Obesity / Weight", "Book Appointment"],
     };
   }
 
@@ -407,7 +600,7 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
       quickReplies: [
         "Book Appointment",
         ...(matchedTreatments[1] ? [matchedTreatments[1].title.split("(")[0].trim()] : []),
-        "Continue Prescribed Meds?",
+        "All Treatments (8 Wings)",
         "Online Consultation Info",
       ],
     };
@@ -577,6 +770,7 @@ export function generateBotReply(rawInput: string, pathname = "/"): ChatMessage 
     whatsappUrl: getWhatsAppBookingUrl({ concern: text }),
     whatsappLabel: "Ask Dr. Noor on WhatsApp",
     quickReplies: [
+      "All Treatments (8 Wings)",
       "Book Appointment",
       "Women's Health & PCOS",
       "Men's Health (Confidential)",

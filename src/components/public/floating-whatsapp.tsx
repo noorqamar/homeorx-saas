@@ -24,18 +24,24 @@ function createWelcomeMessage(): ChatMessage {
   return {
     id: "welcome-1",
     role: "bot",
-    text: "Assalam-o-Alaikum! Welcome to Dr. Noor ul Qamar Homeopathy Care.\n\nTell me your health concern (English or Roman Urdu) — e.g., PCOS, Hair Fall, Eczema, Acidity, ED, or Child Care — or choose an option below.",
+    text: "Assalam-o-Alaikum! Welcome to Dr. Noor ul Qamar Homeopathy Care.\n\nExplore our 8 clinical wings and 101+ treatments, or type any symptom in English or Roman Urdu (e.g., PCOS, Hair Fall, Eczema, Acidity, ED, Sciatica, Asthma, Child Care).",
     timestamp: "",
     quickReplies: [
+      "All Treatments (8 Wings)",
+      "Women's Health & PCOS",
+      "Men's Health (Confidential)",
+      "Hair Fall & Skin",
+      "Digestive & Stomach",
+      "Joint & Pain Care",
+      "Respiratory & Allergy",
+      "Child Health",
       "Book Appointment",
       "Clinic Timings & Address",
-      "Women's Health & PCOS",
-      "Hair Fall & Skin",
     ],
   };
 }
 
-const STORAGE_KEY = "homeorx_clinic_chatbot_v1";
+const STORAGE_KEY = "homeorx_clinic_chatbot_v2";
 
 export function FloatingWhatsApp() {
   const pathname = usePathname() || "/";
