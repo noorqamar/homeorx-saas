@@ -967,17 +967,17 @@ export function PrescriptionFormClient({
 
         {/* 1. COMPACT PATIENT & CONSULTATION BAR */}
         <Card className="border-indigo-200 shadow-md overflow-visible relative z-30">
-          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-indigo-500/20 rounded-t-xl">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs">
+          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 text-white flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/20 rounded-t-xl">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
                 1
               </div>
               <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                <Users className="h-4 w-4 text-indigo-400" />
-                Patient Selection & Consultation
+                <Users className="h-4 w-4 text-indigo-400 shrink-0" />
+                <span>Patient Selection & Consultation</span>
               </h2>
             </div>
-            <span className="text-[10px] bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 rounded-full border border-indigo-400/30">
+            <span className="text-[10px] bg-indigo-500/20 text-indigo-200 px-2.5 py-0.5 rounded-full border border-indigo-400/30 shrink-0 whitespace-nowrap">
               Required Step
             </span>
           </div>
@@ -1119,15 +1119,15 @@ export function PrescriptionFormClient({
 
         {/* 2. HIGH-PRODUCTIVITY PRESCRIBED MEDICINES SECTION */}
         <Card className="border-emerald-200 shadow-md overflow-visible relative z-20">
-          <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-emerald-500/20 rounded-t-xl">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs">
+          <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-3.5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-emerald-500/20 rounded-t-xl">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
                 2
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-emerald-400" />
-                  Prescribed Homeopathic Medicines
+                  <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>Prescribed Homeopathic Medicines</span>
                 </h2>
                 <span className="text-[10px] text-emerald-200/70 hidden sm:inline">
                   {medicines.length} {medicines.length === 1 ? "Remedy" : "Remedies"} selected • Use ↑↓ Arrow keys to preview
@@ -1135,26 +1135,26 @@ export function PrescriptionFormClient({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setShowQuickPrescriber(true)}
-                className="bg-white/10 hover:bg-white/20 text-emerald-200 border-emerald-400/40 font-bold text-xs shadow-sm"
+                className="bg-white/10 hover:bg-white/20 text-emerald-200 border-emerald-400/40 font-bold text-xs shadow-sm h-9 px-3 whitespace-nowrap justify-center"
               >
-                <BookOpen className="h-3.5 w-3.5 mr-1.5 text-emerald-300" />
-                Quick Prescriber
+                <BookOpen className="h-3.5 w-3.5 mr-1.5 text-emerald-300 shrink-0" />
+                <span>Quick Prescriber</span>
               </Button>
               <Button
                 type="button"
                 variant="primary"
                 size="sm"
                 onClick={addMedicineRow}
-                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md"
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-md h-9 px-3 whitespace-nowrap justify-center"
               >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                + Add Medicine
+                <Plus className="h-3.5 w-3.5 mr-1 shrink-0" />
+                <span>Add Medicine</span>
               </Button>
             </div>
           </div>
@@ -1453,22 +1453,22 @@ export function PrescriptionFormClient({
 
         {/* 3. MULTIPLE GENERAL INSTRUCTIONS & DIETARY ADVICE */}
         <Card className="border-amber-200 shadow-md overflow-hidden">
-          <div className="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 p-3.5 text-white flex items-center justify-between border-b border-amber-500/20">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs">
+          <div className="bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 p-3.5 text-white flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">
                 3
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                  <ListPlus className="h-4 w-4 text-amber-400" />
-                  General Patient Advice & Dietary Precautions
+                  <ListPlus className="h-4 w-4 text-amber-400 shrink-0" />
+                  <span>General Patient Advice & Dietary Precautions</span>
                 </h2>
                 <span className="text-[10px] text-amber-200/70 hidden sm:inline">
                   Click any tag below to toggle advice with emojis
                 </span>
               </div>
             </div>
-            <span className="text-[10px] bg-amber-500/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/30">
+            <span className="text-[10px] bg-amber-500/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/30 shrink-0 whitespace-nowrap">
               Clinical Advice
             </span>
           </div>

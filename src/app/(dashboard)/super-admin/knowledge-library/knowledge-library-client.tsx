@@ -141,7 +141,7 @@ export function KnowledgeLibraryClient({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         {[
           { id: "SOURCES", label: `Sources (${sources.length})` },
           { id: "JOBS", label: `Import Queue & History (${initialJobs.length})` },
@@ -151,7 +151,7 @@ export function KnowledgeLibraryClient({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id as any)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap min-h-[38px] transition-colors ${
               activeTab === tab.id
                 ? "bg-slate-900 text-white"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
