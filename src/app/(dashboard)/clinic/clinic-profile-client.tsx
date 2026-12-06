@@ -229,7 +229,7 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
 
         {/* 1. PRESCRIPTION LETTERHEAD BACKGROUND COLOR SELECTOR */}
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
               <Palette className="h-5 w-5 text-indigo-600" />
               1. Prescription Letterhead Background Color
@@ -238,8 +238,8 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
               Choose your preferred light background color for printed prescriptions.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <CardContent className="space-y-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {LETTERHEAD_COLOR_PALETTE.map((swatch) => {
                 const isSelected =
                   resolveLetterheadBackgroundColor(formData.accentColor) === swatch.hex;
@@ -252,23 +252,23 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
                     onClick={() =>
                       setFormData((prev) => ({ ...prev, accentColor: swatch.hex }))
                     }
-                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer min-h-[44px] ${
+                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border-2 transition-all cursor-pointer min-h-[38px] ${
                       isSelected
                         ? "border-[#1E50DE] bg-blue-50/40 shadow-xs"
                         : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
                     <span
-                      className={`h-11 w-11 rounded-full flex items-center justify-center border transition-transform ${
+                      className={`h-6 w-6 rounded-full shrink-0 flex items-center justify-center border transition-transform ${
                         isSelected
                           ? "border-[#1E50DE] ring-2 ring-[#1E50DE]/30 scale-105"
                           : "border-slate-300"
                       }`}
                       style={{ backgroundColor: swatch.hex }}
                     >
-                      {isSelected && <Check className="h-4 w-4 text-slate-900" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-slate-900" />}
                     </span>
-                    <span className="text-xs font-bold text-slate-800">{swatch.name}</span>
+                    <span className="text-xs font-bold text-slate-800 truncate">{swatch.name}</span>
                   </button>
                 );
               })}
