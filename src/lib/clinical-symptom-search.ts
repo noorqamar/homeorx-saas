@@ -28,7 +28,9 @@ export interface ClinicalSymptomOption {
 
 /**
  * Bilingual search & filter for Clinical Symptoms (reuses Phase 1 normalization).
- * Supports English, Urdu, aliases, transliteration, partial text, and category filter.
+ * Supports English, Urdu, aliases, transliteration, partial-word matching,
+ * single-character word-start matching (e.g. "V" -> Vomiting, "C" -> Cough),
+ * and category filtering.
  */
 export function filterClinicalSymptoms(
   options: readonly ClinicalSymptomOption[],
@@ -46,15 +48,26 @@ export function filterClinicalSymptoms(
 
   const normEng = normalizeMedicalEnglish(trimmed);
   const normUrdu = normalizeMedicalUrdu(trimmed);
+  const isSingleChar = normEng.length === 1 && normUrdu.length === 0;
 
   const scored: Array<{ item: ClinicalSymptomOption; score: number }> = [];
 
   for (const item of byCategory) {
     const itemEng = normalizeMedicalEnglish(item.englishName);
+    const itemEngWords = itemEng.split(" ").filter(Boolean);
     const itemUrdu = normalizeMedicalUrdu(item.urduName);
+    const itemUrduWords = itemUrdu.split(" ").filter(Boolean);
+
     const engAliases = normalizeMedicalEnglish(item.englishAliases);
+    const engAliasWords = engAliases.split(" ").filter(Boolean);
     const translit = normalizeMedicalEnglish(item.transliteration);
+    const translitWords = translit.split(" ").filter(Boolean);
     const urAliases = normalizeMedicalUrdu(item.urduAliases);
+    const urAliasWords = urAliases.split(" ").filter(Boolean);
+    const linkedComplaints = (item.linkedComplaintNames || [])
+      .map((n) => normalizeMedicalEnglish(n))
+      .join(" ");
+
     const extra = [
       item.location,
       item.sensation,
@@ -64,27 +77,48 @@ export function filterClinicalSymptoms(
       item.concomitantSymptoms,
       item.timeConditions,
       item.normalizedSearchTerms,
+      linkedComplaints,
     ]
       .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
+      .map((s) => normalizeMedicalEnglish(s))
+      .join(" ");
 
     let score = 0;
-    if (normEng && itemEng === normEng) score = 100;
-    else if (normUrdu && itemUrdu === normUrdu) score = 100;
-    else if (normEng && itemEng.startsWith(normEng)) score = 90;
-    else if (normUrdu && itemUrdu.startsWith(normUrdu)) score = 90;
-    else if (normEng && itemEng.includes(normEng)) score = 75;
-    else if (normUrdu && itemUrdu.includes(normUrdu)) score = 75;
-    else if (
-      normEng &&
-      (engAliases.includes(normEng) ||
-        translit.includes(normEng) ||
-        extra.includes(normEng))
-    ) {
-      score = 65;
-    } else if (normUrdu && urAliases.includes(normUrdu)) {
-      score = 65;
+
+    if (normEng) {
+      if (itemEng === normEng) score = Math.max(score, 100);
+      else if (itemEng.startsWith(normEng)) score = Math.max(score, 92);
+      else if (itemEngWords.some((w) => w.startsWith(normEng)))
+        score = Math.max(score, 85);
+      else if (
+        engAliasWords.some((w) => w.startsWith(normEng)) ||
+        translitWords.some((w) => w.startsWith(normEng))
+      ) {
+        score = Math.max(score, 78);
+      } else if (!isSingleChar && itemEng.includes(normEng)) {
+        score = Math.max(score, 70);
+      } else if (
+        !isSingleChar &&
+        (engAliases.includes(normEng) ||
+          translit.includes(normEng) ||
+          extra.includes(normEng))
+      ) {
+        score = Math.max(score, 60);
+      }
+    }
+
+    if (normUrdu) {
+      if (itemUrdu === normUrdu) score = Math.max(score, 100);
+      else if (itemUrdu.startsWith(normUrdu)) score = Math.max(score, 92);
+      else if (itemUrduWords.some((w) => w.startsWith(normUrdu)))
+        score = Math.max(score, 85);
+      else if (itemUrdu.includes(normUrdu)) score = Math.max(score, 75);
+      else if (
+        urAliasWords.some((w) => w.startsWith(normUrdu)) ||
+        urAliases.includes(normUrdu)
+      ) {
+        score = Math.max(score, 65);
+      }
     }
 
     if (score > 0) {

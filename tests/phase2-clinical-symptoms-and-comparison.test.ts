@@ -479,6 +479,102 @@ async function main() {
     );
   });
 
+  await runTest("6. Live Clinical Symptom Autocomplete: single-char (V, C), partial (Vom, Head, Pain), Urdu, aliases, category filter, & no-results", async () => {
+    const { filterClinicalSymptoms } = await import(
+      "../src/lib/clinical-symptom-search"
+    );
+    const { filterChiefComplaints } = await import("../src/lib/complaint-search");
+    const { getChiefComplaintOptions } = await import(
+      "../src/app/actions/chief-complaints"
+    );
+
+    const sampleSymptoms = [
+      {
+        id: "sym-vomit",
+        englishName: "Vomiting with colic",
+        urduName: "پیٹ کے مروڑ کے ساتھ قے",
+        category: "Nausea and Vomiting",
+        englishAliases: "Emesis with colic",
+        urduAliases: "الٹیاں",
+        transliteration: "qai",
+      },
+      {
+        id: "sym-vertigo",
+        englishName: "Vertigo on rising from bed",
+        urduName: "بستر سے اٹھنے پر چکر آنا",
+        category: "Neurological Complaints",
+      },
+      {
+        id: "sym-cough",
+        englishName: "Teasing cough",
+        urduName: "گدگدی یا خراش پیدا کرنے والی کھانسی",
+        category: "Cough and Throat",
+        urduAliases: "خشک کھانسی",
+        transliteration: "kharash wali khansi",
+      },
+      {
+        id: "sym-head",
+        englishName: "Headache worse from sunlight",
+        urduName: "سر درد (دھوپ سے شدت)",
+        category: "Headache and Migraine",
+        urduAliases: "دردِ سر",
+        transliteration: "sar dard",
+      },
+    ];
+
+    // 1. Single-char "V" -> Vomiting & Vertigo
+    const vMatches = filterClinicalSymptoms(sampleSymptoms, "V");
+    assert.equal(vMatches.length, 2);
+    assert.ok(vMatches.some((s) => s.id === "sym-vomit"));
+    assert.ok(vMatches.some((s) => s.id === "sym-vertigo"));
+
+    // 2. Partial "Vom" -> Vomiting
+    const vomMatches = filterClinicalSymptoms(sampleSymptoms, "Vom");
+    assert.equal(vomMatches[0]?.id, "sym-vomit");
+
+    // 3. Single-char "C" -> word-start match (cough, colic)
+    const cMatches = filterClinicalSymptoms(sampleSymptoms, "C");
+    assert.ok(cMatches.some((s) => s.id === "sym-cough"));
+
+    // 4. Complete English symptom
+    const exactEng = filterClinicalSymptoms(
+      sampleSymptoms,
+      "Headache worse from sunlight"
+    );
+    assert.equal(exactEng[0]?.id, "sym-head");
+
+    // 5. Urdu word ("کھانسی" and "سر")
+    const urduCough = filterClinicalSymptoms(sampleSymptoms, "کھانسی");
+    assert.equal(urduCough[0]?.id, "sym-cough");
+    const urduHead = filterClinicalSymptoms(sampleSymptoms, "سر");
+    assert.equal(urduHead[0]?.id, "sym-head");
+
+    // 6. Urdu alias ("الٹیاں") & transliteration ("sar dard")
+    const urduAlias = filterClinicalSymptoms(sampleSymptoms, "الٹیاں");
+    assert.equal(urduAlias[0]?.id, "sym-vomit");
+    const translit = filterClinicalSymptoms(sampleSymptoms, "sar dard");
+    assert.equal(translit[0]?.id, "sym-head");
+
+    // 7. Category filtering
+    const catFiltered = filterClinicalSymptoms(
+      sampleSymptoms,
+      "V",
+      "Neurological Complaints"
+    );
+    assert.equal(catFiltered.length, 1);
+    assert.equal(catFiltered[0]?.id, "sym-vertigo");
+
+    // 8. No results state
+    const none = filterClinicalSymptoms(sampleSymptoms, "ZzzNonExistentSymptom");
+    assert.equal(none.length, 0);
+
+    // 9. Existing Chief Complaints autocomplete still works
+    __setTestSessionToken(docAToken);
+    const ccOptions = await getChiefComplaintOptions();
+    const ccMatches = filterChiefComplaints(ccOptions, "Head");
+    assert.ok(ccMatches.some((c) => c.name === "Headache"));
+  });
+
   __setTestSessionToken(null);
   await db.$disconnect();
   await pgServer.stop();
