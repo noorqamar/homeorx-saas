@@ -172,12 +172,17 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 2. Allow static assets immediately
+  // 2. Allow static assets immediately (never bypass /api/ routes)
+  const isStaticFile =
+    !pathname.startsWith("/api/") &&
+    /\.(png|jpe?g|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|eot|txt|xml|json|webmanifest)$/i.test(
+      pathname
+    );
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/static") ||
     pathname.startsWith("/images") ||
-    pathname.includes(".")
+    isStaticFile
   ) {
     return NextResponse.next();
   }

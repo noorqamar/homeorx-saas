@@ -41,7 +41,9 @@ const securityHeaders = [
       "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://maps.google.com",
       "object-src 'none'",
       "base-uri 'self'",
+      "frame-ancestors 'self'",
       "form-action 'self' https://wa.me",
+      "upgrade-insecure-requests",
     ].join("; "),
   },
 ];

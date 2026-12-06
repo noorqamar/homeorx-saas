@@ -24,12 +24,14 @@ export async function GET(
       return NextResponse.json({ error: "Document not found." }, { status: 404 });
     }
 
+    const safeFileName = doc.originalFileName.replace(/[\r\n"\\]/g, "_");
     const bytes = Buffer.from(doc.fileDataBase64, "base64");
     return new NextResponse(bytes, {
       status: 200,
       headers: {
         "Content-Type": doc.mimeType,
-        "Content-Disposition": `inline; filename="${doc.originalFileName.replace(/"/g, "")}"`,
+        "Content-Disposition": `inline; filename="${safeFileName}"`,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },
     });
