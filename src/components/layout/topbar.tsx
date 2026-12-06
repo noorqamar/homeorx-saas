@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Search,
   Plus,
@@ -12,6 +12,7 @@ import {
   Menu,
   Calendar,
   Loader2,
+  FilePlus2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getCurrentDoctor } from "@/app/actions/auth";
@@ -27,6 +28,8 @@ export function Topbar({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileQuickAddOpen, setMobileQuickAddOpen] = useState(false);
+  const quickAddRef = useRef<HTMLDivElement>(null);
   const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -56,6 +59,26 @@ export function Topbar({
       window.removeEventListener("homeorx:clinic-profile-updated", handleProfileUpdated);
     };
   }, [initialDoctor]);
+
+  useEffect(() => {
+    if (!mobileQuickAddOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (quickAddRef.current && !quickAddRef.current.contains(e.target as Node)) {
+        setMobileQuickAddOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileQuickAddOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [mobileQuickAddOpen]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,14 +181,56 @@ export function Topbar({
             </Button>
           </Link>
 
-          <Link href="/prescriptions/new">
+          {/* Mobile Quick-Add Menu (+ Rx -> Add Prescription / Add Patient) */}
+          <div ref={quickAddRef} className="relative md:hidden">
+            <Button
+              type="button"
+              size="sm"
+              aria-haspopup="menu"
+              aria-expanded={mobileQuickAddOpen}
+              aria-label="Add Prescription or Patient"
+              onClick={() => setMobileQuickAddOpen((v) => !v)}
+              className="min-h-[44px] h-10 px-3 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              <span>Rx</span>
+            </Button>
+
+            {mobileQuickAddOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
+              >
+                <Link
+                  href="/prescriptions/new"
+                  role="menuitem"
+                  onClick={() => setMobileQuickAddOpen(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold text-[#2B3674] hover:bg-blue-50 hover:text-[#1E50DE] transition-colors"
+                >
+                  <FilePlus2 className="h-4 w-4 text-[#1E50DE] shrink-0" />
+                  <span>Add Prescription</span>
+                </Link>
+                <Link
+                  href="/patients/new"
+                  role="menuitem"
+                  onClick={() => setMobileQuickAddOpen(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold text-[#2B3674] hover:bg-blue-50 hover:text-[#1E50DE] transition-colors border-t border-slate-100"
+                >
+                  <UserPlus className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Add Patient</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Direct New Prescription Button */}
+          <Link href="/prescriptions/new" className="hidden md:inline-block">
             <Button
               size="sm"
-              className="min-h-[44px] sm:min-h-0 h-10 px-3 sm:px-4 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
+              className="h-10 px-4 rounded-2xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-sm shadow-[0_4px_16px_rgba(30,80,222,0.35)] transition-all"
             >
-              <Plus className="h-4 w-4 sm:mr-1.5" />
-              <span className="hidden sm:inline">New Prescription</span>
-              <span className="sm:hidden">Rx</span>
+              <Plus className="h-4 w-4 mr-1.5" />
+              <span>New Prescription</span>
             </Button>
           </Link>
 
