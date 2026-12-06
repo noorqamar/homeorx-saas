@@ -127,12 +127,18 @@ export async function POST(request: NextRequest) {
         : null,
     });
   } catch (err: any) {
-    const msg = err?.message || "Document upload failed.";
+    const msg = err?.message || "";
     const status = msg.startsWith("UNAUTHORIZED")
       ? 401
       : msg.startsWith("FORBIDDEN")
       ? 403
       : 500;
-    return NextResponse.json({ error: msg }, { status });
+    if (status === 500) {
+      console.error("[API /admin/knowledge-library/upload] Error:", msg);
+    }
+    return NextResponse.json(
+      { error: status === 500 ? "Document upload failed." : msg },
+      { status }
+    );
   }
 }

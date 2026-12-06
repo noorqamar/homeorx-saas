@@ -49,7 +49,11 @@ export function sanitizeSvgContent(svgText: string): { valid: true } | { valid: 
   if (
     lower.includes("<script") ||
     lower.includes("javascript:") ||
+    lower.includes("data:text/html") ||
     lower.includes("<foreignobject") ||
+    lower.includes("<iframe") ||
+    lower.includes("<object") ||
+    lower.includes("<embed") ||
     /\bon[a-z]+\s*=/.test(lower)
   ) {
     return {
@@ -61,6 +65,43 @@ export function sanitizeSvgContent(svgText: string): { valid: true } | { valid: 
     return { valid: false, error: "Invalid SVG image file." };
   }
   return { valid: true };
+}
+
+/**
+ * Verifies actual file magic bytes against declared MIME type to prevent MIME-spoofed uploads.
+ */
+export function validateImageMagicBytes(
+  buffer: Buffer,
+  normalizedMime: string
+): { valid: true } | { valid: false; error: string } {
+  if (normalizedMime === "image/png") {
+    const isPng =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a;
+    return isPng ? { valid: true } : { valid: false, error: "Invalid PNG file signature." };
+  }
+
+  if (normalizedMime === "image/jpeg") {
+    const isJpeg =
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+    return isJpeg ? { valid: true } : { valid: false, error: "Invalid JPEG file signature." };
+  }
+
+  if (normalizedMime === "image/svg+xml") {
+    return sanitizeSvgContent(buffer.toString("utf8"));
+  }
+
+  return { valid: false, error: "Unsupported image format." };
 }
 
 export function bufferToDataUrl(buffer: Buffer, mimeType: string): string {

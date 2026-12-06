@@ -36,12 +36,18 @@ export async function GET(
       },
     });
   } catch (err: any) {
-    const msg = err?.message || "Forbidden";
+    const msg = err?.message || "";
     const status = msg.startsWith("UNAUTHORIZED")
       ? 401
       : msg.startsWith("FORBIDDEN")
       ? 403
       : 500;
-    return NextResponse.json({ error: msg }, { status });
+    if (status === 500) {
+      console.error("[API /admin/knowledge-library/documents] Error:", msg);
+    }
+    return NextResponse.json(
+      { error: status === 500 ? "Unable to retrieve document." : msg },
+      { status }
+    );
   }
 }

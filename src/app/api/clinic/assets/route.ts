@@ -5,8 +5,8 @@ import { getTenantContext } from "@/lib/tenant";
 import { assertSameOriginRequest } from "@/lib/rbac";
 import {
   bufferToDataUrl,
-  sanitizeSvgContent,
   validateClinicAssetFile,
+  validateImageMagicBytes,
   type ClinicAssetType,
 } from "@/lib/asset-validation";
 
@@ -56,11 +56,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: check.error }, { status: 400 });
     }
 
-    if (check.normalizedMime === "image/svg+xml") {
-      const svgCheck = sanitizeSvgContent(buffer.toString("utf8"));
-      if (!svgCheck.valid) {
-        return NextResponse.json({ error: svgCheck.error }, { status: 400 });
-      }
+    const magicCheck = validateImageMagicBytes(buffer, check.normalizedMime);
+    if (!magicCheck.valid) {
+      return NextResponse.json({ error: magicCheck.error }, { status: 400 });
     }
 
     const dataUrl = bufferToDataUrl(buffer, check.normalizedMime);
@@ -85,13 +83,19 @@ export async function POST(request: NextRequest) {
       url: dataUrl,
     });
   } catch (err: any) {
-    const msg = err?.message || "Failed to upload clinic asset.";
+    const msg = err?.message || "";
     const status = msg.startsWith("UNAUTHORIZED")
       ? 401
       : msg.startsWith("FORBIDDEN")
       ? 403
       : 500;
-    return NextResponse.json({ error: msg }, { status });
+    if (status === 500) {
+      console.error("[API /clinic/assets POST] Error:", msg);
+    }
+    return NextResponse.json(
+      { error: status === 500 ? "Failed to upload clinic asset." : msg },
+      { status }
+    );
   }
 }
 
@@ -129,12 +133,18 @@ export async function DELETE(request: NextRequest) {
     revalidateBrandingPaths();
     return NextResponse.json({ success: true, assetType: assetTypeRaw });
   } catch (err: any) {
-    const msg = err?.message || "Failed to remove clinic asset.";
+    const msg = err?.message || "";
     const status = msg.startsWith("UNAUTHORIZED")
       ? 401
       : msg.startsWith("FORBIDDEN")
       ? 403
       : 500;
-    return NextResponse.json({ error: msg }, { status });
+    if (status === 500) {
+      console.error("[API /clinic/assets DELETE] Error:", msg);
+    }
+    return NextResponse.json(
+      { error: status === 500 ? "Failed to remove clinic asset." : msg },
+      { status }
+    );
   }
 }
