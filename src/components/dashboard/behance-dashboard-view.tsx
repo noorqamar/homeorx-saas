@@ -467,22 +467,21 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
       </div>
 
-      {/* ================= SECOND ROW: Patients Review, Appointment Request, Calendar ================= */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-6 items-stretch">
-        {/* CARD 4: Patients Review (4 Cols, or 6 Cols when no pending Appointment Requests) */}
-        <div className={`${requests.length > 0 ? "xl:col-span-4" : "xl:col-span-6"} bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all`}>
+      {/* ================= SECOND ROW: Patients Review, Recent Prescriptions (Center), Calendar ================= */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-stretch">
+        {/* CARD 4: Patients Review (4 Cols, compact) */}
+        <div className="xl:col-span-4 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1.5">
               <h2 className="text-base font-bold text-[#2B3674]">Patients Review</h2>
               <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
                 ★ 4.9 Score
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 mb-6">مریضوں کا تاثر اور اطمینان</p>
+            <p className="text-[11px] text-slate-400 mb-4">مریضوں کا تاثر اور اطمینان</p>
 
-            {/* Horizontal Review Progress Bars with Glowing Bright Colors */}
-            <div className="space-y-4">
-              {/* Excellent - Royal Blue */}
+            {/* Horizontal Review Progress Bars */}
+            <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <span className="w-16 text-xs font-semibold text-slate-600">Excellent</span>
                 <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -490,7 +489,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                 </div>
               </div>
 
-              {/* Great - Emerald Green */}
               <div className="flex items-center gap-3">
                 <span className="w-16 text-xs font-semibold text-slate-600">Great</span>
                 <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -498,7 +496,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                 </div>
               </div>
 
-              {/* Good - Warm Orange */}
               <div className="flex items-center gap-3">
                 <span className="w-16 text-xs font-semibold text-slate-600">Good</span>
                 <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -506,7 +503,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                 </div>
               </div>
 
-              {/* Average - Cyan */}
               <div className="flex items-center gap-3">
                 <span className="w-16 text-xs font-semibold text-slate-600">Avarage</span>
                 <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -516,96 +512,109 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+          <div className="pt-4 mt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
             <span>Overall Clinical Satisfaction</span>
             <span className="font-extrabold text-[#1E50DE]">{stats.patientsReview.positiveRate}</span>
           </div>
         </div>
 
-        {/* CARD 5: Appointment Request (Hidden completely when there are no real pending requests) */}
-        {requests.length > 0 && (
-        <div className="xl:col-span-4 bg-[#EDF2FE] rounded-[28px] p-6 sm:p-7 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-[#2B3674]">Appointment Requast</h2>
-                <p className="text-[11px] text-slate-500">نئی درخواستیں اور کلینیکل ٹوکن</p>
+        {/* CARD 5 (CENTER): Recent Prescriptions (4 Cols) */}
+        <div className="xl:col-span-4 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <h2 className="text-base font-bold text-[#2B3674] flex items-center gap-1.5 truncate">
+                <FileText className="h-4 w-4 text-[#1E50DE] shrink-0" />
+                <span>Recent Prescriptions</span>
+              </h2>
+              <Link
+                href="/prescriptions"
+                className="text-[11px] font-bold text-[#1E50DE] hover:underline shrink-0 inline-flex items-center gap-0.5"
+              >
+                View All
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
+            <p className="text-[11px] text-slate-400 mb-3">جاری کردہ نسخہ جات</p>
+
+            {stats.recentPrescriptions.length === 0 ? (
+              <div className="py-6 text-center text-slate-400 space-y-2.5">
+                <FileText className="h-8 w-8 mx-auto text-slate-300" />
+                <p className="text-xs font-semibold">No prescriptions issued yet.</p>
+                <Link href="/prescriptions/new">
+                  <Button size="sm" className="bg-[#1E50DE] hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
+                    + Create First Prescription
+                  </Button>
+                </Link>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1E50DE] text-[10px] font-bold shadow-xs">
-                {pendingCount} Pending
-              </span>
-            </div>
-
-            {/* Request Rows with 3 Actions */}
-            <div className="divide-y divide-blue-200/40">
-              {requests.map((req, idx) => (
-                <div key={req.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`h-10 w-10 rounded-full bg-gradient-to-tr ${
-                        avatarGradients[(idx + 2) % avatarGradients.length]
-                      } text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white`}
-                    >
-                      {req.name.charAt(0)}
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-[250px] overflow-y-auto pr-1">
+                {stats.recentPrescriptions.slice(0, 4).map((rx) => (
+                  <div key={rx.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="font-mono font-extrabold text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-[#1E50DE] border border-blue-100 shrink-0">
+                          {rx.prescriptionNumber}
+                        </span>
+                        <Link
+                          href={`/patients/${rx.patient?.id}`}
+                          className="font-bold text-[#2B3674] hover:text-[#1E50DE] text-xs truncate"
+                        >
+                          {rx.patient?.name}
+                        </Link>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Link
+                          href={`/prescriptions/${rx.id}/print`}
+                          title="Print A4"
+                          className="h-7 px-2 rounded-lg bg-[#1E50DE] hover:bg-blue-700 text-white text-[10px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>Print</span>
+                        </Link>
+                        <Link
+                          href={`/prescriptions/${rx.id}`}
+                          title="View Details"
+                          className="h-7 px-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[10px] font-bold inline-flex items-center"
+                        >
+                          View
+                        </Link>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#2B3674] truncate">{req.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{req.condition}</p>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      {rx.items.slice(0, 3).map((item: any, idx: number) => (
+                        <span
+                          key={idx}
+                          className="px-1.5 py-0.5 rounded bg-[#F4F7FC] text-slate-600 text-[10px] font-semibold border border-slate-200/70"
+                        >
+                          {item.medicineName}{" "}
+                          <strong className="text-[#1E50DE] font-bold">{item.potency}</strong>
+                        </span>
+                      ))}
+                      {rx.items.length > 3 && (
+                        <span className="text-[10px] text-slate-400 font-semibold">
+                          +{rx.items.length - 3} more
+                        </span>
+                      )}
                     </div>
                   </div>
-
-                  {/* 3 Action Buttons: Green Checkmark, Red X, Blue Chat */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={processingRequestId === req.id}
-                      onClick={() => handleApproveRequest(req.id, req.patientId)}
-                      title="Accept & Start Consultation"
-                      className="h-8 w-8 rounded-xl bg-[#D1FAE5] text-[#059669] hover:bg-[#A7F3D0] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
-                    >
-                      <Check className="h-4 w-4 stroke-[3]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={processingRequestId === req.id}
-                      onClick={() => handleDismissRequest(req.id)}
-                      title="Reject"
-                      className="h-8 w-8 rounded-xl bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FECACA] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
-                    >
-                      <X className="h-4 w-4 stroke-[3]" />
-                    </button>
-
-                    {req.patientId && (
-                      <Link
-                        href={`/prescriptions/new?patientId=${req.patientId}`}
-                        title="Quick Prescription"
-                        className="h-8 w-8 rounded-xl bg-[#DBEAFE] text-[#1E50DE] hover:bg-[#BFDBFE] flex items-center justify-center transition-colors shadow-xs"
-                      >
-                        <MessageSquare className="h-4 w-4" />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="pt-4 border-t border-blue-200/40 text-center">
-            <Link
-              href="/patients"
-              className="text-xs font-bold text-[#1E50DE] hover:underline inline-flex items-center gap-1"
-            >
-              See All →
+          <div className="pt-4 mt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Latest A4 Prescriptions</span>
+            <Link href="/prescriptions/new" className="font-bold text-[#1E50DE] hover:underline">
+              + New Prescription
             </Link>
           </div>
         </div>
-        )}
 
-        {/* CARD 6: Interactive Calendar (4 Cols, or 6 Cols when no pending Appointment Requests) */}
-        <div className={`${requests.length > 0 ? "xl:col-span-4" : "xl:col-span-6"} bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all`}>
+        {/* CARD 6: Interactive Calendar (4 Cols, compact) */}
+        <div className="xl:col-span-4 md:col-span-2 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold text-[#2B3674]">Calander</h2>
               <div className="flex items-center gap-1">
                 <button
@@ -615,7 +624,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="text-xs font-bold text-[#2B3674] min-w-[110px] text-center">
+                <span className="text-xs font-bold text-[#2B3674] min-w-[100px] text-center">
                   {monthName} - {year}
                 </span>
                 <button
@@ -629,7 +638,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
 
             {/* Days of week header matching Behance: Sa Su Mo Tu We Th Fr */}
-            <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 mb-2">
+            <div className="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 mb-1.5">
               <span>Sa</span>
               <span>Su</span>
               <span>Mo</span>
@@ -640,16 +649,16 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
 
             {/* Calendar Cells Grid */}
-            <div className="grid grid-cols-7 gap-y-2 text-center text-xs font-semibold">
+            <div className="grid grid-cols-7 gap-y-1 text-center text-[11px] font-semibold">
               {calendarCells.map((day, idx) => {
                 if (!day) {
-                  return <span key={`empty-${idx}`} className="h-8" />;
+                  return <span key={`empty-${idx}`} className="h-7" />;
                 }
                 const active = isToday(day);
                 return (
                   <div key={day} className="flex items-center justify-center">
                     <span
-                      className={`h-8 w-8 flex items-center justify-center rounded-full transition-all ${
+                      className={`h-7 w-7 flex items-center justify-center rounded-full transition-all ${
                         active
                           ? "bg-[#1E50DE] text-white font-bold shadow-[0_4px_14px_rgba(30,80,222,0.45)] scale-105"
                           : "text-slate-600 hover:bg-blue-50/60"
@@ -663,12 +672,90 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+          <div className="pt-3 mt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
             <span>Clinical Appointments Marked</span>
             <span className="text-[#1E50DE] font-bold">5 Dates</span>
           </div>
         </div>
       </div>
+
+      {/* Pending Appointment Requests (shown below row 2 only when requests exist) */}
+      {requests.length > 0 && (
+        <div className="bg-[#EDF2FE] rounded-[28px] p-5 sm:p-6 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)]">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-base font-bold text-[#2B3674]">Appointment Request</h2>
+              <p className="text-[11px] text-slate-500">نئی درخواستیں اور کلینیکل ٹوکن</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1E50DE] text-[10px] font-bold shadow-xs">
+                {pendingCount} Pending
+              </span>
+              <Link
+                href="/patients"
+                className="text-xs font-bold text-[#1E50DE] hover:underline inline-flex items-center gap-1"
+              >
+                See All →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {requests.map((req, idx) => (
+              <div
+                key={req.id}
+                className="p-3 rounded-2xl bg-white/80 border border-blue-200/50 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`h-9 w-9 rounded-full bg-gradient-to-tr ${
+                      avatarGradients[(idx + 2) % avatarGradients.length]
+                    } text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs ring-1 ring-white`}
+                  >
+                    {req.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#2B3674] truncate">{req.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{req.condition}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={processingRequestId === req.id}
+                    onClick={() => handleApproveRequest(req.id, req.patientId)}
+                    title="Accept & Start Consultation"
+                    className="h-8 w-8 rounded-xl bg-[#D1FAE5] text-[#059669] hover:bg-[#A7F3D0] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
+                  >
+                    <Check className="h-4 w-4 stroke-[3]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={processingRequestId === req.id}
+                    onClick={() => handleDismissRequest(req.id)}
+                    title="Reject"
+                    className="h-8 w-8 rounded-xl bg-[#FEE2E2] text-[#DC2626] hover:bg-[#FECACA] disabled:opacity-50 flex items-center justify-center transition-colors shadow-xs"
+                  >
+                    <X className="h-4 w-4 stroke-[3]" />
+                  </button>
+
+                  {req.patientId && (
+                    <Link
+                      href={`/prescriptions/new?patientId=${req.patientId}`}
+                      title="Quick Prescription"
+                      className="h-8 w-8 rounded-xl bg-[#DBEAFE] text-[#1E50DE] hover:bg-[#BFDBFE] flex items-center justify-center transition-colors shadow-xs"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ================= HOMERX CLINICAL POWER FEATURES ================= */}
       {/* 4 Clinical Fast Launchpad Cards */}
@@ -792,107 +879,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
       </div>
 
-      {/* ================= RECENT PRESCRIPTIONS WITH REMEDY BADGES & 1-CLICK A4 PRINT ================= */}
-      <div className="space-y-4 pt-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-[#2B3674] flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#1E50DE]" />
-              Recent Prescriptions & Clinical Formulations (جاری کردہ نسخہ جات)
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Direct single-page A4 PDF printing, potencies, dosages, and patient details.
-            </p>
-          </div>
-          <Link href="/prescriptions">
-            <Button variant="ghost" size="sm" className="text-xs font-bold text-[#1E50DE] hover:bg-blue-50 rounded-xl">
-              View All Prescriptions
-              <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
-            </Button>
-          </Link>
-        </div>
-
-        <div className="bg-white rounded-[28px] border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] overflow-hidden">
-          {stats.recentPrescriptions.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 space-y-3">
-              <FileText className="h-10 w-10 mx-auto text-slate-300" />
-              <p className="text-sm font-semibold">No prescriptions issued yet.</p>
-              <Link href="/prescriptions/new">
-                <Button className="bg-[#1E50DE] hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
-                  + Create First Prescription
-                </Button>
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {stats.recentPrescriptions.map((rx) => (
-                <div
-                  key={rx.id}
-                  className="p-5 sm:p-6 hover:bg-blue-50/30 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-2 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-extrabold text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E50DE] border border-blue-100">
-                        {rx.prescriptionNumber}
-                      </span>
-                      <span className="text-xs text-slate-300">•</span>
-                      <span className="text-xs text-slate-400 flex items-center gap-1 font-medium">
-                        <Clock className="h-3 w-3 text-slate-400" />
-                        {formatDate(rx.prescriptionDate)}
-                      </span>
-                    </div>
-
-                    <div>
-                      <Link
-                        href={`/patients/${rx.patient?.id}`}
-                        className="font-extrabold text-[#2B3674] hover:text-[#1E50DE] transition-colors text-sm inline-block"
-                      >
-                        {rx.patient?.name}
-                      </Link>
-                      <span className="text-xs text-slate-400 ml-2 font-medium">
-                        ({rx.patient?.gender}, {rx.patient?.age || "—"} yrs)
-                      </span>
-                    </div>
-
-                    {/* Prescribed Remedies with Potencies Badges */}
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {rx.items.map((item: any, idx: number) => (
-                        <span
-                          key={idx}
-                          className="px-2.5 py-0.5 rounded-lg bg-[#F4F7FC] text-slate-600 text-xs font-bold border border-slate-200/80"
-                        >
-                          {item.medicineName} <strong className="text-[#1E50DE] font-black">{item.potency}</strong>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-stretch sm:self-end md:self-center">
-                    <Link href={`/prescriptions/${rx.id}/print`}>
-                      <Button
-                        size="sm"
-                        className="rounded-xl bg-[#1E50DE] hover:bg-blue-700 text-white font-bold text-xs shadow-[0_4px_12px_rgba(30,80,222,0.3)] flex items-center gap-1.5 h-9 px-3.5"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                        <span>Print A4</span>
-                      </Button>
-                    </Link>
-                    <Link href={`/prescriptions/${rx.id}`}>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs h-9 px-3.5"
-                      >
-                        <span>View Details</span>
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
