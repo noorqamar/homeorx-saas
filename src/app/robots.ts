@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
           "/repertory",
           "/clinic",
           "/settings",
-          "/login",
+          "/super-admin",
           "/register",
           "/setup-super-admin",
           "/api/",

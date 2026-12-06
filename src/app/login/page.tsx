@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { startAuthentication } from "@simplewebauthn/browser";
 import {
   signInWithGoogleRedirect,
@@ -397,13 +398,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-[#070F1E] text-slate-800 flex items-center justify-center selection:bg-blue-500 selection:text-white">
+    <main className="min-h-screen relative overflow-x-hidden bg-[#070F1E] text-slate-800 flex items-center justify-center selection:bg-blue-500 selection:text-white">
       {/* Architectural Clinical Hospital Backdrop */}
       <div className="fixed inset-0 z-0 pointer-events-none">
-        <img
+        <Image
           src="/images/clinic-bg.jpg"
           alt="Modern Hospital Clinic Interior"
-          className="w-full h-full object-cover object-center filter brightness-[0.72] contrast-[1.15]"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center filter brightness-[0.72] contrast-[1.15]"
         />
         <div className="absolute inset-0 bg-gradient-to-tr from-[#050C1A]/95 via-[#091832]/88 to-[#0E284E]/82 backdrop-blur-[2px]" />
         <div className="absolute top-1/4 -left-20 w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[130px] pointer-events-none" />
@@ -435,10 +439,13 @@ export default function LoginPage() {
             {/* Doctor Showcase Visual Card */}
             <div className="relative rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-white/5 backdrop-blur-xl group max-w-xl">
               <div className="relative h-60 xl:h-68 w-full overflow-hidden">
-                <img
+                <Image
                   src="/images/doctor-consultation.jpg"
                   alt="HomeoRx Clinical Doctor Consultation"
-                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700 filter brightness-95"
+                  fill
+                  priority
+                  sizes="(min-width: 1280px) 576px, (min-width: 1024px) 50vw, 100vw"
+                  className="object-cover object-top group-hover:scale-105 transition-transform duration-700 filter brightness-95"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#060D1A]/95 via-[#060D1A]/40 to-transparent" />
 
@@ -511,9 +518,9 @@ export default function LoginPage() {
               <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-gradient-to-tr from-[#1E50DE] to-blue-500 text-white shadow-xl shadow-blue-500/25 mb-1">
                 <HeartPulse className="h-7 w-7" />
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white">
+              <p className="text-2xl font-extrabold tracking-tight text-white">
                 Homeo<span className="text-sky-400">Rx</span> Clinical Suite
-              </h1>
+              </p>
             </div>
 
             <div className="bg-white/95 backdrop-blur-2xl rounded-[32px] p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.4)] border border-white/80 space-y-5">
@@ -885,6 +892,6 @@ export default function LoginPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

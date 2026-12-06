@@ -19,6 +19,7 @@ import {
   Crown,
   HeartPulse,
   Layers,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getCurrentDoctor } from "@/app/actions/auth";
@@ -54,6 +55,11 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [doctorInfo, setDoctorInfo] = useState<any>(initialDoctor);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   useEffect(() => {
     if (initialDoctor) {
@@ -167,17 +173,25 @@ export function Sidebar({
           {navigationItems
             .filter((item) => !item.adminOnly || isSuperAdmin)
             .map((item) => {
-              const isActive =
+              const isCurrent =
                 item.href === "/"
                   ? pathname === "/"
                   : pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
+              const isPending = pendingHref === item.href && !isCurrent;
+              const isActive = pendingHref ? pendingHref === item.href : isCurrent;
               const Icon = item.icon;
 
               return (
                 <Link
                   key={item.name}
                   href={item.href}
-                  onClick={onClose}
+                  prefetch={true}
+                  onClick={() => {
+                    if (item.href !== pathname) {
+                      setPendingHref(item.href);
+                    }
+                    onClose?.();
+                  }}
                   className={cn(
                     "flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[13.5px] font-semibold transition-all group min-h-[44px]",
                     isActive
@@ -186,15 +200,19 @@ export function Sidebar({
                     item.highlight && !isActive && "text-[#1E50DE]"
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "h-4.5 w-4.5 transition-colors shrink-0",
-                      isActive
-                        ? "text-[#1E50DE]"
-                        : "text-slate-400 group-hover:text-[#1E50DE]",
-                      item.highlight && !isActive && "text-[#1E50DE]"
-                    )}
-                  />
+                  {isPending ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin text-[#1E50DE] shrink-0" />
+                  ) : (
+                    <Icon
+                      className={cn(
+                        "h-4.5 w-4.5 transition-colors shrink-0",
+                        isActive
+                          ? "text-[#1E50DE]"
+                          : "text-slate-400 group-hover:text-[#1E50DE]",
+                        item.highlight && !isActive && "text-[#1E50DE]"
+                      )}
+                    />
+                  )}
                   <span className="truncate">{item.name}</span>
                 </Link>
               );
