@@ -11,7 +11,6 @@ import {
   FileText,
   Clock,
   Sparkles,
-  BookOpen,
   Printer,
   Check,
   X,
@@ -20,8 +19,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowUpRight,
-  Stethoscope,
-  Pill,
   Users,
   HeartPulse,
 } from "lucide-react";
@@ -157,7 +154,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
       {/* Top Row: Patients Summary Donut, Today Appointment, Next Patient Details */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-6 items-stretch">
         {/* CARD 1: Patients Summary Donut (4 Cols) */}
-        <div className="xl:col-span-4 bg-white rounded-[28px] p-6 sm:p-7 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        <div className="xl:col-span-4 xl:h-[380px] bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div>
             <h2 className="text-base font-bold text-[#2B3674]">
               Patients Summary {stats.currentMonthYear}
@@ -166,8 +163,8 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
           </div>
 
           {/* Clean Donut Chart (SVG) */}
-          <div className="my-6 flex items-center justify-center relative">
-            <svg className="w-52 h-52 -rotate-90" viewBox="0 0 100 100">
+          <div className="my-3 flex items-center justify-center relative">
+            <svg className="w-44 h-44 -rotate-90" viewBox="0 0 100 100">
               {/* Background circle track */}
               <circle
                 cx="50"
@@ -256,7 +253,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
 
         {/* CARD 2: Today Appointment (Soft Tinted Blue Card #EDF2FE - 4 Cols) */}
-        <div className="xl:col-span-4 bg-[#EDF2FE] rounded-[28px] p-6 sm:p-7 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between">
+        <div className="xl:col-span-4 xl:h-[380px] bg-[#EDF2FE] rounded-[28px] p-5 sm:p-6 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between overflow-hidden">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -350,7 +347,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
 
         {/* CARD 3: Next Patient Details (Deep Clinical Inspection - 4 Cols) */}
-        <div className="xl:col-span-4 bg-[#EDF2FE] rounded-[28px] p-6 sm:p-7 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between">
+        <div className="xl:col-span-4 xl:h-[380px] bg-[#EDF2FE] rounded-[28px] p-5 sm:p-6 border border-[#DCE6FC] shadow-[0_10px_35px_rgba(30,80,222,0.04)] flex flex-col justify-between overflow-hidden">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-[#2B3674]">Next Patient Details</h2>
@@ -470,7 +467,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
       {/* ================= SECOND ROW: Patients Review, Recent Prescriptions (Center), Calendar ================= */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-stretch">
         {/* CARD 4: Patients Review (4 Cols, compact) */}
-        <div className="xl:col-span-4 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        <div className="xl:col-span-4 xl:h-[380px] bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <h2 className="text-base font-bold text-[#2B3674]">Patients Review</h2>
@@ -519,7 +516,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
 
         {/* CARD 5 (CENTER): Recent Prescriptions (4 Cols) */}
-        <div className="xl:col-span-4 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        <div className="xl:col-span-4 xl:h-[380px] bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <h2 className="text-base font-bold text-[#2B3674] flex items-center gap-1.5 truncate">
@@ -612,7 +609,7 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
         </div>
 
         {/* CARD 6: Interactive Calendar (4 Cols, compact) */}
-        <div className="xl:col-span-4 md:col-span-2 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
+        <div className="xl:col-span-4 xl:h-[380px] md:col-span-2 bg-white rounded-[28px] p-5 sm:p-6 border border-white shadow-[0_10px_35px_rgba(30,80,222,0.06)] flex flex-col justify-between hover:shadow-[0_15px_40px_rgba(30,80,222,0.1)] transition-all">
           <div>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold text-[#2B3674]">Calander</h2>
@@ -756,128 +753,6 @@ export function BehanceDashboardView({ stats }: { stats: BehanceDashboardViewPro
           </div>
         </div>
       )}
-
-      {/* ================= HOMERX CLINICAL POWER FEATURES ================= */}
-      {/* 4 Clinical Fast Launchpad Cards */}
-      <div className="space-y-4 pt-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-[#2B3674] flex items-center gap-2">
-              <Stethoscope className="h-5 w-5 text-[#1E50DE]" />
-              Homeopathic Clinical Engine & Tools (ہومیوپیتھک ٹولز)
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">
-              Access the 780+ remedies encyclopedia, Boenninghausen & Kent repertory, and clinic letterhead system.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Tool 1: 780+ Master Remedies */}
-          <Link
-            href="/medicines"
-            className="group bg-white rounded-[24px] p-5 border border-white shadow-[0_8px_25px_rgba(30,80,222,0.05)] hover:shadow-[0_12px_35px_rgba(30,80,222,0.12)] transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="h-11 w-11 rounded-2xl bg-blue-50 text-[#1E50DE] flex items-center justify-center font-black group-hover:scale-105 transition-transform shadow-xs">
-                <Pill className="h-5 w-5" />
-              </div>
-              <span className="text-xs font-bold text-[#1E50DE] bg-blue-50 px-2.5 py-0.5 rounded-full">
-                780+ Remedies
-              </span>
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-[#2B3674] group-hover:text-[#1E50DE] transition-colors">
-                Master Remedies Database
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-1 font-medium">
-                Polychrests, Nosodes, Sarcodes & Mother Tinctures with real-time arrow search.
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-[#1E50DE] mt-3 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Explore Remedies →
-            </span>
-          </Link>
-
-          {/* Tool 2: Repertory Rubrics */}
-          <Link
-            href="/repertory"
-            className="group bg-white rounded-[24px] p-5 border border-white shadow-[0_8px_25px_rgba(30,80,222,0.05)] hover:shadow-[0_12px_35px_rgba(16,185,129,0.12)] transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="h-11 w-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black group-hover:scale-105 transition-transform shadow-xs">
-                <BookOpen className="h-5 w-5" />
-              </div>
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                Repertory
-              </span>
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-[#2B3674] group-hover:text-emerald-700 transition-colors">
-                Repertory Rubrics Navigator
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-1 font-medium">
-                Boenninghausen & Kent repertorial grading for precise homeopathic similimum matching.
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-emerald-600 mt-3 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Search Rubrics →
-            </span>
-          </Link>
-
-          {/* Tool 3: Single-Page A4 Letterhead Engine */}
-          <Link
-            href="/clinic"
-            className="group bg-white rounded-[24px] p-5 border border-white shadow-[0_8px_25px_rgba(30,80,222,0.05)] hover:shadow-[0_12px_35px_rgba(168,85,247,0.12)] transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="h-11 w-11 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-black group-hover:scale-105 transition-transform shadow-xs">
-                <Printer className="h-5 w-5" />
-              </div>
-              <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full">
-                Strict A4 Sheet
-              </span>
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-[#2B3674] group-hover:text-purple-700 transition-colors">
-                A4 Letterhead & Presets
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-1 font-medium">
-                Customize clinic header, digital signature, QR code validation & print presets.
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-purple-600 mt-3 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Manage Letterhead →
-            </span>
-          </Link>
-
-          {/* Tool 4: Patient Medical Directory */}
-          <Link
-            href="/patients"
-            className="group bg-white rounded-[24px] p-5 border border-white shadow-[0_8px_25px_rgba(30,80,222,0.05)] hover:shadow-[0_12px_35px_rgba(245,158,11,0.12)] transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="h-11 w-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-black group-hover:scale-105 transition-transform shadow-xs">
-                <Users className="h-5 w-5" />
-              </div>
-              <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
-                Fast Search
-              </span>
-            </div>
-            <div>
-              <h3 className="font-extrabold text-sm text-[#2B3674] group-hover:text-amber-700 transition-colors">
-                Patient Medical Directory
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-1 font-medium">
-                Instant patient lookup, historical visits, clinical notes & WhatsApp contact.
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-amber-600 mt-3 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Open Directory →
-            </span>
-          </Link>
-        </div>
-      </div>
 
     </div>
   );
