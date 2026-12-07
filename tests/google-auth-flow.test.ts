@@ -99,12 +99,14 @@ async function main() {
       firebaseSucceeded: true,
       backendSessionSucceeded: true,
       workspaceResolved: true,
+      popupClosedAfterAuth: true,
       outcome: "success",
     });
 
     assert.equal(evt.method, "google-popup");
     assert.equal(evt.stage, "SUCCESS");
     assert.equal(evt.elapsedMs, 412);
+    assert.equal(evt.popupClosedAfterAuth, true);
     assert.ok(evt.timestamp);
     assert.equal(getRecentAuthDiagnostics().length, 1);
 

@@ -79,8 +79,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // Exclude Firebase Auth helper proxy routes from app CSP / X-Frame-Options so /__/auth/handler and /__/auth/iframe run cleanly
+        source: "/((?!__/auth/|__/firebase/).*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/__/auth/:path*",
+        headers: [
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin-allow-popups",
+          },
+        ],
       },
     ];
   },

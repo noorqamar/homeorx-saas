@@ -262,13 +262,31 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
+function closePopupWindowSafely(popupWin: Window | null): boolean {
+  if (!popupWin) return true;
+  try {
+    if (!popupWin.closed) {
+      popupWin.close();
+    }
+    return Boolean(popupWin.closed);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Sign in with Google using Popup first (immune to third-party storage partitioning),
  * with automatic full-page Redirect fallback when popups are blocked or unsupported.
+ * Captures the Firebase-opened popup handle without interfering with Firebase's internal
+ * communication, and guarantees popup cleanup once Firebase resolves or rejects.
  */
 export async function signInWithGoogleSmart(
   intendedDestination?: string | null
-): Promise<{ transport: "popup" | "redirect"; user: User | null }> {
+): Promise<{
+  transport: "popup" | "redirect";
+  user: User | null;
+  popupClosed?: boolean;
+}> {
   if (!isFirebaseConfigured()) {
     const error: any = new Error("Firebase Authentication is not configured.");
     error.code = "auth/api-key-not-configured";
@@ -278,11 +296,42 @@ export async function signInWithGoogleSmart(
   const authInstance = getFirebaseAuth();
   await ensureFirebaseAuthPersistence(authInstance);
 
+  let capturedPopup: Window | null = null;
+  const canHookWindowOpen = typeof window !== "undefined" && typeof window.open === "function";
+  const originalWindowOpen = canHookWindowOpen ? window.open.bind(window) : null;
+
+  if (canHookWindowOpen && originalWindowOpen) {
+    window.open = ((...args: Parameters<typeof window.open>) => {
+      const win = originalWindowOpen(...args);
+      if (win && !capturedPopup) {
+        capturedPopup = win;
+      }
+      return win;
+    }) as typeof window.open;
+  }
+
   try {
-    const result = await signInWithPopup(authInstance, googleProvider);
+    const popupPromise = signInWithPopup(authInstance, googleProvider);
+    // Restore window.open immediately after signInWithPopup synchronously opens the popup
+    if (canHookWindowOpen && originalWindowOpen) {
+      window.open = originalWindowOpen;
+    }
+
+    const result = await popupPromise;
     clearPendingGoogleRedirect();
-    return { transport: "popup", user: result.user };
+
+    // Allow Firebase's internal post-auth iframe/popup cleanup microtasks to settle,
+    // then ensure the popup handle is closed if the browser kept it open.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const popupClosed = closePopupWindowSafely(capturedPopup);
+
+    return { transport: "popup", user: result.user, popupClosed };
   } catch (err: any) {
+    if (canHookWindowOpen && originalWindowOpen) {
+      window.open = originalWindowOpen;
+    }
+    closePopupWindowSafely(capturedPopup);
+
     const code = err?.code ? String(err.code) : "";
     if (isPopupFallbackErrorCode(code)) {
       savePendingRedirectDestination(intendedDestination);

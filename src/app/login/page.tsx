@@ -101,7 +101,8 @@ export default function LoginPage() {
   const exchangeTokenForSession = async (
     idToken: string,
     method: AuthMethod = authMethod,
-    transport: AuthTransport = method === "email" ? "password" : method === "google-redirect" ? "redirect" : "popup"
+    transport: AuthTransport = method === "email" ? "password" : method === "google-redirect" ? "redirect" : "popup",
+    popupClosedAfterAuth?: boolean
   ) => {
     setAuthStage("VERIFYING_SESSION");
     const elapsed = () => Date.now() - authStartedAtRef.current;
@@ -243,6 +244,7 @@ export default function LoginPage() {
       firebaseSucceeded: true,
       backendSessionSucceeded: true,
       workspaceResolved: true,
+      popupClosedAfterAuth,
       outcome: "success",
     });
 
@@ -510,7 +512,12 @@ export default function LoginPage() {
         12000,
         "Google account verification timed out. Please try again."
       );
-      const ok = await exchangeTokenForSession(idToken, "google-popup", "popup");
+      const ok = await exchangeTokenForSession(
+        idToken,
+        "google-popup",
+        "popup",
+        outcome.popupClosed
+      );
       if (!ok) {
         sessionExchangedRef.current = false;
         authInFlightRef.current = false;

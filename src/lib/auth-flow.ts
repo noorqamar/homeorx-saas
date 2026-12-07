@@ -25,6 +25,7 @@ export interface AuthDiagnosticEvent {
   firebaseSucceeded: boolean;
   backendSessionSucceeded: boolean;
   workspaceResolved: boolean;
+  popupClosedAfterAuth?: boolean;
   outcome: "started" | "progress" | "fallback" | "cancelled" | "success" | "error";
 }
 
