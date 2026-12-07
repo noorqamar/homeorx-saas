@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { LayoutTemplate, Check, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,8 @@ interface PreviewLayoutSwitcherProps {
   activeLayout: PrescriptionLayoutId;
   onChangeLayout: (layoutId: PrescriptionLayoutId) => void;
   savedDefaultLayout?: PrescriptionLayoutId | null;
+  savedPrescriptionLayout?: PrescriptionLayoutId | null;
+  prescriptionId?: string;
   onSavedAsDefault?: (layoutId: PrescriptionLayoutId) => void;
   compact?: boolean;
 }
@@ -21,9 +24,12 @@ export function PreviewLayoutSwitcher({
   activeLayout,
   onChangeLayout,
   savedDefaultLayout,
+  savedPrescriptionLayout,
+  prescriptionId,
   onSavedAsDefault,
   compact = false,
 }: PreviewLayoutSwitcherProps) {
+  const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -31,9 +37,10 @@ export function PreviewLayoutSwitcher({
     setIsSaving(true);
     setSavedNotice(null);
     try {
-      const res = await updateDoctorPrescriptionLayout(activeLayout);
+      const res = await updateDoctorPrescriptionLayout(activeLayout, prescriptionId);
       onSavedAsDefault?.(res.prescriptionLayout);
-      setSavedNotice("Saved as default");
+      setSavedNotice("Saved permanently");
+      router.refresh();
       setTimeout(() => setSavedNotice(null), 3000);
     } catch {
       setSavedNotice("Save failed");
@@ -43,7 +50,10 @@ export function PreviewLayoutSwitcher({
   };
 
   const showSaveButton =
-    savedDefaultLayout !== undefined && activeLayout !== savedDefaultLayout;
+    (savedDefaultLayout !== undefined && activeLayout !== savedDefaultLayout) ||
+    (savedPrescriptionLayout !== undefined &&
+      savedPrescriptionLayout !== null &&
+      activeLayout !== savedPrescriptionLayout);
 
   return (
     <div

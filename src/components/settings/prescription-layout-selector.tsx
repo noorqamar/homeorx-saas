@@ -1,22 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LayoutTemplate, Check, CheckCircle2, Save } from "lucide-react";
+import { LayoutTemplate, Check, CheckCircle2, Save, Eye } from "lucide-react";
 import {
   PRESCRIPTION_LAYOUTS,
   type PrescriptionLayoutId,
 } from "@/components/prescription-templates/template-presets";
 import { LayoutThumbnailPreview } from "@/components/prescription-templates/layout-thumbnail";
+import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
+import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
 import { updateDoctorPrescriptionLayout } from "@/app/actions/clinic";
+
+interface PreviewBrandingInput {
+  name?: string;
+  qualification?: string;
+  registrationNumber?: string;
+  clinicName?: string;
+  tagline?: string;
+  address?: string;
+  phone?: string;
+  timings?: string;
+  logo?: string;
+  digitalSignature?: string;
+  prescriptionFooter?: string;
+  clinicNameFontSize?: number;
+  clinicNameFontStyle?: string;
+  subClinicNameFontSize?: number;
+  subClinicNameFontStyle?: string;
+  taglineFontSize?: number;
+  taglineFontStyle?: string;
+  doctorNameFontSize?: number;
+  doctorNameFontStyle?: string;
+  monogramSize?: number;
+  showQrCode?: boolean;
+}
 
 interface PrescriptionLayoutSelectorProps {
   initialLayout: PrescriptionLayoutId;
   doctorLayout: PrescriptionLayoutId | null;
   clinicDefaultLayout: PrescriptionLayoutId;
   onLayoutSaved?: (layoutId: PrescriptionLayoutId) => void;
+  previewBranding?: PreviewBrandingInput;
 }
 
 export function PrescriptionLayoutSelector({
@@ -24,7 +52,9 @@ export function PrescriptionLayoutSelector({
   doctorLayout,
   clinicDefaultLayout,
   onLayoutSaved,
+  previewBranding,
 }: PrescriptionLayoutSelectorProps) {
+  const router = useRouter();
   const [selectedLayout, setSelectedLayout] = useState<PrescriptionLayoutId>(initialLayout);
   const [savedDoctorLayout, setSavedDoctorLayout] = useState<PrescriptionLayoutId | null>(
     doctorLayout
@@ -37,6 +67,77 @@ export function PrescriptionLayoutSelector({
   const effectiveSaved = savedDoctorLayout || clinicDefaultLayout || "classic-blue";
   const hasUnsavedChange = selectedLayout !== effectiveSaved || savedDoctorLayout === null;
 
+  const samplePreviewRx = useMemo(
+    () => ({
+      id: "layout-preview",
+      prescriptionNumber: "RX-2026-0001",
+      prescriptionDate: new Date().toISOString(),
+      chiefComplaint: "Headache\nFatigue",
+      generalInstructions:
+        "تیز خوشبو سے پرہیز (الائچی، پودینہ، کچا پیاز، لہسن، کافی)\nگولیوں کو ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)",
+      aggravatingFactors: [{ name: "Empty stomach" }],
+      relievingFactors: [{ name: "After eating" }],
+      investigations: [{ name: "CBC" }],
+      items: [
+        {
+          medicineName: "Nux Vomica",
+          potency: "30C",
+          form: "Globules / میٹھی گولیاں",
+          dose: "4 pills",
+          frequency: "Once daily (OD)",
+          duration: "7 days",
+          instructions: "After meals (30 mins after)",
+        },
+        {
+          medicineName: "Carbo Vegetabilis",
+          potency: "30C",
+          form: "Globules / میٹھی گولیاں",
+          dose: "4 pills",
+          frequency: "Once daily (OD)",
+          duration: "7 days",
+          instructions: "After meals (30 mins after)",
+        },
+      ],
+      patient: {
+        name: "Fatima",
+        age: 35,
+        gender: "Female",
+        patientNumber: "PAT-2026-0001",
+      },
+      doctor: {
+        name: previewBranding?.name || "Dr. Noor Ul Qamar",
+        qualification: previewBranding?.qualification || "D.H.M.S, R.H.M.P",
+        registrationNumber: previewBranding?.registrationNumber || "156453",
+        digitalSignature: previewBranding?.digitalSignature || null,
+        doctorNameFontSize: previewBranding?.doctorNameFontSize,
+        doctorNameFontStyle: previewBranding?.doctorNameFontStyle,
+      },
+      tenant: {
+        name: previewBranding?.clinicName || "HomeoRx Clinic",
+        clinicName: previewBranding?.clinicName || "HomeoRx Clinic",
+        tagline: previewBranding?.tagline || "Classical Homeopathic Health Care & Research",
+        address: previewBranding?.address || "Lahore, Pakistan",
+        phone: previewBranding?.phone || "0300-0000000",
+        timings: previewBranding?.timings || "Mon - Sat: 6:00 PM - 10:00 PM",
+        logo: previewBranding?.logo || null,
+        digitalSignature: previewBranding?.digitalSignature || null,
+        prescriptionFooter: previewBranding?.prescriptionFooter || null,
+        clinicNameFontSize: previewBranding?.clinicNameFontSize,
+        clinicNameFontStyle: previewBranding?.clinicNameFontStyle,
+        subClinicNameFontSize: previewBranding?.subClinicNameFontSize,
+        subClinicNameFontStyle: previewBranding?.subClinicNameFontStyle,
+        taglineFontSize: previewBranding?.taglineFontSize,
+        taglineFontStyle: previewBranding?.taglineFontStyle,
+        doctorNameFontSize: previewBranding?.doctorNameFontSize,
+        doctorNameFontStyle: previewBranding?.doctorNameFontStyle,
+        monogramSize: previewBranding?.monogramSize,
+        showQrCode: previewBranding?.showQrCode ?? true,
+        templatePreset: selectedLayout,
+      },
+    }),
+    [previewBranding, selectedLayout]
+  );
+
   const handleSave = async () => {
     setIsSaving(true);
     setStatus(null);
@@ -44,6 +145,7 @@ export function PrescriptionLayoutSelector({
       const res = await updateDoctorPrescriptionLayout(selectedLayout);
       setSavedDoctorLayout(res.prescriptionLayout);
       onLayoutSaved?.(res.prescriptionLayout);
+      router.refresh();
       const chosen = PRESCRIPTION_LAYOUTS.find((l) => l.id === res.prescriptionLayout);
       setStatus({
         type: "success",
@@ -208,6 +310,32 @@ export function PrescriptionLayoutSelector({
             <Save className="h-3.5 w-3.5 mr-1.5" />
             {isSaving ? "Saving..." : "Save Prescription Layout"}
           </Button>
+        </div>
+
+        {/* Original Live A4 Prescription Preview for Selected Layout */}
+        <div className="pt-3 border-t border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+              <Eye className="h-4 w-4 text-indigo-600" />
+              <span>
+                Live Original A4 Preview —{" "}
+                {PRESCRIPTION_LAYOUTS.find((l) => l.id === selectedLayout)?.name}
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500">
+              Actual A4 print output preview
+            </span>
+          </div>
+          <div className="w-full max-w-[796px] mx-auto rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+            <A4PreviewStage edgeToEdge={true} fitMobileViewport={true} zoomMode="fit-width">
+              <PrescriptionRenderer
+                rx={samplePreviewRx}
+                preset={selectedLayout}
+                showVerification={previewBranding?.showQrCode ?? true}
+                fixedA4={true}
+              />
+            </A4PreviewStage>
+          </div>
         </div>
       </CardContent>
     </Card>

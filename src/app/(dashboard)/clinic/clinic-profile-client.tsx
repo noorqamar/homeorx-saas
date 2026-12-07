@@ -297,7 +297,9 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
 
       {/* PRESCRIPTION LAYOUT SELECTOR (DOCTOR-SPECIFIC PREFERENCE) */}
       <PrescriptionLayoutSelector
-        initialLayout={normalizePrescriptionLayout(initialData.templatePreset)}
+        initialLayout={normalizePrescriptionLayout(
+          initialData.doctorPrescriptionLayout || initialData.templatePreset
+        )}
         doctorLayout={
           initialData.doctorPrescriptionLayout
             ? normalizePrescriptionLayout(initialData.doctorPrescriptionLayout)
@@ -306,6 +308,7 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
         clinicDefaultLayout={normalizePrescriptionLayout(
           initialData.clinicDefaultLayout || initialData.templatePreset
         )}
+        previewBranding={formData}
         onLayoutSaved={(layoutId: PrescriptionLayoutId) => {
           setFormData((prev) => ({ ...prev, templatePreset: layoutId }));
         }}

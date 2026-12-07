@@ -34,6 +34,9 @@ export function PrescriptionDetailViewer({
   const [doctorDefault, setDoctorDefault] = useState<PrescriptionLayoutId | null | undefined>(
     savedDefaultLayout
   );
+  const [savedRxLayout, setSavedRxLayout] = useState<PrescriptionLayoutId>(() =>
+    normalizePrescriptionLayout(preset)
+  );
 
   return (
     <div className="w-full max-w-[796px] mx-auto space-y-3 print:max-w-none print:space-y-0">
@@ -41,7 +44,12 @@ export function PrescriptionDetailViewer({
         activeLayout={activeLayout}
         onChangeLayout={setActiveLayout}
         savedDefaultLayout={doctorDefault}
-        onSavedAsDefault={(layout) => setDoctorDefault(layout)}
+        savedPrescriptionLayout={savedRxLayout}
+        prescriptionId={rx.id}
+        onSavedAsDefault={(layout) => {
+          setDoctorDefault(layout);
+          setSavedRxLayout(layout);
+        }}
       />
 
       <div className="shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
