@@ -304,11 +304,11 @@ export function PrescriptionFormClient({
     isEditMode && initialData?.id
       ? `homeorx_rx_draft_edit_${initialData.id}`
       : "homeorx_rx_draft_new";
-  const hasHydratedDraftRef = useRef(false);
+  const [isDraftHydrated, setIsDraftHydrated] = useState(false);
 
   useEffect(() => {
     if (duplicateFromId) {
-      hasHydratedDraftRef.current = true;
+      setIsDraftHydrated(true);
       return;
     }
     try {
@@ -368,13 +368,13 @@ export function PrescriptionFormClient({
     } catch {
       // ignore storage errors
     } finally {
-      hasHydratedDraftRef.current = true;
+      setIsDraftHydrated(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftStorageKey]);
 
   useEffect(() => {
-    if (!hasHydratedDraftRef.current || savedPrescription) return;
+    if (!isDraftHydrated || savedPrescription) return;
     try {
       localStorage.setItem(
         draftStorageKey,
@@ -399,6 +399,7 @@ export function PrescriptionFormClient({
       // ignore storage quota errors
     }
   }, [
+    isDraftHydrated,
     draftStorageKey,
     savedPrescription,
     selectedPatient,
