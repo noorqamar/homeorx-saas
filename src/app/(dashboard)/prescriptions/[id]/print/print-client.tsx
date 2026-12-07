@@ -1,31 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { Printer, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
 import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
-import { PreviewLayoutSwitcher } from "@/components/prescription-templates/preview-layout-switcher";
-import {
-  resolveDoctorDefaultLayout,
-  resolveHistoricalPrescriptionLayout,
-  type PrescriptionLayoutId,
-} from "@/components/prescription-templates/template-presets";
+import { resolveHistoricalPrescriptionLayout } from "@/components/prescription-templates/template-presets";
 import { buildPrescriptionPdfBaseName } from "@/lib/prescription-filename";
 
 export function PrintPrescriptionClient({ rx }: { rx: any }) {
-  const [activePreset, setActivePreset] = useState<PrescriptionLayoutId>(() =>
-    resolveHistoricalPrescriptionLayout({
-      prescriptionLayoutId: rx.layoutId,
-    })
-  );
-  const [savedDefaultLayout, setSavedDefaultLayout] = useState<PrescriptionLayoutId>(() =>
-    resolveDoctorDefaultLayout({
-      doctorLayout: rx.doctor?.prescriptionLayout,
-      clinicLayout: rx.tenant?.templatePreset,
-    })
-  );
+  const activePreset = resolveHistoricalPrescriptionLayout({
+    prescriptionLayoutId: rx.layoutId,
+  });
   const pdfBaseName = buildPrescriptionPdfBaseName(rx);
 
   useEffect(() => {
@@ -39,8 +26,8 @@ export function PrintPrescriptionClient({ rx }: { rx: any }) {
 
   return (
     <div className="min-h-screen bg-slate-100 py-3 sm:py-6 px-2 sm:px-4 print:bg-white print:p-0 print:m-0 print:min-h-0 print:w-[210mm]">
-      {/* Top Action Bar & Layout Switcher (Hidden on Print) */}
-      <div className="max-w-[1000px] mx-auto mb-3 sm:mb-5 no-print space-y-2.5">
+      {/* Top Action Bar (Hidden on Print) */}
+      <div className="max-w-[1000px] mx-auto mb-3 sm:mb-5 no-print">
         <div className="flex flex-row items-center justify-between gap-2 bg-white px-3 py-2 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
           <Link
             href={`/prescriptions/${rx.id}`}
@@ -62,13 +49,6 @@ export function PrintPrescriptionClient({ rx }: { rx: any }) {
             <span className="hidden sm:inline">Print / Save as PDF (A4)</span>
           </Button>
         </div>
-
-        <PreviewLayoutSwitcher
-          activeLayout={activePreset}
-          onChangeLayout={setActivePreset}
-          savedDefaultLayout={savedDefaultLayout}
-          onSavedAsDefault={setSavedDefaultLayout}
-        />
       </div>
 
       {/* A4 Single-Page Clinical Prescription (Fit-Width on Mobile, Exact A4 on Print) */}

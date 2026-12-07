@@ -178,7 +178,8 @@ export async function getDoctorPrescriptionLayoutPreference(): Promise<{
 
 export async function updateDoctorPrescriptionLayout(
   layoutId: string,
-  prescriptionId?: string
+  prescriptionId?: string,
+  accentColor?: string
 ) {
   const ctx = await getTenantContext();
   if (!ctx.doctorId) {
@@ -216,6 +217,18 @@ export async function updateDoctorPrescriptionLayout(
       },
       data: {
         layoutId: validLayout,
+      },
+    });
+  }
+
+  if (accentColor && accentColor.trim().length > 0) {
+    const safeColor = resolveLetterheadBackgroundColor(accentColor);
+    await db.tenant.updateMany({
+      where: {
+        id: ctx.tenantId,
+      },
+      data: {
+        accentColor: safeColor,
       },
     });
   }

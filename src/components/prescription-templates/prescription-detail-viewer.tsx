@@ -1,57 +1,33 @@
 "use client";
 
-import { useState } from "react";
 import { A4PreviewStage } from "./a4-preview-stage";
 import { PrescriptionRenderer } from "./prescription-renderer";
-import { PreviewLayoutSwitcher } from "./preview-layout-switcher";
 import {
   normalizePrescriptionLayout,
-  type PrescriptionLayoutId,
   type TemplatePresetId,
 } from "./template-presets";
 
 interface PrescriptionDetailViewerProps {
   rx: any;
   preset: TemplatePresetId;
-  savedDefaultLayout?: PrescriptionLayoutId | null;
+  savedDefaultLayout?: string | null;
   showVerification: boolean;
 }
 
 /**
  * Responsive A4 document viewer for Prescription Detail (/prescriptions/[id]).
- * Defaults to the prescription's historical layout snapshot (or Layout 1 for legacy rows),
- * while allowing the doctor to temporarily preview any of the 5 layouts before printing.
+ * Defaults to Fit Width on mobile/tablet/desktop (zero horizontal clipping)
+ * and preserves exact 210mm x 297mm A4 print output.
  */
 export function PrescriptionDetailViewer({
   rx,
   preset,
-  savedDefaultLayout,
   showVerification,
 }: PrescriptionDetailViewerProps) {
-  const [activeLayout, setActiveLayout] = useState<PrescriptionLayoutId>(() =>
-    normalizePrescriptionLayout(preset)
-  );
-  const [doctorDefault, setDoctorDefault] = useState<PrescriptionLayoutId | null | undefined>(
-    savedDefaultLayout
-  );
-  const [savedRxLayout, setSavedRxLayout] = useState<PrescriptionLayoutId>(() =>
-    normalizePrescriptionLayout(preset)
-  );
+  const activeLayout = normalizePrescriptionLayout(preset);
 
   return (
-    <div className="w-full max-w-[796px] mx-auto space-y-3 print:max-w-none print:space-y-0">
-      <PreviewLayoutSwitcher
-        activeLayout={activeLayout}
-        onChangeLayout={setActiveLayout}
-        savedDefaultLayout={doctorDefault}
-        savedPrescriptionLayout={savedRxLayout}
-        prescriptionId={rx.id}
-        onSavedAsDefault={(layout) => {
-          setDoctorDefault(layout);
-          setSavedRxLayout(layout);
-        }}
-      />
-
+    <div className="w-full max-w-[796px] mx-auto print:max-w-none">
       <div className="shadow-md rounded-xl overflow-hidden bg-white border border-slate-200 print:shadow-none print:rounded-none print:bg-white print:p-0 print:border-0">
         <A4PreviewStage
           edgeToEdge={true}
