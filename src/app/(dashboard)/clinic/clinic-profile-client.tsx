@@ -118,6 +118,68 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     }
   };
 
+  const optimizeRasterClinicAsset = async (
+    assetType: ClinicAssetType,
+    file: File
+  ): Promise<File> => {
+    if (
+      file.type === "image/svg+xml" ||
+      file.size <= 80 * 1024 ||
+      typeof window === "undefined"
+    ) {
+      return file;
+    }
+
+    return new Promise((resolve) => {
+      const img = new window.Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        try {
+          const maxDim = assetType === "logo" ? 512 : 600;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const targetWidth = Math.max(1, Math.round(img.width * scale));
+          const targetHeight = Math.max(1, Math.round(img.height * scale));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = targetWidth;
+          canvas.height = targetHeight;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+          const outMime = file.type === "image/png" ? "image/png" : "image/jpeg";
+          const quality = outMime === "image/jpeg" ? 0.85 : undefined;
+
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objectUrl);
+              if (!blob || blob.size >= file.size) {
+                resolve(file);
+                return;
+              }
+              const ext = outMime === "image/png" ? "png" : "jpg";
+              resolve(new File([blob], `${assetType}.${ext}`, { type: outMime }));
+            },
+            outMime,
+            quality
+          );
+        } catch {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  };
+
   const uploadClinicAsset = async (
     assetType: ClinicAssetType,
     file: File | undefined,
@@ -141,9 +203,10 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
     setStatus(null);
 
     try {
+      const optimizedFile = await optimizeRasterClinicAsset(assetType, file);
       const payload = new FormData();
       payload.append("assetType", assetType);
-      payload.append("file", file);
+      payload.append("file", optimizedFile);
 
       const response = await fetch("/api/clinic/assets", {
         method: "POST",

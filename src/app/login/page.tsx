@@ -179,7 +179,6 @@ export default function LoginPage() {
     };
 
     router.replace(resolvePostLoginDestination(data.redirectTo));
-    router.refresh();
     return true;
   };
 

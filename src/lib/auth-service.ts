@@ -931,7 +931,7 @@ export async function authenticateWithFirebaseToken(
     }).catch(() => {});
   }
 
-  // Execute idempotent Firestore bootstrap when verified active Super Admin signs in via /login
+  // Execute idempotent Firestore bootstrap only if not already initialized in PostgreSQL
   if (
     doctor.role === "SUPER_ADMIN" &&
     doctor.status === "APPROVED" &&
@@ -939,8 +939,16 @@ export async function authenticateWithFirebaseToken(
     doctor.active &&
     identity.emailVerified
   ) {
+    const localBoot = firstLoginSuperAdminBound
+      ? null
+      : await db.systemBootstrap.findUnique({
+          where: { id: "bootstrap_singleton" },
+          select: { initialized: true },
+        });
     const fsInitialized = firstLoginSuperAdminBound
       ? false
+      : localBoot?.initialized
+      ? true
       : await isFirestoreBootstrapInitialized().catch(() => true);
 
     if (firstLoginSuperAdminBound || fsInitialized === false) {

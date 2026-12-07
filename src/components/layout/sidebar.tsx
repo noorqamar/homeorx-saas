@@ -94,12 +94,9 @@ export function Sidebar({
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
       setIsLoggingOut(true);
       setDoctorInfo(null);
-      await Promise.allSettled([
-        signOutFirebaseUser(),
-        fetch("/api/auth/logout", { method: "POST", keepalive: true }),
-      ]);
+      void signOutFirebaseUser().catch(() => {});
+      await fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
       router.replace("/login");
-      router.refresh();
     }
   };
 
