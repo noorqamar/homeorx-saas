@@ -55,6 +55,14 @@ async function main() {
   const { POST: uploadDocumentPost } = await import(
     "../src/app/api/admin/knowledge-library/upload/route"
   );
+  const {
+    createInlinePatientForPrescription,
+    findDuplicatePatientByPhone,
+    searchPatients,
+  } = await import("../src/app/actions/patients");
+  const { createPrescription } = await import(
+    "../src/app/actions/prescriptions"
+  );
 
   // Seed Super Admin, Doctor A, Doctor B, Patient A
   const adminTenant = await db.tenant.create({
@@ -916,6 +924,85 @@ async function main() {
     assert.ok(savedSession?.selectedSymptomsJson.includes("Sunlight"));
     assert.ok(savedSession?.selectedSymptomsJson.includes("Rest"));
   });
+
+  await runTest(
+    "10. Inline patient registration, duplicate phone protection, tenant isolation & prescription creation",
+    async () => {
+      __setTestSessionToken(docAToken);
+
+      // 1. Create a new inline patient (Male, with optional address & email)
+      const created = await createInlinePatientForPrescription({
+        name: "Tariq Mehmood",
+        phone: "0300-7654321",
+        age: 38,
+        gender: "Male",
+        address: "Model Town, Lahore",
+        email: "tariq@example.com",
+      });
+      assert.equal(created.success, true);
+      if (!created.success) throw new Error("Expected inline patient creation to succeed");
+      assert.equal(created.patient.name, "Tariq Mehmood");
+      assert.equal(created.patient.gender, "Male");
+      assert.equal(created.patient.age, 38);
+      assert.equal(created.patient.address, "Model Town, Lahore");
+      assert.equal(created.patient.email, "tariq@example.com");
+      assert.ok(created.patient.patientNumber.startsWith("PAT-"));
+
+      // 2. Duplicate phone detection (with +92 formatting variant) returns DUPLICATE_FOUND without creating duplicate
+      const dupLookup = await findDuplicatePatientByPhone("+923007654321");
+      assert.equal(dupLookup?.id, created.patient.id);
+
+      const dupAttempt = await createInlinePatientForPrescription({
+        name: "Tariq Duplicate",
+        phone: "03007654321",
+        age: 39,
+        gender: "Male",
+      });
+      assert.equal(dupAttempt.success, false);
+      if (dupAttempt.success) throw new Error("Expected duplicate to be rejected");
+      assert.equal(dupAttempt.code, "DUPLICATE_FOUND");
+      assert.equal(dupAttempt.existingPatient?.id, created.patient.id);
+
+      // 3. Searchable immediately via searchPatients
+      const foundByPhone = await searchPatients("7654321");
+      assert.equal(foundByPhone.some((p) => p.id === created.patient.id), true);
+
+      // 4. Tenant isolation: Doctor B cannot detect or search Doctor A's patient
+      __setTestSessionToken(docBToken);
+      const docBDupLookup = await findDuplicatePatientByPhone("0300-7654321");
+      assert.equal(docBDupLookup, null);
+      const docBSearch = await searchPatients("Tariq Mehmood");
+      assert.equal(docBSearch.some((p) => p.id === created.patient.id), false);
+
+      // 5. Doctor A creates a prescription with the newly registered patient
+      __setTestSessionToken(docAToken);
+      const rxResult = await createPrescription({
+        patientId: created.patient.id,
+        prescriptionDate: new Date().toISOString().split("T")[0],
+        chiefComplaint: "Migraine",
+        clinicalNotes: "Acute unilateral headache",
+        generalInstructions: "Rest in quiet dark room",
+        followUpDays: 7,
+        aggravatingFactors: [],
+        relievingFactors: [],
+        investigations: [],
+        items: [
+          {
+            medicineName: "Belladonna",
+            potency: "30C",
+            form: "Globules",
+            dose: "4 pills",
+            frequency: "TDS",
+            duration: "5 days",
+            instructions: "Dissolve on tongue",
+            sortOrder: 0,
+          },
+        ],
+      });
+      assert.ok(rxResult.id);
+      assert.equal(rxResult.patientId, created.patient.id);
+    }
+  );
 
   __setTestSessionToken(null);
   await db.$disconnect();

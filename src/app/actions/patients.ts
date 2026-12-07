@@ -8,7 +8,12 @@ import {
 } from "@/lib/tenant";
 import { recordAuditLog } from "@/lib/audit";
 import { generatePatientNumber } from "@/lib/utils";
-import { patientSchema, type PatientFormData } from "@/lib/validations";
+import {
+  patientSchema,
+  inlinePatientSchema,
+  type PatientFormData,
+  type InlinePatientFormData,
+} from "@/lib/validations";
 import { revalidatePath } from "next/cache";
 
 export async function getPatients(query?: string) {
@@ -118,6 +123,8 @@ export async function searchPatients(term: string) {
       age: true,
       phone: true,
       whatsapp: true,
+      address: true,
+      email: true,
       chiefComplaint: true,
     },
   });
@@ -334,4 +341,148 @@ export async function deletePatient(id: string) {
     revalidatePath("/");
   } catch {}
   return { success: true };
+}
+
+function normalizePhoneDigits(phone: string | null | undefined): string {
+  return (phone ?? "").replace(/\D/g, "");
+}
+
+function phonesMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+  const normA = normalizePhoneDigits(a);
+  const normB = normalizePhoneDigits(b);
+  if (normA.length < 7 || normB.length < 7) return false;
+  if (normA === normB) return true;
+  if (normA.length >= 10 && normB.length >= 10) {
+    return normA.slice(-10) === normB.slice(-10);
+  }
+  return false;
+}
+
+export async function findDuplicatePatientByPhone(phone: string) {
+  const ctx = await getTenantContext();
+  const normDigits = normalizePhoneDigits(phone);
+  if (normDigits.length < 7) {
+    return null;
+  }
+
+  const tail = normDigits.slice(-7);
+  const candidates = await db.patient.findMany({
+    where: {
+      ...getClinicalPatientScope(ctx),
+      OR: [
+        { phone: { contains: tail } },
+        { whatsapp: { contains: tail } },
+      ],
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 15,
+    select: {
+      id: true,
+      name: true,
+      patientNumber: true,
+      gender: true,
+      age: true,
+      phone: true,
+      whatsapp: true,
+      address: true,
+      email: true,
+      chiefComplaint: true,
+    },
+  });
+
+  const matched = candidates.find(
+    (p) => phonesMatch(p.phone, phone) || phonesMatch(p.whatsapp, phone)
+  );
+  return matched ?? null;
+}
+
+export async function createInlinePatientForPrescription(data: InlinePatientFormData) {
+  const ctx = await getTenantContext();
+  assertClinicalWritesEnabled();
+
+  const parsed = inlinePatientSchema.safeParse(data);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      code: "VALIDATION_ERROR" as const,
+      error: parsed.error.issues[0]?.message || "Invalid patient details",
+    };
+  }
+
+  const valid = parsed.data;
+  const duplicate = await findDuplicatePatientByPhone(valid.phone);
+  if (duplicate) {
+    return {
+      success: false as const,
+      code: "DUPLICATE_FOUND" as const,
+      error: `A patient with this mobile number already exists (${duplicate.name} · ${duplicate.patientNumber}).`,
+      existingPatient: duplicate,
+    };
+  }
+
+  const count = await db.patient.count({
+    where: { tenantId: ctx.tenantId },
+  });
+  let seq = count + 1;
+  let patientNumber = generatePatientNumber(seq);
+  while (
+    await db.patient.findFirst({
+      where: { tenantId: ctx.tenantId, patientNumber },
+      select: { id: true },
+    })
+  ) {
+    seq++;
+    patientNumber = generatePatientNumber(seq);
+  }
+
+  const patient = await db.patient.create({
+    data: {
+      tenantId: ctx.tenantId,
+      ownerDoctorId: ctx.doctorId,
+      patientNumber,
+      name: valid.name,
+      gender: valid.gender,
+      age: valid.age,
+      phone: valid.phone,
+      whatsapp: valid.phone,
+      address: valid.address || null,
+      email: valid.email || null,
+    },
+    select: {
+      id: true,
+      name: true,
+      patientNumber: true,
+      gender: true,
+      age: true,
+      phone: true,
+      whatsapp: true,
+      address: true,
+      email: true,
+      chiefComplaint: true,
+    },
+  });
+
+  await recordAuditLog({
+    actorUid: ctx.actorUid,
+    eventType: "PATIENT_CREATED_INLINE",
+    outcome: "SUCCESS",
+    metadata: {
+      patientId: patient.id,
+      patientNumber: patient.patientNumber,
+      tenantId: ctx.tenantId,
+      actorDoctorId: ctx.doctorId,
+    },
+  }).catch(() => {});
+
+  try {
+    revalidatePath("/patients");
+    revalidatePath("/prescriptions/new");
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+  } catch {}
+
+  return {
+    success: true as const,
+    patient,
+  };
 }

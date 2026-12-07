@@ -25,6 +25,26 @@ export const patientSchema = z.object({
 
 export type PatientFormData = z.infer<typeof patientSchema>;
 
+export const inlinePatientSchema = z.object({
+  name: z.string().trim().min(2, "Full name must be at least 2 characters").max(120),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Mobile number must be at least 7 digits")
+    .max(25, "Mobile number is too long"),
+  age: z.coerce
+    .number({ message: "Age must be a valid number" })
+    .min(0, "Age cannot be negative")
+    .max(130, "Age must be 130 or less"),
+  gender: z.enum(["Male", "Female"] as const, {
+    message: "Please select Male or Female",
+  }),
+  address: z.string().trim().max(300).optional().or(z.literal("")).nullable(),
+  email: z.string().trim().email("Invalid email address").optional().or(z.literal("")).nullable(),
+});
+
+export type InlinePatientFormData = z.infer<typeof inlinePatientSchema>;
+
 export const prescriptionItemSchema = z.object({
   medicineName: z.string().min(1, "Medicine name is required"),
   medicineId: z.string().optional().nullable(),
