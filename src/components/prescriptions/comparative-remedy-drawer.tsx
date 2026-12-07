@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -10,6 +11,7 @@ import {
   GitCompare,
   Loader2,
   Plus,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import {
 } from "@/app/actions/comparative-remedy-analysis";
 import type {
   ComparativeAnalysisOutput,
+  SelectedModalityFactorInput,
   SelectedSymptomInput,
 } from "@/lib/comparative-remedy-analysis";
 
@@ -29,6 +32,8 @@ export function ComparativeRemedyDrawer({
   patientId,
   chiefComplaints,
   selectedSymptoms,
+  aggravatingFactors = [],
+  relievingFactors = [],
   onConfirmAddRemedy,
 }: {
   isOpen: boolean;
@@ -36,6 +41,8 @@ export function ComparativeRemedyDrawer({
   patientId?: string | null;
   chiefComplaints: string[];
   selectedSymptoms: SelectedSymptomInput[];
+  aggravatingFactors?: SelectedModalityFactorInput[];
+  relievingFactors?: SelectedModalityFactorInput[];
   onConfirmAddRemedy: (payload: {
     medicineName: string;
     potency?: string;
@@ -46,45 +53,64 @@ export function ComparativeRemedyDrawer({
   const [error, setError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState("");
   const [analysis, setAnalysis] = useState<ComparativeAnalysisOutput | null>(null);
+  const [analyzedInputKey, setAnalyzedInputKey] = useState<string | null>(null);
   const [expandedRemedy, setExpandedRemedy] = useState<string | null>(null);
   const [addedRemedies, setAddedRemedies] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
+  const currentInputKey = useMemo(
+    () =>
+      JSON.stringify({
+        symptoms: selectedSymptoms.map((s) => s.englishName),
+        agg: aggravatingFactors.map((f) => f.name),
+        rel: relievingFactors.map((f) => f.name),
+      }),
+    [selectedSymptoms, aggravatingFactors, relievingFactors]
+  );
+
+  const executeAnalysis = useCallback(async () => {
     setLoading(true);
     setError(null);
     setAddedRemedies({});
-
-    runComparativeRemedyAnalysisAction({
-      patientId,
-      chiefComplaints,
-      selectedSymptoms,
-    })
-      .then((res) => {
-        if (cancelled) return;
-        setSessionId(res.sessionId);
-        setAnalysis(res.analysis);
-        if (res.analysis.rankedRemedies[0]) {
-          setExpandedRemedy(res.analysis.rankedRemedies[0].remedyName);
-        }
-      })
-      .catch((err: any) => {
-        if (!cancelled) {
-          setError(err?.message || "Failed to run comparative remedy analysis.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+    const snapshotKey = currentInputKey;
+    try {
+      const res = await runComparativeRemedyAnalysisAction({
+        patientId,
+        chiefComplaints,
+        selectedSymptoms,
+        aggravatingFactors,
+        relievingFactors,
       });
+      setSessionId(res.sessionId);
+      setAnalysis(res.analysis);
+      setAnalyzedInputKey(snapshotKey);
+      if (res.analysis.rankedRemedies[0]) {
+        setExpandedRemedy(res.analysis.rankedRemedies[0].remedyName);
+      }
+    } catch (err: any) {
+      setError(err?.message || "Failed to run comparative remedy analysis.");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    currentInputKey,
+    patientId,
+    chiefComplaints,
+    selectedSymptoms,
+    aggravatingFactors,
+    relievingFactors,
+  ]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, patientId, chiefComplaints, selectedSymptoms]);
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!analyzedInputKey) {
+      executeAnalysis();
+    }
+  }, [isOpen, analyzedInputKey, executeAnalysis]);
 
   if (!isOpen) return null;
 
+  const isOutdated =
+    Boolean(analyzedInputKey) && analyzedInputKey !== currentInputKey && !loading;
   const topThree = analysis?.rankedRemedies.slice(0, 3) || [];
 
   const handleDoctorSelectRemedy = async (
@@ -120,21 +146,80 @@ export function ComparativeRemedyDrawer({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/10"
-            aria-label="Close comparative analysis"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={loading}
+              onClick={executeAnalysis}
+              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? "animate-spin" : ""}`} />
+              Rerun
+            </Button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-white/10"
+              aria-label="Close comparative analysis"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Clinical Picture Header: Symptoms + Aggravating + Relieving Factors */}
+        <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="font-bold text-slate-600 uppercase tracking-wider">
+            Analyzed Factors:
+          </span>
+          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold">
+            {selectedSymptoms.length} Symptom{selectedSymptoms.length === 1 ? "" : "s"}
+          </span>
+          {aggravatingFactors.map((f, i) => (
+            <span
+              key={`agg-${i}`}
+              className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-semibold"
+            >
+              Agg: {f.name}
+            </span>
+          ))}
+          {relievingFactors.map((f, i) => (
+            <span
+              key={`rel-${i}`}
+              className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"
+            >
+              Rel: {f.name}
+            </span>
+          ))}
         </div>
 
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
+          {isOutdated && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  <strong>Selected clinical factors changed.</strong> This ranking may be
+                  outdated.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={executeAnalysis}
+                className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0"
+              >
+                Rerun Analysis
+              </Button>
+            </div>
+          )}
+
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
               <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-              Comparing selected symptoms across published books...
+              Comparing symptoms, aggravating factors, and relieving factors across published books...
             </div>
           ) : error ? (
             <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
@@ -147,8 +232,8 @@ export function ComparativeRemedyDrawer({
                 Insufficient source evidence for a reliable ranking.
               </p>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Select more detailed clinical symptoms or publish additional Knowledge
-                Library reference books to compare documented remedy indications.
+                Select additional clinical symptoms or modalities, or publish more
+                Knowledge Library reference books to compare documented remedy indications.
               </p>
             </div>
           ) : (
@@ -183,18 +268,22 @@ export function ComparativeRemedyDrawer({
                           ))}
                         </tr>
                         <tr>
-                          <td className="p-3 font-semibold text-slate-600">Modalities</td>
+                          <td className="p-3 font-semibold text-slate-600">
+                            Aggravating factors matched
+                          </td>
                           {topThree.map((r) => (
-                            <td key={r.remedyName} className="p-3 text-slate-700">
-                              {r.modalityMatches.join(", ") || "Not specified"}
+                            <td key={r.remedyName} className="p-3 text-rose-800 font-medium">
+                              {r.matchedAggravatingFactors.join(", ") || "Neutral / Not mentioned"}
                             </td>
                           ))}
                         </tr>
                         <tr>
-                          <td className="p-3 font-semibold text-slate-600">Concomitants</td>
+                          <td className="p-3 font-semibold text-slate-600">
+                            Relieving factors matched
+                          </td>
                           {topThree.map((r) => (
-                            <td key={r.remedyName} className="p-3 text-slate-700">
-                              {r.concomitantMatches.join(", ") || "Not specified"}
+                            <td key={r.remedyName} className="p-3 text-emerald-800 font-medium">
+                              {r.matchedRelievingFactors.join(", ") || "Neutral / Not mentioned"}
                             </td>
                           ))}
                         </tr>
@@ -255,7 +344,7 @@ export function ComparativeRemedyDrawer({
                 </div>
               )}
 
-              {/* Ranked Candidate List with Source Excerpts */}
+              {/* Ranked Candidate List with Evidence Breakdown & Source Excerpts */}
               <div className="space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   Ranked Remedies ({analysis.rankedRemedies.length})
@@ -297,9 +386,12 @@ export function ComparativeRemedyDrawer({
                                 )}
                               </div>
                               <p className="text-[11px] text-slate-600">
-                                Matched: {r.matchedSymptoms.join(", ") || "None"}
-                                {r.unmatchedSymptoms.length > 0
-                                  ? ` • Unmatched: ${r.unmatchedSymptoms.join(", ")}`
+                                Symptoms: {r.matchedSymptoms.join(", ") || "None"}
+                                {r.matchedAggravatingFactors.length > 0
+                                  ? ` • Agg: ${r.matchedAggravatingFactors.join(", ")}`
+                                  : ""}
+                                {r.matchedRelievingFactors.length > 0
+                                  ? ` • Rel: ${r.matchedRelievingFactors.join(", ")}`
                                   : ""}
                               </p>
                             </div>
@@ -334,9 +426,55 @@ export function ComparativeRemedyDrawer({
                         </div>
 
                         {isExp && (
-                          <div className="bg-slate-50 border-t border-slate-100 px-4 py-3 space-y-2">
+                          <div className="bg-slate-50 border-t border-slate-100 px-4 py-3 space-y-3">
+                            {/* Structured Evidence Breakdown Table */}
+                            {r.evidenceBreakdown && r.evidenceBreakdown.length > 0 && (
+                              <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+                                <table className="w-full text-[11px] text-left">
+                                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                    <tr>
+                                      <th className="px-2.5 py-1.5 font-bold">Clinical Factor</th>
+                                      <th className="px-2.5 py-1.5 font-bold">Selected Factor</th>
+                                      <th className="px-2.5 py-1.5 font-bold">Remedy Evidence</th>
+                                      <th className="px-2.5 py-1.5 font-bold">Match</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100">
+                                    {r.evidenceBreakdown.map((row, bIdx) => (
+                                      <tr key={bIdx}>
+                                        <td className="px-2.5 py-1.5 font-semibold text-slate-700">
+                                          {row.dimension}
+                                        </td>
+                                        <td className="px-2.5 py-1.5 text-slate-800">
+                                          {row.factor}
+                                        </td>
+                                        <td className="px-2.5 py-1.5 text-slate-600">
+                                          {row.evidenceNote}
+                                        </td>
+                                        <td className="px-2.5 py-1.5">
+                                          <span
+                                            className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
+                                              row.status === "Direct" || row.status === "Match"
+                                                ? "bg-emerald-50 text-emerald-700"
+                                                : row.status === "Contradiction"
+                                                ? "bg-rose-50 text-rose-700"
+                                                : "bg-slate-100 text-slate-600"
+                                            }`}
+                                          >
+                                            {row.status}
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+
                             <p className="text-[10px] font-bold uppercase text-slate-500">
-                              Original Source Excerpts &amp; References ({r.supportingSources.length} unique page{r.supportingSources.length === 1 ? "" : "s"})
+                              Original Source Excerpts &amp; References (
+                              {r.supportingSources.length} unique page
+                              {r.supportingSources.length === 1 ? "" : "s"})
                             </p>
                             {r.supportingSources.map((src, idx) => (
                               <div
@@ -359,6 +497,11 @@ export function ComparativeRemedyDrawer({
                                     </span>
                                   )}
                                 </div>
+                                {src.matchedFactors && src.matchedFactors.length > 0 && (
+                                  <p className="text-[10px] text-rose-700 font-medium">
+                                    Matched modalities: {src.matchedFactors.join(", ")}
+                                  </p>
+                                )}
                                 {src.matchedSymptoms && src.matchedSymptoms.length > 0 && (
                                   <p className="text-[10px] text-indigo-700 font-medium">
                                     Matched on this page: {src.matchedSymptoms.join(", ")}

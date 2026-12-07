@@ -5,14 +5,106 @@ import { requireApprovedDoctor } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
 import { normalizeEnglishTerm } from "@/lib/complaint-discovery";
 import {
+  deduplicateModalityFactors,
+  evaluateTextAgainstModalityFactor,
   rankComparativeRemedyEvidence,
   type ComparativeAnalysisOutput,
   type RawEvidenceRecord,
+  type SelectedModalityFactorInput,
   type SelectedSymptomInput,
 } from "@/lib/comparative-remedy-analysis";
 
+function collectModalityEvidenceFromText(params: {
+  evidenceRecords: RawEvidenceRecord[];
+  remedyName: string;
+  potency?: string | null;
+  sourceId: string;
+  sourceName: string;
+  edition?: string | null;
+  pageNumber?: number | null;
+  rawText: string;
+  originalExcerpt: string;
+  aggravatingFactors: readonly SelectedModalityFactorInput[];
+  relievingFactors: readonly SelectedModalityFactorInput[];
+}) {
+  for (const agg of params.aggravatingFactors) {
+    const res = evaluateTextAgainstModalityFactor(
+      params.rawText,
+      agg,
+      "AGGRAVATION"
+    );
+    if (res === "MATCH") {
+      params.evidenceRecords.push({
+        remedyName: params.remedyName,
+        potency: params.potency,
+        sourceId: params.sourceId,
+        sourceName: params.sourceName,
+        edition: params.edition,
+        pageNumber: params.pageNumber,
+        originalExcerpt: params.originalExcerpt,
+        symptomMatched: "",
+        matchedFactor: agg.name,
+        modalityDirection: "AGGRAVATION",
+        evidenceStrength: "AGGRAVATION_MATCH",
+      });
+    } else if (res === "CONTRADICTION") {
+      params.evidenceRecords.push({
+        remedyName: params.remedyName,
+        potency: params.potency,
+        sourceId: params.sourceId,
+        sourceName: params.sourceName,
+        edition: params.edition,
+        pageNumber: params.pageNumber,
+        originalExcerpt: params.originalExcerpt,
+        symptomMatched: "",
+        matchedFactor: agg.name,
+        modalityDirection: "CONTRADICTION",
+        evidenceStrength: "MODALITY_CONTRADICTION",
+      });
+    }
+  }
+
+  for (const rel of params.relievingFactors) {
+    const res = evaluateTextAgainstModalityFactor(
+      params.rawText,
+      rel,
+      "AMELIORATION"
+    );
+    if (res === "MATCH") {
+      params.evidenceRecords.push({
+        remedyName: params.remedyName,
+        potency: params.potency,
+        sourceId: params.sourceId,
+        sourceName: params.sourceName,
+        edition: params.edition,
+        pageNumber: params.pageNumber,
+        originalExcerpt: params.originalExcerpt,
+        symptomMatched: "",
+        matchedFactor: rel.name,
+        modalityDirection: "AMELIORATION",
+        evidenceStrength: "AMELIORATION_MATCH",
+      });
+    } else if (res === "CONTRADICTION") {
+      params.evidenceRecords.push({
+        remedyName: params.remedyName,
+        potency: params.potency,
+        sourceId: params.sourceId,
+        sourceName: params.sourceName,
+        edition: params.edition,
+        pageNumber: params.pageNumber,
+        originalExcerpt: params.originalExcerpt,
+        symptomMatched: "",
+        matchedFactor: rel.name,
+        modalityDirection: "CONTRADICTION",
+        evidenceStrength: "MODALITY_CONTRADICTION",
+      });
+    }
+  }
+}
+
 /**
- * Runs Multi-Book Comparative Remedy Analysis for a doctor's selected symptoms.
+ * Runs Multi-Book Comparative Remedy Analysis for a doctor's selected symptoms,
+ * Aggravating Factors, and Relieving Factors.
  * - Searches ONLY published/approved Knowledge Library sources, Quick Prescriber,
  *   and active Kent Repertory rubrics.
  * - Scopes saved comparison session strictly to tenantId + doctorId.
@@ -22,6 +114,8 @@ export async function runComparativeRemedyAnalysisAction(input: {
   patientId?: string | null;
   chiefComplaints: string[];
   selectedSymptoms: SelectedSymptomInput[];
+  aggravatingFactors?: SelectedModalityFactorInput[];
+  relievingFactors?: SelectedModalityFactorInput[];
 }): Promise<{
   sessionId: string;
   analysis: ComparativeAnalysisOutput;
@@ -31,15 +125,23 @@ export async function runComparativeRemedyAnalysisAction(input: {
   const cleanSymptoms = (input.selectedSymptoms || []).filter(
     (s) => s.englishName && s.englishName.trim().length > 0
   );
+  const uniqueAgg = deduplicateModalityFactors(input.aggravatingFactors);
+  const uniqueRel = deduplicateModalityFactors(input.relievingFactors);
 
-  if (cleanSymptoms.length === 0) {
+  if (
+    cleanSymptoms.length === 0 &&
+    uniqueAgg.length === 0 &&
+    uniqueRel.length === 0
+  ) {
     return {
       sessionId: "",
       analysis: {
-        algorithmVersion: "v1.1",
+        algorithmVersion: "v1.2",
         insufficientEvidence: true,
         insufficientReason: "Insufficient source evidence for a reliable ranking.",
         sourcesChecked: [],
+        selectedAggravatingFactors: [],
+        selectedRelievingFactors: [],
         deduplicationStats: {
           rawEvidenceCount: 0,
           canonicalEvidenceCount: 0,
@@ -80,7 +182,14 @@ export async function runComparativeRemedyAnalysisAction(input: {
         },
       },
       include: {
-        clinicalSymptom: { select: { englishName: true } },
+        clinicalSymptom: {
+          select: {
+            englishName: true,
+            modalities: true,
+            aggravatingFactors: true,
+            amelioratingFactors: true,
+          },
+        },
         source: { select: { id: true, name: true, edition: true } },
       },
     });
@@ -97,6 +206,34 @@ export async function runComparativeRemedyAnalysisAction(input: {
         symptomMatched: ev.clinicalSymptom.englishName,
         evidenceStrength: ev.evidenceStrength as RawEvidenceRecord["evidenceStrength"],
       });
+
+      if (uniqueAgg.length > 0 || uniqueRel.length > 0) {
+        const combinedText = [
+          ev.originalExcerpt,
+          ev.clinicalSymptom.modalities,
+          ev.clinicalSymptom.aggravatingFactors
+            ? `worse ${ev.clinicalSymptom.aggravatingFactors}`
+            : "",
+          ev.clinicalSymptom.amelioratingFactors
+            ? `better ${ev.clinicalSymptom.amelioratingFactors}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        collectModalityEvidenceFromText({
+          evidenceRecords,
+          remedyName: ev.remedyName,
+          potency: ev.potency,
+          sourceId: ev.sourceId,
+          sourceName: ev.source.name,
+          edition: ev.edition || ev.source.edition,
+          pageNumber: ev.pageNumber,
+          rawText: combinedText,
+          originalExcerpt: ev.originalExcerpt,
+          aggravatingFactors: uniqueAgg,
+          relievingFactors: uniqueRel,
+        });
+      }
     }
   }
 
@@ -119,7 +256,7 @@ export async function runComparativeRemedyAnalysisAction(input: {
     take: 500,
   });
 
-  // 3. Quick Prescriber entries & remedies (canonicalized to quick-prescriber KnowledgeSource if present)
+  // 3. Quick Prescriber entries & remedies
   const qpKnowledgeSource = await db.knowledgeSource.findFirst({
     where: { slug: "quick-prescriber" },
     select: { id: true, name: true },
@@ -135,16 +272,17 @@ export async function runComparativeRemedyAnalysisAction(input: {
     take: 400,
   });
 
-  for (const sym of cleanSymptoms) {
-    const symNorm = normalizeEnglishTerm(sym.englishName);
-    const symTokens = symNorm.split(" ").filter((w) => w.length > 2);
-    if (symTokens.length === 0) continue;
+  // Match KnowledgeEntry rows against Symptoms + Aggravating/Relieving Factors
+  for (const entry of publishedEntries) {
+    const rawEntryText = `${entry.symptom} ${entry.description || ""} ${entry.originalText}`;
+    const entryText = normalizeEnglishTerm(rawEntryText);
+    const excerpt = entry.originalText || entry.symptom;
 
-    // Match KnowledgeEntry rows
-    for (const entry of publishedEntries) {
-      const entryText = normalizeEnglishTerm(
-        `${entry.symptom} ${entry.description || ""} ${entry.originalText}`
-      );
+    for (const sym of cleanSymptoms) {
+      const symNorm = normalizeEnglishTerm(sym.englishName);
+      const symTokens = symNorm.split(" ").filter((w) => w.length > 2);
+      if (symTokens.length === 0) continue;
+
       const isDirect = entryText.includes(symNorm);
       const tokenOverlap = symTokens.filter((t) => entryText.includes(t)).length;
       if (!isDirect && tokenOverlap < Math.min(2, symTokens.length)) continue;
@@ -169,18 +307,46 @@ export async function runComparativeRemedyAnalysisAction(input: {
           sourceName: entry.source.name,
           edition: entry.source.edition,
           pageNumber: entry.sourcePage,
-          originalExcerpt: entry.originalText || entry.symptom,
+          originalExcerpt: excerpt,
           symptomMatched: sym.englishName,
           evidenceStrength: strength,
         });
       }
     }
 
-    // Match Quick Prescriber rows
-    for (const qp of qpEntries) {
-      const qpText = normalizeEnglishTerm(
-        `${qp.symptom} ${qp.symptomDescription || ""} ${qp.originalSourceText}`
-      );
+    if (uniqueAgg.length > 0 || uniqueRel.length > 0) {
+      for (const kr of entry.remedies) {
+        const remName = kr.remedy?.originalName || kr.remedy?.normalizedName;
+        if (!remName) continue;
+        collectModalityEvidenceFromText({
+          evidenceRecords,
+          remedyName: remName,
+          potency: kr.potency,
+          sourceId: entry.sourceId,
+          sourceName: entry.source.name,
+          edition: entry.source.edition,
+          pageNumber: entry.sourcePage,
+          rawText: rawEntryText,
+          originalExcerpt: excerpt,
+          aggravatingFactors: uniqueAgg,
+          relievingFactors: uniqueRel,
+        });
+      }
+    }
+  }
+
+  // Match Quick Prescriber rows against Symptoms + Aggravating/Relieving Factors
+  for (const qp of qpEntries) {
+    const rawQpText = `${qp.symptom} ${qp.symptomDescription || ""} ${qp.originalSourceText}`;
+    const qpText = normalizeEnglishTerm(rawQpText);
+    const srcId = qpKnowledgeSource?.id || qp.sourceId;
+    const srcName = qpKnowledgeSource?.name || qp.sourceName;
+
+    for (const sym of cleanSymptoms) {
+      const symNorm = normalizeEnglishTerm(sym.englishName);
+      const symTokens = symNorm.split(" ").filter((w) => w.length > 2);
+      if (symTokens.length === 0) continue;
+
       const isDirect = qpText.includes(symNorm);
       const tokenOverlap = symTokens.filter((t) => qpText.includes(t)).length;
       if (!isDirect && tokenOverlap < Math.min(2, symTokens.length)) continue;
@@ -189,8 +355,8 @@ export async function runComparativeRemedyAnalysisAction(input: {
         evidenceRecords.push({
           remedyName: rem.remedyName,
           potency: rem.potency,
-          sourceId: qpKnowledgeSource?.id || qp.sourceId,
-          sourceName: qpKnowledgeSource?.name || qp.sourceName,
+          sourceId: srcId,
+          sourceName: srcName,
           edition: null,
           pageNumber: qp.sourcePage,
           originalExcerpt: qp.originalSourceText,
@@ -200,16 +366,42 @@ export async function runComparativeRemedyAnalysisAction(input: {
       }
     }
 
-    // Match Kent Repertory rubrics
-    for (const rub of repertoryRubrics) {
-      const rubNorm = normalizeEnglishTerm(rub.rubric);
+    if (uniqueAgg.length > 0 || uniqueRel.length > 0) {
+      for (const rem of qp.remedies) {
+        collectModalityEvidenceFromText({
+          evidenceRecords,
+          remedyName: rem.remedyName,
+          potency: rem.potency,
+          sourceId: srcId,
+          sourceName: srcName,
+          edition: null,
+          pageNumber: qp.sourcePage,
+          rawText: rawQpText,
+          originalExcerpt: qp.originalSourceText,
+          aggravatingFactors: uniqueAgg,
+          relievingFactors: uniqueRel,
+        });
+      }
+    }
+  }
+
+  // Match Kent Repertory rubrics against Symptoms + Aggravating/Relieving Factors
+  for (const rub of repertoryRubrics) {
+    const rubRaw = `${rub.section}: ${rub.rubric}`;
+    const rubNorm = normalizeEnglishTerm(rub.rubric);
+    const remedies = (rub.relatedMedicines || "")
+      .split(/[,;]+/)
+      .map((r) => r.trim())
+      .filter(Boolean);
+    if (remedies.length === 0) continue;
+
+    for (const sym of cleanSymptoms) {
+      const symNorm = normalizeEnglishTerm(sym.englishName);
+      const symTokens = symNorm.split(" ").filter((w) => w.length > 2);
+      if (symTokens.length === 0) continue;
       const overlap = symTokens.filter((t) => rubNorm.includes(t)).length;
       if (overlap < Math.min(2, symTokens.length)) continue;
 
-      const remedies = (rub.relatedMedicines || "")
-        .split(/[,;]+/)
-        .map((r) => r.trim())
-        .filter(Boolean);
       for (const rName of remedies) {
         evidenceRecords.push({
           remedyName: rName,
@@ -218,15 +410,36 @@ export async function runComparativeRemedyAnalysisAction(input: {
           sourceName: "Kent Repertory",
           edition: "Standard",
           pageNumber: null,
-          originalExcerpt: `${rub.section}: ${rub.rubric}`,
+          originalExcerpt: rubRaw,
           symptomMatched: sym.englishName,
           evidenceStrength: rubNorm.includes(symNorm) ? "DIRECT" : "BROAD_ASSOCIATION",
         });
       }
     }
+
+    if (uniqueAgg.length > 0 || uniqueRel.length > 0) {
+      for (const rName of remedies) {
+        collectModalityEvidenceFromText({
+          evidenceRecords,
+          remedyName: rName,
+          potency: null,
+          sourceId: "kent-repertory",
+          sourceName: "Kent Repertory",
+          edition: "Standard",
+          pageNumber: null,
+          rawText: rubRaw,
+          originalExcerpt: rubRaw,
+          aggravatingFactors: uniqueAgg,
+          relievingFactors: uniqueRel,
+        });
+      }
+    }
   }
 
-  const analysis = rankComparativeRemedyEvidence(cleanSymptoms, evidenceRecords);
+  const analysis = rankComparativeRemedyEvidence(cleanSymptoms, evidenceRecords, {
+    aggravatingFactors: uniqueAgg,
+    relievingFactors: uniqueRel,
+  });
 
   const savedSession = await db.remedyComparisonSession.create({
     data: {
@@ -234,7 +447,11 @@ export async function runComparativeRemedyAnalysisAction(input: {
       doctorId: session.doctor.id,
       patientId: input.patientId || null,
       chiefComplaintsJson: JSON.stringify(input.chiefComplaints || []),
-      selectedSymptomsJson: JSON.stringify(cleanSymptoms),
+      selectedSymptomsJson: JSON.stringify({
+        symptoms: cleanSymptoms,
+        aggravatingFactors: uniqueAgg,
+        relievingFactors: uniqueRel,
+      }),
       algorithmVersion: analysis.algorithmVersion,
       sourcesCheckedJson: JSON.stringify(analysis.sourcesChecked),
       insufficientEvidence: analysis.insufficientEvidence,
@@ -265,6 +482,8 @@ export async function runComparativeRemedyAnalysisAction(input: {
       sessionId: savedSession.id,
       tenantId: session.tenantId,
       symptomCount: cleanSymptoms.length,
+      aggravatingCount: uniqueAgg.length,
+      relievingCount: uniqueRel.length,
       rankedCount: analysis.rankedRemedies.length,
     },
   });

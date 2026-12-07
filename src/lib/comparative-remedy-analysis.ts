@@ -1,6 +1,6 @@
-import { normalizeEnglishTerm } from "./complaint-discovery";
+import { normalizeEnglishTerm, normalizeUrduTerm } from "./complaint-discovery";
 
-export const COMPARATIVE_ALGORITHM_VERSION = "v1.1";
+export const COMPARATIVE_ALGORITHM_VERSION = "v1.2";
 
 export interface SelectedSymptomInput {
   id?: string;
@@ -12,6 +12,24 @@ export interface SelectedSymptomInput {
   concomitantSymptoms?: string | null;
   timeConditions?: string | null;
 }
+
+export interface SelectedModalityFactorInput {
+  id?: string | null;
+  name: string;
+  urduName?: string | null;
+  category?: string | null;
+  isCustom?: boolean;
+}
+
+export type EvidenceStrength =
+  | "DIRECT"
+  | "MODALITY_MATCH"
+  | "AGGRAVATION_MATCH"
+  | "AMELIORATION_MATCH"
+  | "CONCOMITANT_MATCH"
+  | "BROAD_ASSOCIATION"
+  | "CONTRADICTORY"
+  | "MODALITY_CONTRADICTION";
 
 export interface RawEvidenceRecord {
   remedyName: string;
@@ -25,12 +43,9 @@ export interface RawEvidenceRecord {
   pageNumber?: number | null;
   originalExcerpt: string;
   symptomMatched: string;
-  evidenceStrength:
-    | "DIRECT"
-    | "MODALITY_MATCH"
-    | "CONCOMITANT_MATCH"
-    | "BROAD_ASSOCIATION"
-    | "CONTRADICTORY";
+  matchedFactor?: string | null;
+  modalityDirection?: "AGGRAVATION" | "AMELIORATION" | "CONTRADICTION" | null;
+  evidenceStrength: EvidenceStrength;
 }
 
 export interface GroupedSupportingSource {
@@ -44,7 +59,15 @@ export interface GroupedSupportingSource {
   potencies: string[];
   symptomMatched: string;
   matchedSymptoms: string[];
+  matchedFactors: string[];
   evidenceStrength: string;
+}
+
+export interface EvidenceBreakdownRow {
+  dimension: "Symptom" | "Aggravation" | "Amelioration" | "Contradiction";
+  factor: string;
+  status: "Direct" | "Match" | "Contradiction" | "Neutral";
+  evidenceNote: string;
 }
 
 export interface RankedRemedyCandidate {
@@ -53,14 +76,18 @@ export interface RankedRemedyCandidate {
   correspondenceScore: number;
   matchedSymptoms: string[];
   unmatchedSymptoms: string[];
+  matchedAggravatingFactors: string[];
+  matchedRelievingFactors: string[];
   modalityMatches: string[];
   concomitantMatches: string[];
   contradictoryEvidence: Array<{
     sourceName: string;
     pageNumber: number | null;
     excerpt: string;
+    factor?: string | null;
   }>;
   supportingSources: GroupedSupportingSource[];
+  evidenceBreakdown: EvidenceBreakdownRow[];
   potencySummary: string | null;
 }
 
@@ -69,6 +96,8 @@ export interface ComparativeAnalysisOutput {
   insufficientEvidence: boolean;
   insufficientReason: string | null;
   sourcesChecked: string[];
+  selectedAggravatingFactors: string[];
+  selectedRelievingFactors: string[];
   deduplicationStats: {
     rawEvidenceCount: number;
     canonicalEvidenceCount: number;
@@ -77,26 +106,185 @@ export interface ComparativeAnalysisOutput {
   rankedRemedies: RankedRemedyCandidate[];
 }
 
-const STRENGTH_WEIGHTS: Record<RawEvidenceRecord["evidenceStrength"], number> = {
+const STRENGTH_WEIGHTS: Record<EvidenceStrength, number> = {
   DIRECT: 30,
   MODALITY_MATCH: 15,
+  AGGRAVATION_MATCH: 15,
+  AMELIORATION_MATCH: 15,
   CONCOMITANT_MATCH: 10,
   BROAD_ASSOCIATION: 8,
   CONTRADICTORY: -20,
+  MODALITY_CONTRADICTION: -15,
 };
 
-const STRENGTH_PRIORITY: Record<RawEvidenceRecord["evidenceStrength"], number> = {
-  DIRECT: 5,
-  MODALITY_MATCH: 4,
-  CONCOMITANT_MATCH: 3,
-  BROAD_ASSOCIATION: 2,
+const STRENGTH_PRIORITY: Record<EvidenceStrength, number> = {
+  DIRECT: 7,
+  AGGRAVATION_MATCH: 6,
+  AMELIORATION_MATCH: 6,
+  MODALITY_MATCH: 5,
+  CONCOMITANT_MATCH: 4,
+  BROAD_ASSOCIATION: 3,
+  MODALITY_CONTRADICTION: 2,
   CONTRADICTORY: 1,
 };
 
 /**
- * Canonical book identity so e.g. QuickPrescriberEntry ("QUICK_PRESCRIBER")
- * and KnowledgeSource ("Quick Prescriber") resolve to ONE canonical book key.
+ * Bilingual alias dictionary for Aggravating & Relieving Factors.
+ * Maps canonical English terms to English aliases & Pakistani Urdu expressions.
  */
+const MODALITY_SYNONYMS: ReadonlyArray<ReadonlyArray<string>> = [
+  ["after meals", "after eating", "postprandial", "کھانے کے بعد"],
+  ["before meals", "empty stomach", "fasting", "کھانے سے پہلے", "خالی پیٹ"],
+  ["fatty food", "rich food", "greasy food", "چکنائی والی غذا"],
+  ["spicy food", "spices", "مصالحے دار غذا"],
+  ["cold drinks", "cold water", "ice cream", "iced drinks", "ٹھنڈے مشروبات", "ٹھنڈا پانی", "آئس کریم"],
+  ["warm drinks", "hot drinks", "warm water", "hot tea", "گرم مشروبات", "نیم گرم پانی"],
+  ["emotional stress", "stress", "grief", "anger", "anxiety", "ذہنی دباؤ", "غصہ", "غم"],
+  ["motion", "movement", "moving", "حرکت", "چلنے پھرنے"],
+  ["walking", "walk", "چلنے سے"],
+  ["standing", "standing long", "کھڑے رہنے سے"],
+  ["sitting", "sitting still", "بیٹھنے سے"],
+  ["rest", "lying down", "lying", "repose", "آرام", "لیٹنے سے"],
+  ["change of position", "turning", "پہلو بدلنے سے"],
+  ["open air", "fresh air", "outdoors", "کھلی ہوا", "تازہ ہوا"],
+  ["cold air", "cold wind", "dry cold wind", "draft", "سرد ہوا", "ٹھنڈی ہوا", "خشک سرد ہوا"],
+  ["heat", "warmth", "warm applications", "hot applications", "گرمی", "گرم ٹکور"],
+  ["morning", "waking", "صبح"],
+  ["evening", "twilight", "شام"],
+  ["night", "at night", "رات", "رات کو"],
+  ["after midnight", "midnight", "آدھی رات کے بعد"],
+  ["touch", "slight touch", "چھونے سے"],
+  ["pressure", "hard pressure", "firm pressure", "دباؤ", "دبانے سے"],
+  ["sunlight", "sun", "exposure to sun", "دھوپ"],
+  ["noise", "loud noise", "شور"],
+];
+
+/**
+ * Resolves a canonical key for a selected modality factor so aliases
+ * (e.g. "After eating" vs "After meals") deduplicate to ONE factor.
+ */
+export function canonicalModalityKey(rawName: string): string {
+  const normEng = normalizeEnglishTerm(rawName);
+  const normUr = normalizeUrduTerm(rawName);
+  for (const grp of MODALITY_SYNONYMS) {
+    const matchesEng =
+      normEng && grp.some((t) => normalizeEnglishTerm(t) === normEng);
+    const matchesUr =
+      normUr && grp.some((t) => normalizeUrduTerm(t) === normUr);
+    if (matchesEng || matchesUr) {
+      return `mod:${normalizeEnglishTerm(grp[0])}`;
+    }
+  }
+  return normEng ? `mod:${normEng}` : `mod:${normUr}`;
+}
+
+export function getModalitySearchVariants(factor: SelectedModalityFactorInput): string[] {
+  const variants = new Set<string>();
+  const normEng = normalizeEnglishTerm(factor.name);
+  const normUr = normalizeUrduTerm(factor.urduName || factor.name);
+  if (normEng) variants.add(normEng);
+  if (normUr) variants.add(normUr);
+
+  for (const grp of MODALITY_SYNONYMS) {
+    const matches =
+      (normEng && grp.some((t) => normalizeEnglishTerm(t) === normEng)) ||
+      (normUr && grp.some((t) => normalizeUrduTerm(t) === normUr));
+    if (matches) {
+      for (const term of grp) {
+        const te = normalizeEnglishTerm(term);
+        const tu = normalizeUrduTerm(term);
+        if (te) variants.add(te);
+        if (tu) variants.add(tu);
+      }
+    }
+  }
+
+  return Array.from(variants);
+}
+
+const AGGRAVATION_CUES = [
+  "worse",
+  "agg",
+  "aggravated",
+  "aggravation",
+  "due to",
+  "caused by",
+  "triggered by",
+  "intensified",
+  "شدت",
+  "بڑھنا",
+  "زیادتی",
+];
+
+const AMELIORATION_CUES = [
+  "better",
+  "amel",
+  "ameliorated",
+  "amelioration",
+  "relieved",
+  "relief",
+  "soothed",
+  "improved",
+  "افاقہ",
+  "بہتری",
+  "سکون",
+];
+
+/**
+ * Evaluates a published source text against a selected Aggravating or Relieving factor.
+ * Returns "MATCH", "CONTRADICTION", or null (neutral — never penalizes absent mentions).
+ */
+export function evaluateTextAgainstModalityFactor(
+  rawSourceText: string,
+  factor: SelectedModalityFactorInput,
+  expectedDirection: "AGGRAVATION" | "AMELIORATION"
+): "MATCH" | "CONTRADICTION" | null {
+  const normTextEng = normalizeEnglishTerm(rawSourceText);
+  const normTextUr = normalizeUrduTerm(rawSourceText);
+  const variants = getModalitySearchVariants(factor);
+
+  const matchedVariant = variants.find((v) => {
+    if (!v) return false;
+    return normTextEng.includes(v) || normTextUr.includes(v);
+  });
+
+  if (!matchedVariant) return null;
+
+  const hasAggCue = AGGRAVATION_CUES.some(
+    (c) => normTextEng.includes(c) || normTextUr.includes(c)
+  );
+  const hasAmelCue = AMELIORATION_CUES.some(
+    (c) => normTextEng.includes(c) || normTextUr.includes(c)
+  );
+
+  if (expectedDirection === "AGGRAVATION") {
+    if (hasAmelCue && !hasAggCue) return "CONTRADICTION";
+    return "MATCH";
+  } else {
+    if (hasAggCue && !hasAmelCue) return "CONTRADICTION";
+    if (hasAmelCue) return "MATCH";
+    return "MATCH";
+  }
+}
+
+export function deduplicateModalityFactors(
+  factors: readonly SelectedModalityFactorInput[] | undefined
+): SelectedModalityFactorInput[] {
+  if (!factors || factors.length === 0) return [];
+  const seen = new Set<string>();
+  const out: SelectedModalityFactorInput[] = [];
+  for (const f of factors) {
+    const cleanName = (f.name || "").trim();
+    if (!cleanName) continue;
+    const key = canonicalModalityKey(cleanName);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push({ ...f, name: cleanName });
+    }
+  }
+  return out;
+}
+
 export function canonicalSourceKey(sourceId: string, sourceName: string): string {
   const normName = normalizeEnglishTerm(sourceName);
   if (sourceId === "QUICK_PRESCRIBER" || normName === "quick prescriber") {
@@ -109,10 +297,7 @@ export function canonicalSourceKey(sourceId: string, sourceName: string): string
 }
 
 /**
- * Deduplicates raw evidence records BEFORE scoring & ranking:
- * - Same (remedy, canonicalBook, edition, page, excerptFingerprint, symptomMatched) collapses to 1 unit.
- * - Same (remedy, canonicalBook, edition, page, excerptFingerprint) across CONTRADICTORY collapses to 1 unit.
- * - Retains the strongest evidence classification and preserves potency if present on any copy.
+ * Deduplicates raw evidence records BEFORE scoring & ranking.
  */
 export function deduplicateEvidenceRecords(
   records: readonly RawEvidenceRecord[]
@@ -127,13 +312,15 @@ export function deduplicateEvidenceRecords(
     const editionKey = normalizeEnglishTerm(rec.edition || "");
     const pageKey = rec.pageNumber ?? 0;
     const excerptFp = normalizeEnglishTerm(rec.originalExcerpt);
+    const factorFp = rec.matchedFactor
+      ? canonicalModalityKey(rec.matchedFactor)
+      : "";
     const symKey =
-      rec.evidenceStrength === "CONTRADICTORY"
-        ? "contradictory"
-        : normalizeEnglishTerm(rec.symptomMatched);
+      rec.evidenceStrength === "CONTRADICTORY" ||
+      rec.evidenceStrength === "MODALITY_CONTRADICTION"
+        ? `contra:${factorFp}`
+        : `${normalizeEnglishTerm(rec.symptomMatched)}:${factorFp}`;
 
-    // Also collapse if same remedy + book + page + excerpt + symptom (even if one came from
-    // RemedySymptomEvidence, one from KnowledgeEntry, and one from QuickPrescriberEntry)
     const canonicalKey = `${cleanRemedy.toLowerCase()}|${bookKey}|${editionKey}|${pageKey}|${excerptFp}|${symKey}`;
 
     const existing = dedupedMap.get(canonicalKey);
@@ -152,6 +339,7 @@ export function deduplicateEvidenceRecords(
           ? rec.evidenceStrength
           : existing.evidenceStrength,
         potency: existing.potency?.trim() || rec.potency?.trim() || null,
+        matchedFactor: existing.matchedFactor || rec.matchedFactor || null,
         sourceId:
           existing.sourceId !== "QUICK_PRESCRIBER"
             ? existing.sourceId
@@ -164,16 +352,26 @@ export function deduplicateEvidenceRecords(
 }
 
 /**
- * Pure, deterministic, explainable multi-book remedy ranking & comparison engine.
- * - Deduplicates evidence BEFORE scoring so repeated DB rows or joins never inflate scores.
- * - Groups supporting source references so each unique (book, edition, page) appears ONCE per remedy.
- * - Combines multiple distinct symptoms/excerpts from the same page inside that single page card.
+ * Multi-dimensional, explainable Comparative Remedy Ranking engine.
+ * Combines:
+ * 1. Direct Symptom Correspondence (+30 / +15 / +10 / +8)
+ * 2. Aggravating Factor Correspondence (+15 per unique selected factor)
+ * 3. Relieving Factor Correspondence (+15 per unique selected factor)
+ * 4. Contradictory Evidence (-20 / -15)
+ * 5. Independent Source Corroboration (+2 per additional unique book, max +6)
  */
 export function rankComparativeRemedyEvidence(
   selectedSymptoms: readonly SelectedSymptomInput[],
-  rawEvidenceRecords: readonly RawEvidenceRecord[]
+  rawEvidenceRecords: readonly RawEvidenceRecord[],
+  options?: {
+    aggravatingFactors?: readonly SelectedModalityFactorInput[];
+    relievingFactors?: readonly SelectedModalityFactorInput[];
+  }
 ): ComparativeAnalysisOutput {
   const cleanSymptoms = selectedSymptoms.filter((s) => s.englishName.trim().length > 0);
+  const uniqueAgg = deduplicateModalityFactors(options?.aggravatingFactors);
+  const uniqueRel = deduplicateModalityFactors(options?.relievingFactors);
+
   const evidenceRecords = deduplicateEvidenceRecords(rawEvidenceRecords);
 
   const sourcesChecked = Array.from(
@@ -186,24 +384,25 @@ export function rankComparativeRemedyEvidence(
     duplicatesRemoved: Math.max(0, rawEvidenceRecords.length - evidenceRecords.length),
   };
 
-  if (cleanSymptoms.length === 0 || evidenceRecords.length === 0) {
+  if (
+    (cleanSymptoms.length === 0 && uniqueAgg.length === 0 && uniqueRel.length === 0) ||
+    evidenceRecords.length === 0
+  ) {
     return {
       algorithmVersion: COMPARATIVE_ALGORITHM_VERSION,
       insufficientEvidence: true,
       insufficientReason: "Insufficient source evidence for a reliable ranking.",
       sourcesChecked,
+      selectedAggravatingFactors: uniqueAgg.map((f) => f.name),
+      selectedRelievingFactors: uniqueRel.map((f) => f.name),
       deduplicationStats,
       rankedRemedies: [],
     };
   }
 
-  // Group strictly by canonical trimmed remedy name (case-insensitive exact match only)
   const byRemedy = new Map<
     string,
-    {
-      displayName: string;
-      records: RawEvidenceRecord[];
-    }
+    { displayName: string; records: RawEvidenceRecord[] }
   >();
 
   for (const ev of evidenceRecords) {
@@ -216,13 +415,17 @@ export function rankComparativeRemedyEvidence(
     bucket.records.push(ev);
   }
 
-  const maxPossiblePerSymptom = 30;
-  const maxTotal = Math.max(1, cleanSymptoms.length * maxPossiblePerSymptom);
+  const maxTotal = Math.max(
+    1,
+    cleanSymptoms.length * 30 + uniqueAgg.length * 15 + uniqueRel.length * 15
+  );
 
   const scored: RankedRemedyCandidate[] = [];
 
   for (const bucket of byRemedy.values()) {
     const matchedSymSet = new Set<string>();
+    const matchedAggMap = new Map<string, string>();
+    const matchedRelMap = new Map<string, string>();
     const modalityMatchSet = new Set<string>();
     const concomitantMatchSet = new Set<string>();
     const contradictorySeen = new Set<string>();
@@ -231,11 +434,8 @@ export function rankComparativeRemedyEvidence(
     const distinctBookKeys = new Set<string>();
 
     let rawPoints = 0;
-
-    // Track best strength per selected symptom so repeated mentions never inflate score
     const bestStrengthBySymptom = new Map<string, number>();
 
-    // Group supporting references strictly by unique (canonicalBook, edition, pageNumber)
     const groupedPageMap = new Map<
       string,
       {
@@ -246,7 +446,8 @@ export function rankComparativeRemedyEvidence(
         excerpts: Set<string>;
         potencies: Set<string>;
         matchedSymptoms: Set<string>;
-        bestStrength: RawEvidenceRecord["evidenceStrength"];
+        matchedFactors: Set<string>;
+        bestStrength: EvidenceStrength;
       }
     >();
 
@@ -265,19 +466,19 @@ export function rankComparativeRemedyEvidence(
           excerpts: new Set<string>(),
           potencies: new Set<string>(),
           matchedSymptoms: new Set<string>(),
+          matchedFactors: new Set<string>(),
           bestStrength: rec.evidenceStrength,
         };
         groupedPageMap.set(pageGroupKey, pageCard);
       }
 
-      if (rec.originalExcerpt?.trim()) {
-        pageCard.excerpts.add(rec.originalExcerpt.trim());
-      }
-      if (rec.potency?.trim()) {
-        pageCard.potencies.add(rec.potency.trim());
-      }
+      if (rec.originalExcerpt?.trim()) pageCard.excerpts.add(rec.originalExcerpt.trim());
+      if (rec.potency?.trim()) pageCard.potencies.add(rec.potency.trim());
       if (rec.symptomMatched?.trim()) {
         pageCard.matchedSymptoms.add(rec.symptomMatched.trim());
+      }
+      if (rec.matchedFactor?.trim()) {
+        pageCard.matchedFactors.add(rec.matchedFactor.trim());
       }
       if (
         STRENGTH_PRIORITY[rec.evidenceStrength] >
@@ -286,21 +487,46 @@ export function rankComparativeRemedyEvidence(
         pageCard.bestStrength = rec.evidenceStrength;
       }
 
-      if (rec.evidenceStrength === "CONTRADICTORY") {
-        const contraKey = `${bookKey}|${rec.pageNumber ?? 0}|${normalizeEnglishTerm(rec.originalExcerpt)}`;
+      if (
+        rec.evidenceStrength === "CONTRADICTORY" ||
+        rec.evidenceStrength === "MODALITY_CONTRADICTION"
+      ) {
+        const contraKey = `${bookKey}|${rec.pageNumber ?? 0}|${normalizeEnglishTerm(rec.originalExcerpt)}|${rec.matchedFactor || ""}`;
         if (!contradictorySeen.has(contraKey)) {
           contradictorySeen.add(contraKey);
           contradictoryEvidence.push({
             sourceName: rec.sourceName,
             pageNumber: rec.pageNumber ?? null,
             excerpt: rec.originalExcerpt,
+            factor: rec.matchedFactor || null,
           });
-          rawPoints += STRENGTH_WEIGHTS.CONTRADICTORY;
+          rawPoints += STRENGTH_WEIGHTS[rec.evidenceStrength];
         }
         continue;
       }
 
       distinctBookKeys.add(bookKey);
+
+      if (rec.evidenceStrength === "AGGRAVATION_MATCH" && rec.matchedFactor) {
+        const fKey = canonicalModalityKey(rec.matchedFactor);
+        if (!matchedAggMap.has(fKey)) {
+          matchedAggMap.set(fKey, rec.matchedFactor);
+          rawPoints += STRENGTH_WEIGHTS.AGGRAVATION_MATCH;
+        }
+        modalityMatchSet.add(`Worse: ${rec.matchedFactor}`);
+        continue;
+      }
+
+      if (rec.evidenceStrength === "AMELIORATION_MATCH" && rec.matchedFactor) {
+        const fKey = canonicalModalityKey(rec.matchedFactor);
+        if (!matchedRelMap.has(fKey)) {
+          matchedRelMap.set(fKey, rec.matchedFactor);
+          rawPoints += STRENGTH_WEIGHTS.AMELIORATION_MATCH;
+        }
+        modalityMatchSet.add(`Better: ${rec.matchedFactor}`);
+        continue;
+      }
+
       const symKey = normalizeEnglishTerm(rec.symptomMatched);
       matchedSymSet.add(rec.symptomMatched);
 
@@ -312,17 +538,17 @@ export function rankComparativeRemedyEvidence(
 
       const pts = STRENGTH_WEIGHTS[rec.evidenceStrength] || 8;
       const prev = bestStrengthBySymptom.get(symKey) ?? 0;
-      if (pts > prev) {
-        bestStrengthBySymptom.set(symKey, pts);
-      }
+      if (pts > prev) bestStrengthBySymptom.set(symKey, pts);
     }
 
     for (const pts of bestStrengthBySymptom.values()) {
       rawPoints += pts;
     }
 
-    // Multi-book corroboration counts ONLY unique canonical books (capped at +6)
-    if (matchedSymSet.size > 0 && distinctBookKeys.size > 1) {
+    if (
+      (matchedSymSet.size > 0 || matchedAggMap.size > 0 || matchedRelMap.size > 0) &&
+      distinctBookKeys.size > 1
+    ) {
       rawPoints += Math.min(6, (distinctBookKeys.size - 1) * 2);
     }
 
@@ -343,6 +569,57 @@ export function rankComparativeRemedyEvidence(
       Math.min(100, Math.round((rawPoints / maxTotal) * 100))
     );
 
+    const matchedAggravatingFactors = Array.from(matchedAggMap.values());
+    const matchedRelievingFactors = Array.from(matchedRelMap.values());
+
+    // Build transparent Evidence Breakdown for this remedy
+    const evidenceBreakdown: EvidenceBreakdownRow[] = [];
+    for (const sym of cleanSymptoms) {
+      const isMatched = matchedSymptoms.includes(sym.englishName);
+      evidenceBreakdown.push({
+        dimension: "Symptom",
+        factor: sym.englishName,
+        status: isMatched ? "Direct" : "Neutral",
+        evidenceNote: isMatched
+          ? "Source-supported symptom evidence"
+          : "Not documented for this remedy",
+      });
+    }
+    for (const agg of uniqueAgg) {
+      const k = canonicalModalityKey(agg.name);
+      const isMatched = matchedAggMap.has(k);
+      const isContra = contradictoryEvidence.some(
+        (c) => c.factor && canonicalModalityKey(c.factor) === k
+      );
+      evidenceBreakdown.push({
+        dimension: "Aggravation",
+        factor: agg.name,
+        status: isContra ? "Contradiction" : isMatched ? "Match" : "Neutral",
+        evidenceNote: isContra
+          ? "Opposing modality documented in source"
+          : isMatched
+          ? "Source-supported aggravation match"
+          : "Not mentioned in retrieved sources (neutral)",
+      });
+    }
+    for (const rel of uniqueRel) {
+      const k = canonicalModalityKey(rel.name);
+      const isMatched = matchedRelMap.has(k);
+      const isContra = contradictoryEvidence.some(
+        (c) => c.factor && canonicalModalityKey(c.factor) === k
+      );
+      evidenceBreakdown.push({
+        dimension: "Amelioration",
+        factor: rel.name,
+        status: isContra ? "Contradiction" : isMatched ? "Match" : "Neutral",
+        evidenceNote: isContra
+          ? "Opposing modality documented in source"
+          : isMatched
+          ? "Source-supported amelioration match"
+          : "Not mentioned in retrieved sources (neutral)",
+      });
+    }
+
     const supportingSources: GroupedSupportingSource[] = Array.from(
       groupedPageMap.values()
     )
@@ -350,6 +627,7 @@ export function rankComparativeRemedyEvidence(
         const excerptList = Array.from(g.excerpts);
         const potencyList = Array.from(g.potencies);
         const symptomList = Array.from(g.matchedSymptoms);
+        const factorList = Array.from(g.matchedFactors);
         return {
           sourceId: g.sourceId,
           sourceName: g.sourceName,
@@ -361,13 +639,14 @@ export function rankComparativeRemedyEvidence(
           potencies: potencyList,
           symptomMatched: symptomList.join(", "),
           matchedSymptoms: symptomList,
+          matchedFactors: factorList,
           evidenceStrength: g.bestStrength,
         };
       })
       .sort(
         (a, b) =>
-          (STRENGTH_PRIORITY[b.evidenceStrength as RawEvidenceRecord["evidenceStrength"]] || 0) -
-            (STRENGTH_PRIORITY[a.evidenceStrength as RawEvidenceRecord["evidenceStrength"]] || 0) ||
+          (STRENGTH_PRIORITY[b.evidenceStrength as EvidenceStrength] || 0) -
+            (STRENGTH_PRIORITY[a.evidenceStrength as EvidenceStrength] || 0) ||
           a.sourceName.localeCompare(b.sourceName) ||
           (a.pageNumber ?? 0) - (b.pageNumber ?? 0)
       );
@@ -378,10 +657,13 @@ export function rankComparativeRemedyEvidence(
       correspondenceScore,
       matchedSymptoms,
       unmatchedSymptoms,
+      matchedAggravatingFactors,
+      matchedRelievingFactors,
       modalityMatches: Array.from(modalityMatchSet),
       concomitantMatches: Array.from(concomitantMatchSet),
       contradictoryEvidence,
       supportingSources,
+      evidenceBreakdown,
       potencySummary:
         potencies.size > 0 ? Array.from(potencies).join(", ") : null,
     });
@@ -391,6 +673,9 @@ export function rankComparativeRemedyEvidence(
     (a, b) =>
       b.correspondenceScore - a.correspondenceScore ||
       b.matchedSymptoms.length - a.matchedSymptoms.length ||
+      b.matchedAggravatingFactors.length +
+        b.matchedRelievingFactors.length -
+        (a.matchedAggravatingFactors.length + a.matchedRelievingFactors.length) ||
       a.remedyName.localeCompare(b.remedyName)
   );
 
@@ -404,6 +689,8 @@ export function rankComparativeRemedyEvidence(
       insufficientEvidence: true,
       insufficientReason: "Insufficient source evidence for a reliable ranking.",
       sourcesChecked,
+      selectedAggravatingFactors: uniqueAgg.map((f) => f.name),
+      selectedRelievingFactors: uniqueRel.map((f) => f.name),
       deduplicationStats,
       rankedRemedies: [],
     };
@@ -414,6 +701,8 @@ export function rankComparativeRemedyEvidence(
     insufficientEvidence: false,
     insufficientReason: null,
     sourcesChecked,
+    selectedAggravatingFactors: uniqueAgg.map((f) => f.name),
+    selectedRelievingFactors: uniqueRel.map((f) => f.name),
     deduplicationStats,
     rankedRemedies: scored.slice(0, 20),
   };

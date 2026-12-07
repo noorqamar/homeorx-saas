@@ -763,6 +763,160 @@ async function main() {
     assert.equal(consolidatedAfter.length, 1);
   });
 
+  await runTest("9. Aggravating & Relieving Factors Integration: bilingual matching, multi-dimensional ranking, neutrality, contradiction, & alias deduplication", async () => {
+    const {
+      evaluateTextAgainstModalityFactor,
+      rankComparativeRemedyEvidence,
+    } = await import("../src/lib/comparative-remedy-analysis");
+
+    // 1 & 2. English & Urdu modality matching + neutrality + contradiction
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "Vomiting worse after meals and fatty food",
+        { name: "After meals" },
+        "AGGRAVATION"
+      ),
+      "MATCH"
+    );
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "کھانے کے بعد قے میں شدت",
+        { name: "After meals" },
+        "AGGRAVATION"
+      ),
+      "MATCH"
+    );
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "Stomach pain better by warm drinks",
+        { name: "Warm drinks" },
+        "AMELIORATION"
+      ),
+      "MATCH"
+    );
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "گرم مشروبات سے افاقہ",
+        { name: "Warm drinks" },
+        "AMELIORATION"
+      ),
+      "MATCH"
+    );
+    // Neutral when not mentioned
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "Headache with throbbing",
+        { name: "After meals" },
+        "AGGRAVATION"
+      ),
+      null
+    );
+    // Opposing evidence -> contradiction
+    assert.equal(
+      evaluateTextAgainstModalityFactor(
+        "Pain better after meals",
+        { name: "After meals" },
+        "AGGRAVATION"
+      ),
+      "CONTRADICTION"
+    );
+
+    // 3. Remedy matching symptom + BOTH aggravating & relieving factors ranks above symptom-only remedy
+    const comparison = rankComparativeRemedyEvidence(
+      [{ englishName: "Vomiting" }],
+      [
+        {
+          remedyName: "Arsenicum Album",
+          sourceId: "b1",
+          sourceName: "Boericke Materia Medica",
+          pageNumber: 78,
+          originalExcerpt: "Vomiting worse after meals; better by warm drinks",
+          symptomMatched: "Vomiting",
+          evidenceStrength: "DIRECT",
+        },
+        {
+          remedyName: "Arsenicum Album",
+          sourceId: "b1",
+          sourceName: "Boericke Materia Medica",
+          pageNumber: 78,
+          originalExcerpt: "Vomiting worse after meals; better by warm drinks",
+          symptomMatched: "",
+          matchedFactor: "After meals",
+          evidenceStrength: "AGGRAVATION_MATCH",
+        },
+        {
+          remedyName: "Arsenicum Album",
+          sourceId: "b1",
+          sourceName: "Boericke Materia Medica",
+          pageNumber: 78,
+          originalExcerpt: "Vomiting worse after meals; better by warm drinks",
+          symptomMatched: "",
+          matchedFactor: "Warm drinks",
+          evidenceStrength: "AMELIORATION_MATCH",
+        },
+        // Duplicate alias for After meals must NOT inflate score
+        {
+          remedyName: "Arsenicum Album",
+          sourceId: "b1",
+          sourceName: "Boericke Materia Medica",
+          pageNumber: 78,
+          originalExcerpt: "Vomiting worse after meals; better by warm drinks",
+          symptomMatched: "",
+          matchedFactor: "After eating",
+          evidenceStrength: "AGGRAVATION_MATCH",
+        },
+        {
+          remedyName: "Ipecacuanha",
+          sourceId: "b1",
+          sourceName: "Boericke Materia Medica",
+          pageNumber: 345,
+          originalExcerpt: "Constant nausea and vomiting",
+          symptomMatched: "Vomiting",
+          evidenceStrength: "DIRECT",
+        },
+      ],
+      {
+        aggravatingFactors: [
+          { id: "after-meals", name: "After meals", category: "FOOD" },
+          { id: "after-eating-alias", name: "After eating", category: "FOOD" },
+        ],
+        relievingFactors: [
+          { id: "warm-drinks", name: "Warm drinks", category: "FOOD" },
+        ],
+      }
+    );
+
+    assert.equal(comparison.selectedAggravatingFactors.length, 1); // alias deduplicated!
+    assert.equal(comparison.rankedRemedies[0].remedyName, "Arsenicum Album");
+    assert.equal(comparison.rankedRemedies[0].correspondenceScore, 100);
+    assert.equal(comparison.rankedRemedies[1].remedyName, "Ipecacuanha");
+    assert.equal(comparison.rankedRemedies[1].correspondenceScore, 50); // 30 / (30 + 15 + 15) = 50%
+
+    // 4. End-to-end server action with custom factor + DB session persistence
+    __setTestSessionToken(docAToken);
+    const sunSym = await db.clinicalSymptom.findFirst({
+      where: { englishName: { contains: "sunlight" } },
+    });
+    const liveModalitiesRun = await runComparativeRemedyAnalysisAction({
+      patientId: patientA.id,
+      chiefComplaints: ["Headache"],
+      selectedSymptoms: [
+        { id: sunSym?.id, englishName: sunSym?.englishName || "Headache worse from sunlight" },
+      ],
+      aggravatingFactors: [
+        { id: "sun", name: "Sunlight", category: "WEATHER" },
+        { name: "Bright glare", isCustom: true, category: "CUSTOM" },
+      ],
+      relievingFactors: [{ id: "rest", name: "Rest", category: "POSITION" }],
+    });
+    assert.equal(liveModalitiesRun.analysis.insufficientEvidence, false);
+    const savedSession = await db.remedyComparisonSession.findUnique({
+      where: { id: liveModalitiesRun.sessionId },
+    });
+    assert.ok(savedSession?.selectedSymptomsJson.includes("Sunlight"));
+    assert.ok(savedSession?.selectedSymptomsJson.includes("Rest"));
+  });
+
   __setTestSessionToken(null);
   await db.$disconnect();
   await pgServer.stop();
