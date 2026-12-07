@@ -336,12 +336,12 @@ export function ComparativeRemedyDrawer({
                         {isExp && (
                           <div className="bg-slate-50 border-t border-slate-100 px-4 py-3 space-y-2">
                             <p className="text-[10px] font-bold uppercase text-slate-500">
-                              Original Source Excerpts &amp; References
+                              Original Source Excerpts &amp; References ({r.supportingSources.length} unique page{r.supportingSources.length === 1 ? "" : "s"})
                             </p>
                             {r.supportingSources.map((src, idx) => (
                               <div
-                                key={idx}
-                                className="p-2.5 rounded-lg bg-white border border-slate-200 text-xs space-y-1"
+                                key={`${src.sourceId}-${src.pageNumber ?? 0}-${idx}`}
+                                className="p-2.5 rounded-lg bg-white border border-slate-200 text-xs space-y-1.5"
                               >
                                 <div className="flex flex-wrap items-center gap-2">
                                   <BookOpen className="h-3.5 w-3.5 text-emerald-600" />
@@ -359,9 +359,24 @@ export function ComparativeRemedyDrawer({
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-slate-600 font-mono">
-                                  {src.originalExcerpt}
-                                </p>
+                                {src.matchedSymptoms && src.matchedSymptoms.length > 0 && (
+                                  <p className="text-[10px] text-indigo-700 font-medium">
+                                    Matched on this page: {src.matchedSymptoms.join(", ")}
+                                  </p>
+                                )}
+                                <div className="space-y-1">
+                                  {(src.excerpts && src.excerpts.length > 0
+                                    ? src.excerpts
+                                    : [src.originalExcerpt]
+                                  ).map((excerpt, eIdx) => (
+                                    <p
+                                      key={eIdx}
+                                      className="text-[11px] text-slate-600 font-mono"
+                                    >
+                                      {excerpt}
+                                    </p>
+                                  ))}
+                                </div>
                               </div>
                             ))}
                           </div>

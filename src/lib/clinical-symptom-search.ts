@@ -130,5 +130,22 @@ export function filterClinicalSymptoms(
     (a, b) =>
       b.score - a.score || a.item.englishName.localeCompare(b.item.englishName)
   );
-  return scored.map((s) => s.item);
+
+  // Deduplicate returned suggestions by canonical (normalized englishName + modalities/laterality/time)
+  const seen = new Set<string>();
+  const unique: ClinicalSymptomOption[] = [];
+  for (const s of scored) {
+    const key = [
+      normalizeMedicalEnglish(s.item.englishName),
+      normalizeMedicalEnglish(s.item.aggravatingFactors),
+      normalizeMedicalEnglish(s.item.amelioratingFactors),
+      normalizeMedicalEnglish(s.item.laterality),
+      normalizeMedicalEnglish(s.item.timeConditions),
+    ].join("|");
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(s.item);
+    }
+  }
+  return unique;
 }

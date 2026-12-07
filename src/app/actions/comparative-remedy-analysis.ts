@@ -36,10 +36,15 @@ export async function runComparativeRemedyAnalysisAction(input: {
     return {
       sessionId: "",
       analysis: {
-        algorithmVersion: "v1.0",
+        algorithmVersion: "v1.1",
         insufficientEvidence: true,
         insufficientReason: "Insufficient source evidence for a reliable ranking.",
         sourcesChecked: [],
+        deduplicationStats: {
+          rawEvidenceCount: 0,
+          canonicalEvidenceCount: 0,
+          duplicatesRemoved: 0,
+        },
         rankedRemedies: [],
       },
     };
@@ -114,7 +119,11 @@ export async function runComparativeRemedyAnalysisAction(input: {
     take: 500,
   });
 
-  // 3. Quick Prescriber entries & remedies
+  // 3. Quick Prescriber entries & remedies (canonicalized to quick-prescriber KnowledgeSource if present)
+  const qpKnowledgeSource = await db.knowledgeSource.findFirst({
+    where: { slug: "quick-prescriber" },
+    select: { id: true, name: true },
+  });
   const qpEntries = await db.quickPrescriberEntry.findMany({
     where: { active: true },
     include: { remedies: true },
@@ -180,8 +189,8 @@ export async function runComparativeRemedyAnalysisAction(input: {
         evidenceRecords.push({
           remedyName: rem.remedyName,
           potency: rem.potency,
-          sourceId: qp.sourceId,
-          sourceName: qp.sourceName,
+          sourceId: qpKnowledgeSource?.id || qp.sourceId,
+          sourceName: qpKnowledgeSource?.name || qp.sourceName,
           edition: null,
           pageNumber: qp.sourcePage,
           originalExcerpt: qp.originalSourceText,

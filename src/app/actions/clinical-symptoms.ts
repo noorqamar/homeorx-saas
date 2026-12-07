@@ -801,3 +801,28 @@ export async function bulkApproveSymptomCandidatesAction(candidateIds: string[])
     skippedCount: candidateIds.length - approvedCount,
   };
 }
+
+export async function runGlobalDeduplicationRepairAction() {
+  const session = await requireSuperAdmin();
+  if (!(await assertSameOriginFromHeaders())) {
+    throw new Error("FORBIDDEN: Cross-origin request rejected.");
+  }
+
+  const { runGlobalDeduplicationRepair } = await import(
+    "@/lib/global-deduplication"
+  );
+  const report = await runGlobalDeduplicationRepair();
+
+  await recordAuditLog({
+    actorUid: session.actorUid,
+    eventType: "RUN_GLOBAL_DEDUPLICATION_REPAIR",
+    outcome: "SUCCESS",
+    metadata: {
+      adminEmail: session.doctor.email,
+      ...report,
+    },
+  });
+
+  revalidateSymptomPaths();
+  return report;
+}

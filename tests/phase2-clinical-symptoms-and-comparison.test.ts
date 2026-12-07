@@ -575,6 +575,194 @@ async function main() {
     assert.ok(ccMatches.some((c) => c.name === "Headache"));
   });
 
+  await runTest("7. Comparative Remedy Evidence Deduplication: 5 repeated refs collapse to unique book/page cards & never inflate score", async () => {
+    const { rankComparativeRemedyEvidence } = await import(
+      "../src/lib/comparative-remedy-analysis"
+    );
+
+    // Simulate Phytolacca appearing 5 times from Quick Prescriber (3x p.11 DIRECT + 2x p.5 BROAD_ASSOCIATION)
+    // across mixed sourceIds ("QUICK_PRESCRIBER" vs KnowledgeSource ID)
+    const repeatedEvidence = [
+      {
+        remedyName: "Phytolacca",
+        potency: "30C",
+        sourceId: "src-qp-id",
+        sourceName: "Quick Prescriber",
+        pageNumber: 11,
+        originalExcerpt: "Tonsilitis - Phytolacca 30C",
+        symptomMatched: "Tonsilitis",
+        evidenceStrength: "DIRECT" as const,
+      },
+      {
+        remedyName: "Phytolacca",
+        potency: "30C",
+        sourceId: "QUICK_PRESCRIBER",
+        sourceName: "Quick Prescriber",
+        pageNumber: 11,
+        originalExcerpt: "Tonsilitis - Phytolacca 30C",
+        symptomMatched: "Tonsilitis",
+        evidenceStrength: "DIRECT" as const,
+      },
+      {
+        remedyName: "Phytolacca",
+        potency: "30C",
+        sourceId: "src-qp-id",
+        sourceName: "Quick Prescriber",
+        pageNumber: 11,
+        originalExcerpt: "Tonsilitis - Phytolacca 30C",
+        symptomMatched: "Tonsilitis",
+        evidenceStrength: "BROAD_ASSOCIATION" as const,
+      },
+      {
+        remedyName: "Phytolacca",
+        potency: null,
+        sourceId: "src-qp-id",
+        sourceName: "Quick Prescriber",
+        pageNumber: 5,
+        originalExcerpt: "Swollen, burning sensation (throat) - Phytolacca",
+        symptomMatched: "Throat burning",
+        evidenceStrength: "BROAD_ASSOCIATION" as const,
+      },
+      {
+        remedyName: "Phytolacca",
+        potency: null,
+        sourceId: "QUICK_PRESCRIBER",
+        sourceName: "Quick Prescriber",
+        pageNumber: 5,
+        originalExcerpt: "Swollen, burning sensation (throat) - Phytolacca",
+        symptomMatched: "Throat burning",
+        evidenceStrength: "BROAD_ASSOCIATION" as const,
+      },
+    ];
+
+    const singleCopyEvidence = [repeatedEvidence[0], repeatedEvidence[3]];
+
+    const selected = [
+      { englishName: "Tonsilitis" },
+      { englishName: "Throat burning" },
+      { englishName: "Fever" },
+    ];
+
+    const dedupedRun = rankComparativeRemedyEvidence(selected, repeatedEvidence);
+    const baselineRun = rankComparativeRemedyEvidence(selected, singleCopyEvidence);
+
+    assert.equal(dedupedRun.deduplicationStats.rawEvidenceCount, 5);
+    assert.equal(dedupedRun.deduplicationStats.canonicalEvidenceCount, 2);
+    assert.equal(dedupedRun.deduplicationStats.duplicatesRemoved, 3);
+
+    const phyto = dedupedRun.rankedRemedies[0];
+    const baselinePhyto = baselineRun.rankedRemedies[0];
+    assert.equal(phyto.remedyName, "Phytolacca");
+    // Score MUST be identical to single-copy baseline (no inflation or fake multi-book bonus!)
+    assert.equal(phyto.correspondenceScore, baselinePhyto.correspondenceScore);
+    // Exactly 2 unique page cards (p.11 once, p.5 once)
+    assert.equal(phyto.supportingSources.length, 2);
+    assert.deepEqual(
+      phyto.supportingSources.map((s) => s.pageNumber).sort((a, b) => (a ?? 0) - (b ?? 0)),
+      [5, 11]
+    );
+
+    // Multiple distinct observations on the SAME page combine into ONE page card
+    const multiSamePage = rankComparativeRemedyEvidence(
+      [{ englishName: "Tonsilitis" }, { englishName: "Sore throat" }],
+      [
+        {
+          remedyName: "Belladonna",
+          potency: "30C",
+          sourceId: "src-qp-id",
+          sourceName: "Quick Prescriber",
+          pageNumber: 11,
+          originalExcerpt: "Tonsilitis - Belladonna 30C",
+          symptomMatched: "Tonsilitis",
+          evidenceStrength: "DIRECT",
+        },
+        {
+          remedyName: "Belladonna",
+          potency: "200C",
+          sourceId: "src-qp-id",
+          sourceName: "Quick Prescriber",
+          pageNumber: 11,
+          originalExcerpt: "Sore throat - Belladonna 200C",
+          symptomMatched: "Sore throat",
+          evidenceStrength: "DIRECT",
+        },
+      ]
+    );
+    assert.equal(multiSamePage.rankedRemedies[0].supportingSources.length, 1);
+    assert.equal(multiSamePage.rankedRemedies[0].supportingSources[0].excerpts.length, 2);
+    assert.equal(
+      multiSamePage.rankedRemedies[0].supportingSources[0].matchedSymptoms.length,
+      2
+    );
+  });
+
+  await runTest("8. Global Deduplication Repair: consolidates true duplicates & preserves distinct modalities/lateralities", async () => {
+    const { runGlobalDeduplicationRepair } = await import(
+      "../src/lib/global-deduplication"
+    );
+
+    // Seed two clinically distinct symptoms with identical base name but opposite modalities -> MUST NOT merge
+    await db.clinicalSymptom.createMany({
+      data: [
+        {
+          tenantId: null,
+          englishName: "Headache modality test",
+          urduName: "سر درد حرکت سے شدت",
+          category: "Headache and Migraine",
+          aggravatingFactors: "motion",
+          scopeKey: "global:headache-agg-motion-test",
+          isActive: true,
+        },
+        {
+          tenantId: null,
+          englishName: "Headache modality test",
+          urduName: "سر درد حرکت سے افاقہ",
+          category: "Headache and Migraine",
+          amelioratingFactors: "motion",
+          scopeKey: "global:headache-amel-motion-test",
+          isActive: true,
+        },
+      ],
+    });
+
+    // Seed two true exact duplicate ClinicalSymptom records (same modalities & normalized name)
+    await db.clinicalSymptom.createMany({
+      data: [
+        {
+          tenantId: null,
+          englishName: "Back Pain Test",
+          urduName: "کمر درد",
+          category: "Joint and Back Pain",
+          scopeKey: "global:back-pain-dup-1",
+          isActive: true,
+        },
+        {
+          tenantId: null,
+          englishName: "Back Pain Test",
+          urduName: "کمر کا درد",
+          category: "Joint and Back Pain",
+          scopeKey: "global:back-pain-dup-2",
+          isActive: true,
+        },
+      ],
+    });
+
+    const repairReport = await runGlobalDeduplicationRepair();
+    assert.ok(repairReport.duplicateSymptomsConsolidated >= 1);
+
+    // Distinct modalities preserved (still 2 records!)
+    const distinctAfter = await db.clinicalSymptom.findMany({
+      where: { englishName: "Headache modality test" },
+    });
+    assert.equal(distinctAfter.length, 2);
+
+    // Exact duplicates consolidated to 1 canonical record!
+    const consolidatedAfter = await db.clinicalSymptom.findMany({
+      where: { englishName: "Back Pain Test" },
+    });
+    assert.equal(consolidatedAfter.length, 1);
+  });
+
   __setTestSessionToken(null);
   await db.$disconnect();
   await pgServer.stop();
