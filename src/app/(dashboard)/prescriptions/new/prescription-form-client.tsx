@@ -299,6 +299,123 @@ export function PrescriptionFormClient({
   const [error, setError] = useState<string | null>(null);
   const [savedPrescription, setSavedPrescription] = useState<any>(null);
 
+  // Automatic Draft Persistence across Page Refresh
+  const draftStorageKey =
+    isEditMode && initialData?.id
+      ? `homeorx_rx_draft_edit_${initialData.id}`
+      : "homeorx_rx_draft_new";
+  const hasHydratedDraftRef = useRef(false);
+
+  useEffect(() => {
+    if (duplicateFromId) {
+      hasHydratedDraftRef.current = true;
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        const isFresh =
+          typeof draft?.savedAt === "number" &&
+          Date.now() - draft.savedAt < 24 * 60 * 60 * 1000;
+        if (isFresh) {
+          if (
+            draft.selectedPatient &&
+            (!preselectedPatientId || preselectedPatientId === draft.selectedPatient.id)
+          ) {
+            setSelectedPatient(draft.selectedPatient);
+          }
+          if (typeof draft.prescriptionDate === "string") {
+            setPrescriptionDate(draft.prescriptionDate);
+          }
+          if (typeof draft.chiefComplaint === "string") {
+            setChiefComplaint(draft.chiefComplaint);
+          }
+          if (typeof draft.clinicalNotes === "string") {
+            setClinicalNotes(draft.clinicalNotes);
+          }
+          if (typeof draft.generalInstructions === "string") {
+            setGeneralInstructions(draft.generalInstructions);
+          }
+          if (draft.followUpDays === "" || typeof draft.followUpDays === "number") {
+            setFollowUpDays(draft.followUpDays);
+          }
+          if (Array.isArray(draft.selectedAggravating)) {
+            setSelectedAggravating(draft.selectedAggravating);
+          }
+          if (Array.isArray(draft.selectedRelieving)) {
+            setSelectedRelieving(draft.selectedRelieving);
+          }
+          if (Array.isArray(draft.selectedInvestigations)) {
+            setSelectedInvestigations(draft.selectedInvestigations);
+          }
+          if (Array.isArray(draft.medicines) && draft.medicines.length > 0) {
+            setMedicines(draft.medicines);
+          }
+          if (Array.isArray(draft.selectedClinicalSymptoms)) {
+            setSelectedClinicalSymptoms(draft.selectedClinicalSymptoms);
+          }
+          if (typeof draft.showQuickPrescriber === "boolean") {
+            setShowQuickPrescriber(draft.showQuickPrescriber);
+          }
+          if (typeof draft.showComparativeAnalysis === "boolean") {
+            setShowComparativeAnalysis(draft.showComparativeAnalysis);
+          }
+        } else {
+          localStorage.removeItem(draftStorageKey);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      hasHydratedDraftRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    if (!hasHydratedDraftRef.current || savedPrescription) return;
+    try {
+      localStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          savedAt: Date.now(),
+          selectedPatient,
+          prescriptionDate,
+          chiefComplaint,
+          clinicalNotes,
+          generalInstructions,
+          followUpDays,
+          selectedAggravating,
+          selectedRelieving,
+          selectedInvestigations,
+          medicines,
+          selectedClinicalSymptoms,
+          showQuickPrescriber,
+          showComparativeAnalysis,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    draftStorageKey,
+    savedPrescription,
+    selectedPatient,
+    prescriptionDate,
+    chiefComplaint,
+    clinicalNotes,
+    generalInstructions,
+    followUpDays,
+    selectedAggravating,
+    selectedRelieving,
+    selectedInvestigations,
+    medicines,
+    selectedClinicalSymptoms,
+    showQuickPrescriber,
+    showComparativeAnalysis,
+  ]);
+
   // Auto-scroll dropdown suggestion into view
   useEffect(() => {
     if (activeRowIndex !== null && suggestionsListRef.current) {
@@ -718,6 +835,9 @@ export function PrescriptionFormClient({
 
       if (isEditMode && initialData?.id) {
         await updatePrescription(initialData.id, payload);
+        try {
+          localStorage.removeItem(draftStorageKey);
+        } catch {}
         if (action === "print") {
           setShowPreviewModal(true);
           requestAnimationFrame(() => {
@@ -732,6 +852,9 @@ export function PrescriptionFormClient({
         }
       } else {
         const result = await createPrescription(payload);
+        try {
+          localStorage.removeItem(draftStorageKey);
+        } catch {}
         if (action === "print") {
           setShowPreviewModal(true);
           requestAnimationFrame(() => {
@@ -1134,6 +1257,8 @@ export function PrescriptionFormClient({
               library={preloadedOptions.clinicalSymptoms || []}
               chiefComplaintText={chiefComplaint}
               selectedSymptoms={selectedClinicalSymptoms}
+              aggravatingCount={selectedAggravating.length}
+              relievingCount={selectedRelieving.length}
               onChangeSymptoms={setSelectedClinicalSymptoms}
               onOpenCompareRemedies={() => setShowComparativeAnalysis(true)}
             />
@@ -1801,6 +1926,18 @@ export function PrescriptionFormClient({
         patientId={selectedPatient?.id || null}
         chiefComplaints={parsedComplaints}
         selectedSymptoms={selectedClinicalSymptoms}
+        aggravatingFactors={selectedAggravating.map((f) => ({
+          id: f.factorId,
+          name: f.name,
+          category: f.category,
+          isCustom: f.isCustom,
+        }))}
+        relievingFactors={selectedRelieving.map((f) => ({
+          id: f.factorId,
+          name: f.name,
+          category: f.category,
+          isCustom: f.isCustom,
+        }))}
         onConfirmAddRemedy={({ medicineName, potency }) =>
           handleAddFromQuickPrescriber({
             medicineName,
