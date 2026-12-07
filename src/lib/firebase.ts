@@ -23,6 +23,11 @@ import {
   Auth,
 } from "firebase/auth";
 import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from "firebase/app-check";
+import {
+  isPopupFallbackErrorCode,
+  sanitizePostLoginPath,
+  withAuthTimeout,
+} from "./auth-flow";
 
 export interface FirebaseClientConfig {
   apiKey: string;
@@ -102,9 +107,15 @@ export function getOrInitFirebaseApp(): FirebaseApp {
 
 let authInstanceCache: Auth | null = null;
 let persistencePromise: Promise<void> | null = null;
-let redirectResultPromise: Promise<{ user: User | null; error?: string }> | null = null;
+let redirectResultPromise: Promise<{
+  user: User | null;
+  error?: string;
+  errorCode?: string;
+  timedOut?: boolean;
+}> | null = null;
 
 const PENDING_REDIRECT_STORAGE_KEY = "homeorx_google_redirect_pending";
+const PENDING_REDIRECT_DEST_KEY = "homeorx_google_redirect_dest";
 
 export function getFirebaseAuth(): Auth {
   if (authInstanceCache) return authInstanceCache;
@@ -162,6 +173,29 @@ export function clearPendingGoogleRedirect(): void {
   }
 }
 
+export function savePendingRedirectDestination(dest?: string | null): void {
+  if (typeof window === "undefined" || !dest) return;
+  try {
+    const safe = sanitizePostLoginPath(dest, "");
+    if (safe) {
+      window.sessionStorage.setItem(PENDING_REDIRECT_DEST_KEY, safe);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function consumePendingRedirectDestination(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const val = window.sessionStorage.getItem(PENDING_REDIRECT_DEST_KEY);
+    window.sessionStorage.removeItem(PENDING_REDIRECT_DEST_KEY);
+    return val ? sanitizePostLoginPath(val, "") || null : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Maps internal Firebase Auth error codes to concise, user-friendly messages
  * without exposing raw internal error codes to clients.
@@ -178,6 +212,10 @@ export function formatFirebaseAuthError(
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
       return "Google sign-in was cancelled. Please try again when ready.";
+    case "auth/popup-blocked":
+      return "Popup was blocked by your browser. Switching to redirect sign-in or please allow popups.";
+    case "auth/timeout":
+      return "Google sign-in took too long to respond. Please check your connection and retry.";
     case "auth/network-request-failed":
       return "Network error while contacting Google. Please check your connection and try again.";
     case "auth/unauthorized-domain":
@@ -225,9 +263,49 @@ export async function signInWithGooglePopup(): Promise<User> {
 }
 
 /**
- * Sign in with Google using full-page OAuth Redirect (reliable cross-browser default)
+ * Sign in with Google using Popup first (immune to third-party storage partitioning),
+ * with automatic full-page Redirect fallback when popups are blocked or unsupported.
  */
-export async function signInWithGoogleRedirect(): Promise<void> {
+export async function signInWithGoogleSmart(
+  intendedDestination?: string | null
+): Promise<{ transport: "popup" | "redirect"; user: User | null }> {
+  if (!isFirebaseConfigured()) {
+    const error: any = new Error("Firebase Authentication is not configured.");
+    error.code = "auth/api-key-not-configured";
+    throw error;
+  }
+
+  const authInstance = getFirebaseAuth();
+  await ensureFirebaseAuthPersistence(authInstance);
+
+  try {
+    const result = await signInWithPopup(authInstance, googleProvider);
+    clearPendingGoogleRedirect();
+    return { transport: "popup", user: result.user };
+  } catch (err: any) {
+    const code = err?.code ? String(err.code) : "";
+    if (isPopupFallbackErrorCode(code)) {
+      savePendingRedirectDestination(intendedDestination);
+      markPendingGoogleRedirect();
+      try {
+        await signInWithRedirect(authInstance, googleProvider);
+        return { transport: "redirect", user: null };
+      } catch (redirectErr) {
+        clearPendingGoogleRedirect();
+        consumePendingRedirectDestination();
+        throw redirectErr;
+      }
+    }
+    throw err;
+  }
+}
+
+/**
+ * Sign in with Google using full-page OAuth Redirect
+ */
+export async function signInWithGoogleRedirect(
+  intendedDestination?: string | null
+): Promise<void> {
   if (!isFirebaseConfigured()) {
     const error: any = new Error("Firebase Authentication is not configured.");
     error.code = "auth/api-key-not-configured";
@@ -235,22 +313,26 @@ export async function signInWithGoogleRedirect(): Promise<void> {
   }
   const authInstance = getFirebaseAuth();
   await ensureFirebaseAuthPersistence(authInstance);
+  savePendingRedirectDestination(intendedDestination);
   markPendingGoogleRedirect();
   try {
     await signInWithRedirect(authInstance, googleProvider);
   } catch (err) {
     clearPendingGoogleRedirect();
+    consumePendingRedirectDestination();
     throw err;
   }
 }
 
 /**
- * Centralized, deduplicated OAuth redirect callback resolver.
- * Prevents duplicate getRedirectResult() processing and surfaces clear errors.
+ * Centralized, bounded OAuth redirect callback resolver.
+ * Clears in-flight promise on settle so StrictMode remounts or retries never hang.
  */
 export async function resolveGoogleRedirectSession(): Promise<{
   user: User | null;
   error?: string;
+  errorCode?: string;
+  timedOut?: boolean;
 }> {
   if (!isFirebaseConfigured()) return { user: null };
   if (redirectResultPromise) return redirectResultPromise;
@@ -259,22 +341,59 @@ export async function resolveGoogleRedirectSession(): Promise<{
     try {
       const authInstance = getFirebaseAuth();
       await ensureFirebaseAuthPersistence(authInstance);
-      const result = await getRedirectResult(authInstance);
+      const result = await withAuthTimeout(
+        getRedirectResult(authInstance),
+        12000,
+        "Google redirect verification timed out. Please try again."
+      );
       clearPendingGoogleRedirect();
-      return { user: result?.user || null };
+      return { user: result?.user || authInstance.currentUser || null };
     } catch (err: any) {
       clearPendingGoogleRedirect();
+      const code = err?.code ? String(err.code) : undefined;
       return {
         user: null,
+        errorCode: code,
+        timedOut: code === "auth/timeout",
         error: formatFirebaseAuthError(
           err,
           "Unable to complete Google Sign-In. Please try again."
         ),
       };
+    } finally {
+      redirectResultPromise = null;
     }
   })();
 
   return redirectResultPromise;
+}
+
+/**
+ * Bounded auth-state wait for redirect restoration when getRedirectResult returns null.
+ */
+export async function waitForRestoredAuthUser(timeoutMs = 3500): Promise<User | null> {
+  if (!isFirebaseConfigured()) return null;
+  const authInstance = getFirebaseAuth();
+  if (authInstance.currentUser) return authInstance.currentUser;
+
+  return new Promise<User | null>((resolve) => {
+    let settled = false;
+    let unsubscribe: (() => void) | null = null;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (unsubscribe) unsubscribe();
+      resolve(authInstance.currentUser || null);
+    }, timeoutMs);
+
+    unsubscribe = onAuthStateChanged(authInstance, (user) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+      resolve(user);
+    });
+  });
 }
 
 /**

@@ -6,11 +6,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { startAuthentication } from "@simplewebauthn/browser";
 import {
-  signInWithGoogleRedirect,
+  signInWithGoogleSmart,
   resolveGoogleRedirectSession,
+  waitForRestoredAuthUser,
   hasPendingGoogleRedirect,
   clearPendingGoogleRedirect,
-  subscribeToAuthState,
+  consumePendingRedirectDestination,
   formatFirebaseAuthError,
   signInWithEmail,
   sendFirebasePasswordReset,
@@ -18,6 +19,16 @@ import {
   signOutFirebaseUser,
   isFirebaseConfigured,
 } from "@/lib/firebase";
+import {
+  getAuthStageLabel,
+  isAuthCancelledErrorCode,
+  recordAuthDiagnostic,
+  sanitizePostLoginPath,
+  withAuthTimeout,
+  type AuthFlowStage,
+  type AuthMethod,
+  type AuthTransport,
+} from "@/lib/auth-flow";
 import {
   HeartPulse,
   Lock,
@@ -60,12 +71,22 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [authStage, setAuthStage] = useState<AuthFlowStage>("IDLE");
+  const [authMethod, setAuthMethod] = useState<AuthMethod>("google-popup");
   const [error, setError] = useState<string | null>(null);
   const [gateState, setGateState] = useState<AuthGateState>({ type: "none" });
-  const [isRestoringGoogle, setIsRestoringGoogle] = useState(false);
   const sessionExchangedRef = useRef(false);
+  const authInFlightRef = useRef(false);
+  const authStartedAtRef = useRef<number>(Date.now());
+
+  const isAuthBusy =
+    authStage === "AUTHENTICATING" ||
+    authStage === "VERIFYING_ACCOUNT" ||
+    authStage === "VERIFYING_SESSION" ||
+    authStage === "LOADING_WORKSPACE" ||
+    authStage === "SUCCESS";
+  const isGoogleLoading = isAuthBusy && authMethod !== "email";
+  const isLoading = isAuthBusy && authMethod === "email";
 
   // Forgot Password modal state
   const [showResetModal, setShowResetModal] = useState(false);
@@ -77,7 +98,14 @@ export default function LoginPage() {
   const [mfaUseRecovery, setMfaUseRecovery] = useState(false);
   const [isMfaVerifying, setIsMfaVerifying] = useState(false);
 
-  const exchangeTokenForSession = async (idToken: string) => {
+  const exchangeTokenForSession = async (
+    idToken: string,
+    method: AuthMethod = authMethod,
+    transport: AuthTransport = method === "email" ? "password" : method === "google-redirect" ? "redirect" : "popup"
+  ) => {
+    setAuthStage("VERIFYING_SESSION");
+    const elapsed = () => Date.now() - authStartedAtRef.current;
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 20000);
     let res: Response;
@@ -90,6 +118,18 @@ export default function LoginPage() {
       });
     } catch (err: any) {
       if (err?.name === "AbortError") {
+        recordAuthDiagnostic({
+          method,
+          stage: "VERIFYING_SESSION",
+          transport,
+          elapsedMs: elapsed(),
+          firebaseErrorCode: "session/timeout",
+          firebaseSucceeded: true,
+          backendSessionSucceeded: false,
+          workspaceResolved: false,
+          outcome: "error",
+        });
+        setAuthStage("ERROR");
         setError("Session verification timed out. Please try again.");
         return false;
       }
@@ -104,6 +144,19 @@ export default function LoginPage() {
       await signOutFirebaseUser().catch(() => {});
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 
+      recordAuthDiagnostic({
+        method,
+        stage: "VERIFYING_SESSION",
+        transport,
+        elapsedMs: elapsed(),
+        firebaseErrorCode: data?.code || `http_${res.status}`,
+        firebaseSucceeded: true,
+        backendSessionSucceeded: false,
+        workspaceResolved: false,
+        outcome: "error",
+      });
+
+      setAuthStage("ERROR");
       switch (data?.code) {
         case "PENDING_APPROVAL":
           setGateState({
@@ -149,36 +202,57 @@ export default function LoginPage() {
     }
 
     if (data?.mfaRequired) {
+      recordAuthDiagnostic({
+        method,
+        stage: "VERIFYING_SESSION",
+        transport,
+        elapsedMs: elapsed(),
+        firebaseSucceeded: true,
+        backendSessionSucceeded: true,
+        workspaceResolved: false,
+        outcome: "progress",
+      });
       setGateState({
         type: "mfa_required",
         methods: data.mfaMethods || { passkey: false, totp: false, recovery: false },
       });
-      setIsGoogleLoading(false);
-      setIsLoading(false);
+      setAuthStage("IDLE");
+      authInFlightRef.current = false;
       return false;
     }
 
-    const resolvePostLoginDestination = (fallback?: string) => {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const cb = params.get("callbackUrl");
-        if (
-          cb &&
-          cb.startsWith("/") &&
-          !cb.startsWith("//") &&
-          !cb.startsWith("/login") &&
-          !cb.startsWith("/register") &&
-          !cb.startsWith("/api/")
-        ) {
-          return cb;
-        }
-      } catch {
-        // Ignore malformed query string
-      }
-      return fallback || "/dashboard";
-    };
+    setAuthStage("LOADING_WORKSPACE");
+    const savedDest = consumePendingRedirectDestination();
+    let queryDest: string | null = null;
+    try {
+      queryDest = new URLSearchParams(window.location.search).get("callbackUrl");
+    } catch {
+      queryDest = null;
+    }
+    const destination = sanitizePostLoginPath(
+      savedDest || queryDest,
+      data.redirectTo || "/dashboard"
+    );
 
-    router.replace(resolvePostLoginDestination(data.redirectTo));
+    setAuthStage("SUCCESS");
+    recordAuthDiagnostic({
+      method,
+      stage: "SUCCESS",
+      transport,
+      elapsedMs: elapsed(),
+      firebaseSucceeded: true,
+      backendSessionSucceeded: true,
+      workspaceResolved: true,
+      outcome: "success",
+    });
+
+    router.replace(destination);
+    router.refresh();
+    setTimeout(() => {
+      if (typeof window !== "undefined" && window.location.pathname === "/login") {
+        window.location.assign(destination);
+      }
+    }, 1200);
     return true;
   };
 
@@ -243,83 +317,132 @@ export default function LoginPage() {
     }
   };
 
-  // Centralized OAuth redirect callback & Firebase session restoration
+  // Centralized OAuth redirect callback & session restoration
   useEffect(() => {
     router.prefetch("/dashboard");
     if (!isFirebaseConfigured()) return;
 
     let isMounted = true;
-    let unsubscribeAuth: (() => void) | null = null;
     const pendingRedirect = hasPendingGoogleRedirect();
 
     if (pendingRedirect) {
-      setIsRestoringGoogle(true);
-      setIsGoogleLoading(true);
+      authStartedAtRef.current = Date.now();
+      setAuthMethod("google-redirect");
+      setAuthStage("VERIFYING_ACCOUNT");
     }
 
-    const completeGoogleUserSession = async (user: NonNullable<Awaited<ReturnType<typeof resolveGoogleRedirectSession>>["user"]>) => {
+    const completeGoogleUserSession = async (
+      user: NonNullable<Awaited<ReturnType<typeof resolveGoogleRedirectSession>>["user"]>,
+      method: AuthMethod,
+      transport: AuthTransport
+    ) => {
       if (sessionExchangedRef.current || !isMounted) return;
       sessionExchangedRef.current = true;
-      setIsGoogleLoading(true);
-      setIsRestoringGoogle(true);
+      setAuthMethod(method);
+      setAuthStage("VERIFYING_ACCOUNT");
+
       try {
-        const idToken = await user.getIdToken();
-        const ok = await exchangeTokenForSession(idToken);
+        const idToken = await withAuthTimeout(
+          user.getIdToken(true),
+          12000,
+          "Google account verification timed out. Please try again."
+        );
+        if (!isMounted) return;
+        const ok = await exchangeTokenForSession(idToken, method, transport);
         if (!ok && isMounted) {
           sessionExchangedRef.current = false;
-          setIsGoogleLoading(false);
-          setIsRestoringGoogle(false);
+          authInFlightRef.current = false;
         }
-      } catch (err) {
-        if (isMounted) {
-          sessionExchangedRef.current = false;
-          setError(formatFirebaseAuthError(err, "Unable to complete Google Sign-In. Please try again."));
-          setIsGoogleLoading(false);
-          setIsRestoringGoogle(false);
-        }
+      } catch (err: any) {
+        if (!isMounted) return;
+        sessionExchangedRef.current = false;
+        authInFlightRef.current = false;
+        setAuthStage("ERROR");
+        recordAuthDiagnostic({
+          method,
+          stage: "VERIFYING_ACCOUNT",
+          transport,
+          elapsedMs: Date.now() - authStartedAtRef.current,
+          firebaseErrorCode: err?.code ? String(err.code) : "token_error",
+          firebaseSucceeded: true,
+          backendSessionSucceeded: false,
+          workspaceResolved: false,
+          outcome: "error",
+        });
+        setError(
+          formatFirebaseAuthError(
+            err,
+            "Unable to complete Google Sign-In. Please try again."
+          )
+        );
       }
     };
 
     const processRedirect = async () => {
       try {
-        const { user, error: redirectError } = await resolveGoogleRedirectSession();
+        const { user, error: redirectError, errorCode } = await resolveGoogleRedirectSession();
         if (!isMounted) return;
 
         if (redirectError) {
+          authInFlightRef.current = false;
+          setAuthStage("ERROR");
+          recordAuthDiagnostic({
+            method: "google-redirect",
+            stage: "VERIFYING_ACCOUNT",
+            transport: "redirect",
+            elapsedMs: Date.now() - authStartedAtRef.current,
+            firebaseErrorCode: errorCode,
+            firebaseSucceeded: false,
+            backendSessionSucceeded: false,
+            workspaceResolved: false,
+            outcome: "error",
+          });
           setError(redirectError);
-          setIsGoogleLoading(false);
-          setIsRestoringGoogle(false);
           return;
         }
 
         if (user) {
-          await completeGoogleUserSession(user);
+          await completeGoogleUserSession(user, "google-redirect", "redirect");
           return;
         }
 
         if (pendingRedirect) {
-          // Fallback for browsers where onAuthStateChanged restores the user after redirect
-          unsubscribeAuth = subscribeToAuthState((authUser) => {
-            if (!isMounted) return;
-            if (unsubscribeAuth) {
-              unsubscribeAuth();
-              unsubscribeAuth = null;
-            }
-            clearPendingGoogleRedirect();
-            if (authUser) {
-              void completeGoogleUserSession(authUser);
-            } else {
-              setIsGoogleLoading(false);
-              setIsRestoringGoogle(false);
-            }
-          });
+          const restoredUser = await waitForRestoredAuthUser(3500);
+          if (!isMounted) return;
+          clearPendingGoogleRedirect();
+
+          if (restoredUser) {
+            await completeGoogleUserSession(restoredUser, "google-redirect", "redirect");
+          } else {
+            authInFlightRef.current = false;
+            setAuthStage("ERROR");
+            recordAuthDiagnostic({
+              method: "google-redirect",
+              stage: "VERIFYING_ACCOUNT",
+              transport: "redirect",
+              elapsedMs: Date.now() - authStartedAtRef.current,
+              firebaseErrorCode: "redirect_empty_result",
+              firebaseSucceeded: false,
+              backendSessionSucceeded: false,
+              workspaceResolved: false,
+              outcome: "error",
+            });
+            setError(
+              "Google Sign-In did not return a session (your browser may have blocked redirect storage). Please click Retry to sign in."
+            );
+          }
         }
-      } catch (err) {
-        if (isMounted) {
-          setError(formatFirebaseAuthError(err, "Unable to complete Google Sign-In. Please try again."));
-          setIsGoogleLoading(false);
-          setIsRestoringGoogle(false);
-        }
+      } catch (err: any) {
+        if (!isMounted) return;
+        authInFlightRef.current = false;
+        clearPendingGoogleRedirect();
+        setAuthStage("ERROR");
+        setError(
+          formatFirebaseAuthError(
+            err,
+            "Unable to complete Google Sign-In. Please try again."
+          )
+        );
       }
     };
 
@@ -327,29 +450,105 @@ export default function LoginPage() {
 
     return () => {
       isMounted = false;
-      if (unsubscribeAuth) unsubscribeAuth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGoogleSignIn = async () => {
-    setIsGoogleLoading(true);
+    if (authInFlightRef.current || isAuthBusy) return;
+
+    authInFlightRef.current = true;
+    authStartedAtRef.current = Date.now();
+    sessionExchangedRef.current = false;
+    setAuthMethod("google-popup");
+    setAuthStage("AUTHENTICATING");
     setError(null);
     setGateState({ type: "none" });
-    sessionExchangedRef.current = false;
+
+    recordAuthDiagnostic({
+      method: "google-popup",
+      stage: "AUTHENTICATING",
+      transport: "popup",
+      elapsedMs: 0,
+      firebaseSucceeded: false,
+      backendSessionSucceeded: false,
+      workspaceResolved: false,
+      outcome: "started",
+    });
+
+    let intendedDestination: string | null = null;
+    try {
+      intendedDestination = new URLSearchParams(window.location.search).get("callbackUrl");
+    } catch {
+      intendedDestination = null;
+    }
 
     try {
-      await signInWithGoogleRedirect();
-    } catch (err) {
-      setError(formatFirebaseAuthError(err, "Unable to start Google Sign-In. Please try again."));
-      setIsGoogleLoading(false);
-      setIsRestoringGoogle(false);
+      const outcome = await signInWithGoogleSmart(intendedDestination);
+      if (outcome.transport === "redirect") {
+        setAuthMethod("google-redirect");
+        recordAuthDiagnostic({
+          method: "google-redirect",
+          stage: "AUTHENTICATING",
+          transport: "redirect",
+          elapsedMs: Date.now() - authStartedAtRef.current,
+          firebaseSucceeded: false,
+          backendSessionSucceeded: false,
+          workspaceResolved: false,
+          outcome: "fallback",
+        });
+        return;
+      }
+
+      if (!outcome.user) {
+        throw new Error("Google sign-in did not return an authenticated user.");
+      }
+
+      setAuthStage("VERIFYING_ACCOUNT");
+      const idToken = await withAuthTimeout(
+        outcome.user.getIdToken(true),
+        12000,
+        "Google account verification timed out. Please try again."
+      );
+      const ok = await exchangeTokenForSession(idToken, "google-popup", "popup");
+      if (!ok) {
+        sessionExchangedRef.current = false;
+        authInFlightRef.current = false;
+      }
+    } catch (err: any) {
+      const code = err?.code ? String(err.code) : undefined;
+      const cancelled = isAuthCancelledErrorCode(code);
+      sessionExchangedRef.current = false;
+      authInFlightRef.current = false;
+      setAuthStage("ERROR");
+      recordAuthDiagnostic({
+        method: "google-popup",
+        stage: "AUTHENTICATING",
+        transport: "popup",
+        elapsedMs: Date.now() - authStartedAtRef.current,
+        firebaseErrorCode: code,
+        firebaseSucceeded: false,
+        backendSessionSucceeded: false,
+        workspaceResolved: false,
+        outcome: cancelled ? "cancelled" : "error",
+      });
+      setError(
+        formatFirebaseAuthError(
+          err,
+          "Unable to complete Google Sign-In. Please try again."
+        )
+      );
     }
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
+    if (authInFlightRef.current || isAuthBusy) return;
+
+    authInFlightRef.current = true;
+    authStartedAtRef.current = Date.now();
+    setAuthMethod("email");
+    setAuthStage("AUTHENTICATING");
     setError(null);
     setGateState({ type: "none" });
 
@@ -359,7 +558,8 @@ export default function LoginPage() {
 
       if (!cleanEmail || !cleanPassword) {
         setError("Please enter both your professional email address and password.");
-        setIsLoading(false);
+        setAuthStage("ERROR");
+        authInFlightRef.current = false;
         return;
       }
 
@@ -370,15 +570,36 @@ export default function LoginPage() {
           message:
             "Your email address is not yet verified. Please click the verification link in your inbox, or resend verification below.",
         });
-        setIsLoading(false);
+        setAuthStage("ERROR");
+        authInFlightRef.current = false;
         return;
       }
 
-      const idToken = await user.getIdToken(true);
-      const ok = await exchangeTokenForSession(idToken);
-      if (!ok) setIsLoading(false);
+      setAuthStage("VERIFYING_ACCOUNT");
+      const idToken = await withAuthTimeout(
+        user.getIdToken(true),
+        12000,
+        "Account verification timed out. Please try again."
+      );
+      const ok = await exchangeTokenForSession(idToken, "email", "password");
+      if (!ok) {
+        authInFlightRef.current = false;
+      }
     } catch (err: any) {
       const code = err?.code || "";
+      authInFlightRef.current = false;
+      setAuthStage("ERROR");
+      recordAuthDiagnostic({
+        method: "email",
+        stage: "AUTHENTICATING",
+        transport: "password",
+        elapsedMs: Date.now() - authStartedAtRef.current,
+        firebaseErrorCode: code || "email_error",
+        firebaseSucceeded: false,
+        backendSessionSucceeded: false,
+        workspaceResolved: false,
+        outcome: "error",
+      });
       if (
         code === "auth/invalid-credential" ||
         code === "auth/wrong-password" ||
@@ -390,7 +611,6 @@ export default function LoginPage() {
       } else {
         setError(err?.message || "Sign-in failed. Please verify your credentials.");
       }
-      setIsLoading(false);
     }
   };
 
@@ -728,8 +948,8 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
-                  disabled={isGoogleLoading || isRestoringGoogle || isLoading}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-[#1E50DE]/20 hover:border-[#1E50DE] text-slate-800 font-extrabold text-xs sm:text-sm shadow-md shadow-blue-500/5 transition-all flex items-center justify-center gap-3 cursor-pointer"
+                  disabled={isAuthBusy}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-[#1E50DE]/20 hover:border-[#1E50DE] text-slate-800 font-extrabold text-xs sm:text-sm shadow-md shadow-blue-500/5 transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed"
                 >
                   <svg width="20" height="20" className="h-5 w-5 shrink-0" viewBox="0 0 24 24">
                     <path
@@ -750,10 +970,8 @@ export default function LoginPage() {
                     />
                   </svg>
                   <span>
-                    {isRestoringGoogle
-                      ? "Completing Google Sign-In..."
-                      : isGoogleLoading
-                      ? "Redirecting to Google..."
+                    {isGoogleLoading
+                      ? getAuthStageLabel(authStage, authMethod)
                       : "Sign in with Google"}
                   </span>
                   <ShieldCheck className="h-4 w-4 text-[#1E50DE] ml-auto" />

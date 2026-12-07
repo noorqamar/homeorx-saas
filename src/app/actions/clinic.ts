@@ -176,7 +176,10 @@ export async function getDoctorPrescriptionLayoutPreference(): Promise<{
   };
 }
 
-export async function updateDoctorPrescriptionLayout(layoutId: string) {
+export async function updateDoctorPrescriptionLayout(
+  layoutId: string,
+  prescriptionId?: string
+) {
   const ctx = await getTenantContext();
   if (!ctx.doctorId) {
     throw new Error("Doctor account is required to update prescription layout preference.");
@@ -202,6 +205,19 @@ export async function updateDoctorPrescriptionLayout(layoutId: string) {
 
   if (updated.count === 0) {
     throw new Error("Doctor profile not found or unauthorized.");
+  }
+
+  if (prescriptionId && prescriptionId.trim().length > 0) {
+    await db.prescription.updateMany({
+      where: {
+        id: prescriptionId.trim(),
+        tenantId: ctx.tenantId,
+        doctorId: ctx.doctorId,
+      },
+      data: {
+        layoutId: validLayout,
+      },
+    });
   }
 
   await recordAuditLog({
