@@ -48,6 +48,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
 import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
+import { PreviewLayoutSwitcher } from "@/components/prescription-templates/preview-layout-switcher";
+import {
+  normalizePrescriptionLayout,
+  type PrescriptionLayoutId,
+} from "@/components/prescription-templates/template-presets";
 import {
   MAX_PREVIEW_ZOOM,
   MIN_PREVIEW_ZOOM,
@@ -305,6 +310,14 @@ export function PrescriptionFormClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitAction, setSubmitAction] = useState<"save" | "print" | null>(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [savedDefaultLayout, setSavedDefaultLayout] = useState<PrescriptionLayoutId>(() =>
+    normalizePrescriptionLayout(clinicBranding?.templatePreset)
+  );
+  const [selectedLayout, setSelectedLayout] = useState<PrescriptionLayoutId>(() =>
+    initialData?.layoutId
+      ? normalizePrescriptionLayout(initialData.layoutId)
+      : normalizePrescriptionLayout(clinicBranding?.templatePreset)
+  );
   const [showQuickPrescriber, setShowQuickPrescriber] = useState(false);
   const [showComparativeAnalysis, setShowComparativeAnalysis] = useState(false);
   const [selectedClinicalSymptoms, setSelectedClinicalSymptoms] = useState<
@@ -975,6 +988,7 @@ export function PrescriptionFormClient({
           notes: inv.notes ?? null,
           isCustom: Boolean(inv.isCustom),
         })),
+        layoutId: selectedLayout,
       };
 
       if (isEditMode && initialData?.id) {
@@ -2358,6 +2372,17 @@ export function PrescriptionFormClient({
               </div>
             </div>
 
+            {/* Layout Switcher Bar (Hidden on Print) */}
+            <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 no-print">
+              <PreviewLayoutSwitcher
+                activeLayout={selectedLayout}
+                onChangeLayout={setSelectedLayout}
+                savedDefaultLayout={savedDefaultLayout}
+                onSavedAsDefault={setSavedDefaultLayout}
+                compact={true}
+              />
+            </div>
+
             {/* True A4 Zoomed Preview Stage with Vertical Scrolling */}
             <A4PreviewStage
               zoomMode={previewZoomMode}
@@ -2370,7 +2395,7 @@ export function PrescriptionFormClient({
             >
               <PrescriptionRenderer
                 rx={previewRx}
-                preset="sage"
+                preset={selectedLayout}
                 showVerification={true}
                 fixedA4={true}
               />

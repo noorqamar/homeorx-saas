@@ -11,6 +11,10 @@ import { recordAuditLog } from "@/lib/audit";
 import { generatePrescriptionNumber } from "@/lib/utils";
 import { prescriptionSchema, type PrescriptionFormData } from "@/lib/validations";
 import { verifyPrescriptionCreationQuota } from "@/lib/feature-gate";
+import {
+  isValidPrescriptionLayout,
+  resolveDoctorDefaultLayout,
+} from "@/components/prescription-templates/template-presets";
 import { revalidatePath } from "next/cache";
 
 export async function getPrescriptionQuotaStatus() {
@@ -393,11 +397,26 @@ export async function createPrescription(rawData: PrescriptionFormData) {
     return out;
   };
 
-  const [sanitizedAgg, sanitizedRel, sanitizedInv] = await Promise.all([
+  const [sanitizedAgg, sanitizedRel, sanitizedInv, doctorPref, tenantPref] = await Promise.all([
     sanitizeFactors(validated.aggravatingFactors, db.aggravatingFactor),
     sanitizeFactors(validated.relievingFactors, db.relievingFactor),
     sanitizeInvestigations(validated.investigations),
+    db.doctor.findUnique({
+      where: { id: safeDoctorId },
+      select: { prescriptionLayout: true },
+    }),
+    db.tenant.findUnique({
+      where: { id: safeTenantId },
+      select: { templatePreset: true },
+    }),
   ]);
+
+  const resolvedLayoutId = isValidPrescriptionLayout(validated.layoutId)
+    ? validated.layoutId
+    : resolveDoctorDefaultLayout({
+        doctorLayout: doctorPref?.prescriptionLayout,
+        clinicLayout: tenantPref?.templatePreset,
+      });
 
   // 7. Create prescription with concurrent-safe unique sequence retry
   let rxNumberToUse = nextPrescriptionNumber;
@@ -418,6 +437,7 @@ export async function createPrescription(rawData: PrescriptionFormData) {
           generalInstructions: validated.generalInstructions || null,
           followUpDays: validated.followUpDays || null,
           followUpDate,
+          layoutId: resolvedLayoutId,
           items: {
             create: sanitizedItems,
           },

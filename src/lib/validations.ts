@@ -87,6 +87,7 @@ export const prescriptionSchema = z.object({
   clinicalNotes: z.string().optional().nullable(),
   generalInstructions: z.string().optional().nullable(),
   followUpDays: z.coerce.number().min(0).optional().nullable(),
+  layoutId: z.string().optional().nullable(),
   items: z.array(prescriptionItemSchema).min(1, "Add at least one medicine to the prescription"),
   aggravatingFactors: z.array(selectedFactorSchema).optional().default([]),
   relievingFactors: z.array(selectedFactorSchema).optional().default([]),
@@ -94,6 +95,16 @@ export const prescriptionSchema = z.object({
 });
 
 export type PrescriptionFormData = z.infer<typeof prescriptionSchema>;
+
+export const prescriptionLayoutSchema = z.enum([
+  "classic-blue",
+  "elegant-green",
+  "modern-purple",
+  "luxury-gold",
+  "minimal-bw",
+]);
+
+export type PrescriptionLayoutSchemaValue = z.infer<typeof prescriptionLayoutSchema>;
 
 export const clinicProfileSchema = z.object({
   name: z.string().min(2, "Doctor name is required"),

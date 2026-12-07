@@ -12,7 +12,10 @@ import {
 import { DeletePrescriptionButton } from "./delete-prescription-button";
 import { DirectPrintButton } from "./direct-print-button";
 import { PrescriptionDetailViewer } from "@/components/prescription-templates/prescription-detail-viewer";
-import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import {
+  resolveDoctorDefaultLayout,
+  resolveHistoricalPrescriptionLayout,
+} from "@/components/prescription-templates/template-presets";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +46,13 @@ export default async function PrescriptionDetailPage({
     notFound();
   }
 
-  const preset = (rx.tenant?.templatePreset as TemplatePresetId) || "sage";
+  const preset = resolveHistoricalPrescriptionLayout({
+    prescriptionLayoutId: rx.layoutId,
+  });
+  const savedDefaultLayout = resolveDoctorDefaultLayout({
+    doctorLayout: rx.doctor?.prescriptionLayout,
+    clinicLayout: rx.tenant?.templatePreset,
+  });
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 print:max-w-none print:m-0 print:p-0 print:space-y-0">
@@ -94,6 +103,7 @@ export default async function PrescriptionDetailPage({
       <PrescriptionDetailViewer
         rx={rx}
         preset={preset}
+        savedDefaultLayout={savedDefaultLayout}
         showVerification={rx.tenant?.showQrCode ?? true}
       />
     </div>

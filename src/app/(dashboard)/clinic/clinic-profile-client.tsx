@@ -27,7 +27,12 @@ import {
   formatClinicalDoctorName,
   splitClinicTitleLines,
 } from "@/components/prescription-templates/prescription-renderer";
-import { type TemplatePresetId } from "@/components/prescription-templates/template-presets";
+import {
+  normalizePrescriptionLayout,
+  type PrescriptionLayoutId,
+  type TemplatePresetId,
+} from "@/components/prescription-templates/template-presets";
+import { PrescriptionLayoutSelector } from "@/components/settings/prescription-layout-selector";
 import {
   LETTERHEAD_COLOR_PALETTE,
   resolveLetterheadBackgroundColor,
@@ -226,6 +231,22 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
           Configure clinical credentials, branding themes, digital signature, and prescription letterhead styling
         </p>
       </div>
+
+      {/* PRESCRIPTION LAYOUT SELECTOR (DOCTOR-SPECIFIC PREFERENCE) */}
+      <PrescriptionLayoutSelector
+        initialLayout={normalizePrescriptionLayout(initialData.templatePreset)}
+        doctorLayout={
+          initialData.doctorPrescriptionLayout
+            ? normalizePrescriptionLayout(initialData.doctorPrescriptionLayout)
+            : null
+        }
+        clinicDefaultLayout={normalizePrescriptionLayout(
+          initialData.clinicDefaultLayout || initialData.templatePreset
+        )}
+        onLayoutSaved={(layoutId: PrescriptionLayoutId) => {
+          setFormData((prev) => ({ ...prev, templatePreset: layoutId }));
+        }}
+      />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {success && (

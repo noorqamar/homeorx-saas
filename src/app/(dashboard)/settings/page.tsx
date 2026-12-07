@@ -1,8 +1,10 @@
 import { getPrescriptionOptions } from "@/app/actions/medicines";
+import { getDoctorPrescriptionLayoutPreference } from "@/app/actions/clinic";
 import { getTenantContext } from "@/lib/tenant";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MfaSecurityPanel } from "@/components/settings/mfa-security-panel";
+import { PrescriptionLayoutSelector } from "@/components/settings/prescription-layout-selector";
 import {
   Sliders,
   ShieldCheck,
@@ -16,9 +18,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [options, tenant] = await Promise.all([
+  const [options, tenant, layoutPref] = await Promise.all([
     getPrescriptionOptions(),
     getTenantContext(),
+    getDoctorPrescriptionLayoutPreference().catch(() => ({
+      effectiveLayout: "classic-blue" as const,
+      doctorLayout: null,
+      clinicDefaultLayout: "classic-blue" as const,
+    })),
   ]);
 
   return (
@@ -59,6 +66,13 @@ export default async function SettingsPage() {
           </Badge>
         </CardContent>
       </Card>
+
+      {/* Prescription Layout Preference */}
+      <PrescriptionLayoutSelector
+        initialLayout={layoutPref.effectiveLayout}
+        doctorLayout={layoutPref.doctorLayout}
+        clinicDefaultLayout={layoutPref.clinicDefaultLayout}
+      />
 
       {/* Free WebAuthn Passkeys & Self-Hosted TOTP MFA */}
       <MfaSecurityPanel />

@@ -2,7 +2,17 @@
 
 import { db } from "@/lib/db";
 import { getTenantContext } from "@/lib/tenant";
-import { clinicProfileSchema, type ClinicProfileFormData } from "@/lib/validations";
+import { recordAuditLog } from "@/lib/audit";
+import {
+  clinicProfileSchema,
+  prescriptionLayoutSchema,
+  type ClinicProfileFormData,
+} from "@/lib/validations";
+import {
+  normalizePrescriptionLayout,
+  resolveDoctorDefaultLayout,
+  type PrescriptionLayoutId,
+} from "@/components/prescription-templates/template-presets";
 import {
   clampClinicFontSize,
   clampDoctorFontSize,
@@ -43,7 +53,14 @@ export async function getClinicProfile() {
     logo: tenant.logo,
     digitalSignature: tenant.digitalSignature,
     accentColor: resolveLetterheadBackgroundColor(tenant.accentColor),
-    templatePreset: tenant.templatePreset || "sage",
+    templatePreset: resolveDoctorDefaultLayout({
+      doctorLayout: doctor?.prescriptionLayout,
+      clinicLayout: tenant.templatePreset,
+    }),
+    doctorPrescriptionLayout: doctor?.prescriptionLayout
+      ? normalizePrescriptionLayout(doctor.prescriptionLayout)
+      : null,
+    clinicDefaultLayout: normalizePrescriptionLayout(tenant.templatePreset),
     showQrCode: tenant.showQrCode ?? true,
     prescriptionHeader: tenant.prescriptionHeader,
     prescriptionFooter: tenant.prescriptionFooter,
@@ -96,7 +113,7 @@ export async function updateClinicProfile(data: ClinicProfileFormData) {
       logo: validated.logo || null,
       digitalSignature: validated.digitalSignature || null,
       accentColor: resolveLetterheadBackgroundColor(validated.accentColor),
-      templatePreset: validated.templatePreset || "sage",
+      templatePreset: normalizePrescriptionLayout(validated.templatePreset),
       showQrCode: validated.showQrCode ?? true,
     },
   });
@@ -116,9 +133,98 @@ export async function updateClinicProfile(data: ClinicProfileFormData) {
 
   try {
     revalidatePath("/clinic");
+    revalidatePath("/settings");
     revalidatePath("/prescriptions");
     revalidatePath("/prescriptions/new");
     revalidatePath("/dashboard");
   } catch {}
   return { success: true };
+}
+
+export async function getDoctorPrescriptionLayoutPreference(): Promise<{
+  effectiveLayout: PrescriptionLayoutId;
+  doctorLayout: PrescriptionLayoutId | null;
+  clinicDefaultLayout: PrescriptionLayoutId;
+}> {
+  const { tenantId, doctorId } = await getTenantContext();
+
+  const [tenant, doctor] = await Promise.all([
+    db.tenant.findUnique({
+      where: { id: tenantId },
+      select: { templatePreset: true },
+    }),
+    doctorId
+      ? db.doctor.findFirst({
+          where: { id: doctorId, tenantId },
+          select: { prescriptionLayout: true },
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const clinicDefaultLayout = normalizePrescriptionLayout(tenant?.templatePreset);
+  const doctorLayout = doctor?.prescriptionLayout
+    ? normalizePrescriptionLayout(doctor.prescriptionLayout)
+    : null;
+
+  return {
+    effectiveLayout: resolveDoctorDefaultLayout({
+      doctorLayout,
+      clinicLayout: clinicDefaultLayout,
+    }),
+    doctorLayout,
+    clinicDefaultLayout,
+  };
+}
+
+export async function updateDoctorPrescriptionLayout(layoutId: string) {
+  const ctx = await getTenantContext();
+  if (!ctx.doctorId) {
+    throw new Error("Doctor account is required to update prescription layout preference.");
+  }
+
+  const parsed = prescriptionLayoutSchema.safeParse(layoutId);
+  if (!parsed.success) {
+    throw new Error("Invalid prescription layout identifier.");
+  }
+
+  const validLayout = parsed.data;
+
+  // Strictly scope update to the authenticated doctor within their own tenant
+  const updated = await db.doctor.updateMany({
+    where: {
+      id: ctx.doctorId,
+      tenantId: ctx.tenantId,
+    },
+    data: {
+      prescriptionLayout: validLayout,
+    },
+  });
+
+  if (updated.count === 0) {
+    throw new Error("Doctor profile not found or unauthorized.");
+  }
+
+  await recordAuditLog({
+    actorUid: ctx.actorUid,
+    eventType: "PRESCRIPTION_LAYOUT_UPDATED",
+    outcome: "SUCCESS",
+    metadata: {
+      doctorId: ctx.doctorId,
+      tenantId: ctx.tenantId,
+      prescriptionLayout: validLayout,
+    },
+  }).catch(() => {});
+
+  try {
+    revalidatePath("/clinic");
+    revalidatePath("/settings");
+    revalidatePath("/prescriptions");
+    revalidatePath("/prescriptions/new");
+    revalidatePath("/dashboard");
+  } catch {}
+
+  return {
+    success: true as const,
+    prescriptionLayout: validLayout,
+  };
 }

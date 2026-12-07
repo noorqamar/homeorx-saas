@@ -91,6 +91,7 @@ model Doctor {
   upgradeRequestedAt DateTime?
   rejectionReason    String?
   active             Boolean  @default(false)
+  prescriptionLayout String?  // Doctor-specific preferred prescription layout ID
   tokenVersion       Int      @default(1) // Incremented on suspension, role change, or revocation
   revokedAt          DateTime? // Any session issued prior to revokedAt is rejected
   loginDisabledUntil DateTime? // Temporary login lock timestamp
@@ -346,6 +347,7 @@ model Prescription {
   generalInstructions String?
   followUpDays        Int?
   followUpDate        DateTime?
+  layoutId            String?  // Snapshot of prescription layout at creation time
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 

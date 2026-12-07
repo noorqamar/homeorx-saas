@@ -48,7 +48,17 @@ function RxHeaderMark() {
 }
 import { PrescriptionVerificationBadge } from "./qr-code";
 import { MedicineBottle } from "./medicine-bottle";
-import { TEMPLATE_PRESETS, type TemplatePresetId } from "./template-presets";
+import {
+  normalizePrescriptionLayout,
+  type TemplatePresetId,
+} from "./template-presets";
+import { normalizePrescriptionData } from "./layouts/shared";
+import {
+  ElegantGreenLayout,
+  ModernPurpleLayout,
+  LuxuryGoldLayout,
+  MinimalBwLayout,
+} from "./layouts/modern-layouts";
 import {
   clampClinicFontSize,
   clampDoctorFontSize,
@@ -137,7 +147,7 @@ export function splitClinicTitleLines(
 
 export function PrescriptionRenderer({
   rx,
-  preset = "sage",
+  preset = "classic-blue",
   showVerification = true,
   fixedA4 = false,
 }: {
@@ -146,6 +156,49 @@ export function PrescriptionRenderer({
   showVerification?: boolean;
   fixedA4?: boolean;
 }) {
+  const activeLayout = normalizePrescriptionLayout(preset);
+  if (activeLayout !== "classic-blue") {
+    const normalizedData = normalizePrescriptionData(rx);
+    if (activeLayout === "elegant-green") {
+      return (
+        <ElegantGreenLayout
+          rx={rx}
+          data={normalizedData}
+          showVerification={showVerification}
+          fixedA4={fixedA4}
+        />
+      );
+    }
+    if (activeLayout === "modern-purple") {
+      return (
+        <ModernPurpleLayout
+          rx={rx}
+          data={normalizedData}
+          showVerification={showVerification}
+          fixedA4={fixedA4}
+        />
+      );
+    }
+    if (activeLayout === "luxury-gold") {
+      return (
+        <LuxuryGoldLayout
+          rx={rx}
+          data={normalizedData}
+          showVerification={showVerification}
+          fixedA4={fixedA4}
+        />
+      );
+    }
+    return (
+      <MinimalBwLayout
+        rx={rx}
+        data={normalizedData}
+        showVerification={showVerification}
+        fixedA4={fixedA4}
+      />
+    );
+  }
+
   const tenant = rx.tenant || {};
   const doctor = rx.doctor || {};
   const patient = rx.patient || {};
@@ -406,6 +459,7 @@ export function PrescriptionRenderer({
       <div className={fixedA4 ? "flex flex-row items-end justify-between gap-3" : "flex flex-col sm:flex-row items-center sm:items-end justify-between gap-3"}>
         {/* Left: Disclaimer Note */}
         <div className="text-[9px] text-slate-600 max-w-sm space-y-0.5 leading-snug">
+          <p className="font-semibold text-slate-800">{clinicTheme.footerQuote}</p>
           <p>
             <strong>Note: </strong>This is a specialized classical homeopathic prescription based on the totality of symptoms. Not a substitute for acute emergency care.
           </p>
@@ -534,8 +588,8 @@ export function PrescriptionRenderer({
                             Patient Name
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
-                          <strong className="text-slate-900 font-bold text-xs truncate flex-1">
-                            {patient.name || "Ahmad Khan"}
+                          <strong className="text-slate-900 font-bold text-xs break-words flex-1">
+                            {patient.name || "—"}
                           </strong>
                         </div>
 
@@ -546,7 +600,7 @@ export function PrescriptionRenderer({
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
                           <span className="text-slate-800 font-bold text-xs">
-                            {patient.age ? `${patient.age} Years` : "29 Years"} / {patient.gender || "Male"}
+                            {patient.age !== null && patient.age !== undefined && patient.age !== "" ? `${patient.age} Years` : "—"} / {patient.gender || "—"}
                           </span>
                         </div>
 
@@ -567,8 +621,8 @@ export function PrescriptionRenderer({
                             Mobile / MR
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
-                          <span className="text-slate-900 font-mono font-bold text-xs">
-                            {patient.phone || patient.patientNumber || "0300-1234567"}
+                          <span className="text-slate-900 font-mono font-bold text-xs truncate">
+                            {[patient.phone || patient.whatsapp, patient.patientNumber].filter(Boolean).join(" • ") || "—"}
                           </span>
                         </div>
                       </div>
@@ -602,6 +656,18 @@ export function PrescriptionRenderer({
                         ) : (
                           <p className="text-slate-400 italic text-[10.5px]">
                             No chief complaints recorded.
+                          </p>
+                        )}
+                        {rx.clinicalNotes && String(rx.clinicalNotes).trim().length > 0 && (
+                          <p className="mt-1.5 pt-1 border-t border-slate-100 text-[10px] text-slate-700">
+                            <strong className="text-[#0f2d59]">Diagnosis / Notes: </strong>
+                            <span>{rx.clinicalNotes}</span>
+                          </p>
+                        )}
+                        {rx.symptoms && String(rx.symptoms).trim().length > 0 && (
+                          <p className="mt-1 text-[10px] text-slate-700">
+                            <strong className="text-[#0f2d59]">Symptoms: </strong>
+                            <span>{rx.symptoms}</span>
                           </p>
                         )}
                       </div>
@@ -645,7 +711,7 @@ export function PrescriptionRenderer({
                           const ptClass = idx > 0 ? (pageItems.length >= 5 ? "pt-1.5" : pageItems.length === 4 ? "pt-2" : "pt-2.5") : "";
 
                           return (
-                            <div key={idx} className={`flex items-center justify-between ${fixedA4 ? "gap-2.5" : "gap-2 sm:gap-2.5"} ${ptClass}`}>
+                            <div key={idx} className={`flex items-center justify-between break-inside-avoid ${fixedA4 ? "gap-2.5" : "gap-2 sm:gap-2.5"} ${ptClass}`}>
                               {/* Left: Remedy Details */}
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="flex items-start gap-2">
@@ -673,6 +739,11 @@ export function PrescriptionRenderer({
                                   <div className="flex items-center gap-1.5 leading-tight">
                                     <strong className="text-slate-900 text-[10px] font-bold">FREQ:</strong>
                                     <span className="text-slate-700 text-[10.5px] font-medium truncate">{itemFreq.en}</span>
+                                    {item.duration && (
+                                      <span className="text-[#0f2d59] text-[10px] font-semibold">
+                                        • {item.duration}
+                                      </span>
+                                    )}
                                   </div>
                                   {item.instructions && (
                                     <div className="leading-tight pt-0.5">
