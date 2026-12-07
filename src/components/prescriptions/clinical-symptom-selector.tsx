@@ -47,6 +47,7 @@ export function ClinicalSymptomSelector({
   selectedSymptoms,
   aggravatingCount = 0,
   relievingCount = 0,
+  hideCompareButton = false,
   onChangeSymptoms,
   onOpenCompareRemedies,
 }: {
@@ -55,6 +56,7 @@ export function ClinicalSymptomSelector({
   selectedSymptoms: ClinicalSymptomOption[];
   aggravatingCount?: number;
   relievingCount?: number;
+  hideCompareButton?: boolean;
   onChangeSymptoms: (next: ClinicalSymptomOption[]) => void;
   onOpenCompareRemedies: () => void;
 }) {
@@ -291,19 +293,21 @@ export function ClinicalSymptomSelector({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenCompareRemedies}
-          disabled={
-            selectedSymptoms.length === 0 &&
-            aggravatingCount === 0 &&
-            relievingCount === 0
-          }
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 transition-colors shadow-xs"
-        >
-          <GitCompare className="h-3.5 w-3.5" />
-          Compare Remedies
-        </button>
+        {!hideCompareButton && (
+          <button
+            type="button"
+            onClick={onOpenCompareRemedies}
+            disabled={
+              selectedSymptoms.length === 0 &&
+              aggravatingCount === 0 &&
+              relievingCount === 0
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 transition-colors shadow-xs"
+          >
+            <GitCompare className="h-3.5 w-3.5" />
+            Compare Remedies
+          </button>
+        )}
       </div>
 
       {/* Selected Symptom Chips */}

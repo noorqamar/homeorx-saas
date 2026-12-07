@@ -42,7 +42,7 @@ interface FactorSectionProps {
   defaultExpanded?: boolean;
 }
 
-function FactorSelectorCard({
+export function FactorSelectorCard({
   title,
   subtitle,
   accent,
@@ -294,6 +294,257 @@ function FactorSelectorCard({
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                       isSelected
                         ? activeOptionClass
+                        : "bg-white text-slate-700 border-slate-200 hover:border-slate-400 hover:bg-slate-50"
+                    }`}
+                  >
+                    {isSelected ? `✓ ${item.name}` : `+ ${item.name}`}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+export function ClinicalInvestigationsSection({
+  investigationLibrary,
+  selectedInvestigations,
+  onInvestigationsChange,
+}: {
+  investigationLibrary: ClinicalLibraryOption[];
+  selectedInvestigations: SelectedInvestigationItem[];
+  onInvestigationsChange: (next: SelectedInvestigationItem[]) => void;
+}) {
+  const [invExpanded, setInvExpanded] = useState(selectedInvestigations.length > 0);
+  const [invSearch, setInvSearch] = useState("");
+  const [invCategory, setInvCategory] = useState("ALL");
+  const [customInvName, setCustomInvName] = useState("");
+  const [customInvCategory, setCustomInvCategory] = useState("Other Diagnostic Tests");
+
+  const invCategories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of investigationLibrary) {
+      if (item.category) seen.add(item.category);
+    }
+    return Array.from(seen);
+  }, [investigationLibrary]);
+
+  const selectedInvLower = useMemo(
+    () => new Set(selectedInvestigations.map((i) => i.name.trim().toLowerCase())),
+    [selectedInvestigations]
+  );
+
+  const filteredInvestigations = useMemo(() => {
+    const q = invSearch.trim().toLowerCase();
+    return investigationLibrary.filter((item) => {
+      if (invCategory !== "ALL" && item.category !== invCategory) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q)
+      );
+    });
+  }, [investigationLibrary, invSearch, invCategory]);
+
+  const toggleInvestigation = (item: ClinicalLibraryOption) => {
+    const key = item.name.trim().toLowerCase();
+    if (selectedInvLower.has(key)) {
+      onInvestigationsChange(
+        selectedInvestigations.filter((s) => s.name.trim().toLowerCase() !== key)
+      );
+    } else {
+      onInvestigationsChange([
+        ...selectedInvestigations,
+        {
+          investigationId: item.id,
+          name: item.name,
+          category: item.category,
+          notes: "",
+          isCustom: false,
+        },
+      ]);
+    }
+  };
+
+  const addCustomInvestigation = () => {
+    const clean = customInvName.trim();
+    if (!clean) return;
+    if (selectedInvLower.has(clean.toLowerCase())) {
+      setCustomInvName("");
+      return;
+    }
+    onInvestigationsChange([
+      ...selectedInvestigations,
+      {
+        investigationId: null,
+        name: clean,
+        category: customInvCategory.trim() || "Other Diagnostic Tests",
+        notes: "",
+        isCustom: true,
+      },
+    ]);
+    setCustomInvName("");
+  };
+
+  return (
+    <Card className="border-blue-200 shadow-md overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setInvExpanded((p) => !p)}
+        className="w-full p-3.5 bg-gradient-to-r from-slate-900 via-[#0f2d59] to-slate-900 text-white flex items-center justify-between gap-2 text-left"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0">
+            <FlaskConical className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+              <span>Recommended Investigations / Tests (تجویز کردہ ٹیسٹ)</span>
+              {selectedInvestigations.length > 0 && (
+                <Badge className="bg-white text-[#0f2d59] text-[10px]">
+                  {selectedInvestigations.length} selected
+                </Badge>
+              )}
+            </h3>
+            <p className="text-[10px] text-blue-200/80 truncate">
+              Optional diagnostic tests printed cleanly inside the single-page A4 sheet
+            </p>
+          </div>
+        </div>
+        {invExpanded ? (
+          <ChevronUp className="h-4 w-4 text-blue-200 shrink-0" />
+        ) : (
+          <ChevronDown className="h-4 w-4 text-blue-200 shrink-0" />
+        )}
+      </button>
+
+      {selectedInvestigations.length > 0 && (
+        <div className="px-4 py-2.5 bg-blue-50/50 border-b border-blue-100 flex flex-wrap items-center gap-1.5">
+          {selectedInvestigations.map((inv) => (
+            <span
+              key={inv.name}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 border border-blue-200 text-xs font-medium"
+            >
+              <span>{inv.name}</span>
+              {inv.isCustom && (
+                <span className="text-[10px] opacity-75">(Custom)</span>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  onInvestigationsChange(
+                    selectedInvestigations.filter((s) => s.name !== inv.name)
+                  )
+                }
+                aria-label={`Remove ${inv.name}`}
+                className="hover:opacity-75"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={() => onInvestigationsChange([])}
+            className="text-[11px] font-semibold text-slate-500 hover:text-rose-600 ml-1 inline-flex items-center gap-0.5"
+          >
+            <Trash2 className="h-3 w-3" /> Clear All
+          </button>
+        </div>
+      )}
+
+      {invExpanded && (
+        <CardContent className="p-4 space-y-3 bg-white">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={invSearch}
+                onChange={(e) => setInvSearch(e.target.value)}
+                placeholder="Search CBC, LFTs, Ultrasound, HbA1c..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <input
+                type="text"
+                value={customInvName}
+                onChange={(e) => setCustomInvName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustomInvestigation();
+                  }
+                }}
+                placeholder="Custom test name..."
+                className="flex-1 min-w-[140px] px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={customInvCategory}
+                onChange={(e) => setCustomInvCategory(e.target.value)}
+                placeholder="Category"
+                className="w-36 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:border-blue-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={addCustomInvestigation}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0f2d59] text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1 shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setInvCategory("ALL")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                invCategory === "ALL"
+                  ? "bg-[#0f2d59] text-white border-[#0f2d59]"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              All ({investigationLibrary.length})
+            </button>
+            {invCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setInvCategory(cat)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                  invCategory === cat
+                    ? "bg-[#0f2d59] text-white border-[#0f2d59]"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-48 overflow-y-auto pr-1 flex flex-wrap gap-1.5">
+            {filteredInvestigations.length === 0 ? (
+              <p className="text-xs text-slate-400 py-2">
+                No matching investigations. Use &ldquo;Custom test name&rdquo; above.
+              </p>
+            ) : (
+              filteredInvestigations.map((item) => {
+                const isSelected = selectedInvLower.has(item.name.trim().toLowerCase());
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleInvestigation(item)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
+                      isSelected
+                        ? "bg-[#0f2d59] text-white border-[#0f2d59]"
                         : "bg-white text-slate-700 border-slate-200 hover:border-slate-400 hover:bg-slate-50"
                     }`}
                   >

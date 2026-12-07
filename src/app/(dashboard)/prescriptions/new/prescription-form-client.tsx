@@ -28,6 +28,8 @@ import {
   ListPlus,
   Eye,
   BookOpen,
+  GitCompare,
+  TrendingUp,
 } from "lucide-react";
 import {
   QuickPrescriberDrawer,
@@ -48,7 +50,8 @@ import {
   stepZoomScale,
 } from "@/lib/a4-preview";
 import {
-  ClinicalSelectionSections,
+  ClinicalInvestigationsSection,
+  FactorSelectorCard,
   type SelectedFactorItem,
   type SelectedInvestigationItem,
 } from "@/components/prescriptions/clinical-selection-sections";
@@ -1252,26 +1255,136 @@ export function PrescriptionFormClient({
                 />
               </div>
             </div>
-
-            {/* Phase 2: Separate Clinical Symptoms & Multi-Book Comparative Remedy Analysis */}
-            <ClinicalSymptomSelector
-              library={preloadedOptions.clinicalSymptoms || []}
-              chiefComplaintText={chiefComplaint}
-              selectedSymptoms={selectedClinicalSymptoms}
-              aggravatingCount={selectedAggravating.length}
-              relievingCount={selectedRelieving.length}
-              onChangeSymptoms={setSelectedClinicalSymptoms}
-              onOpenCompareRemedies={() => setShowComparativeAnalysis(true)}
-            />
           </CardContent>
         </Card>
 
-        {/* 2. HIGH-PRODUCTIVITY PRESCRIBED MEDICINES SECTION */}
+        {/* 2. COMPLETE CLINICAL ASSESSMENT (SYMPTOMS, AGGRAVATING & RELIEVING FACTORS, COMPARE REMEDIES) */}
+        <Card className="border-indigo-200 shadow-md overflow-visible relative z-25">
+          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-3.5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-indigo-500/20 rounded-t-xl">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
+                2
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                  <Stethoscope className="h-4 w-4 text-indigo-300 shrink-0" />
+                  <span>Complete Clinical Assessment</span>
+                </h2>
+                <span className="text-[10px] text-indigo-200/80 block sm:inline">
+                  {selectedClinicalSymptoms.length} Symptoms • {selectedAggravating.length} Aggravating • {selectedRelieving.length} Relieving
+                </span>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setShowComparativeAnalysis(true)}
+              disabled={
+                selectedClinicalSymptoms.length === 0 &&
+                selectedAggravating.length === 0 &&
+                selectedRelieving.length === 0
+              }
+              className="bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs shadow-md h-9 px-3.5 whitespace-nowrap disabled:opacity-40"
+            >
+              <GitCompare className="h-3.5 w-3.5 mr-1.5 shrink-0" />
+              Compare Remedies
+            </Button>
+          </div>
+
+          <CardContent className="p-4 space-y-4">
+            {/* Subsection 1: Clinical Symptoms & Modalities */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-800">
+                  1. Clinical Symptoms &amp; Modalities
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  {selectedClinicalSymptoms.length} selected
+                </span>
+              </div>
+              <ClinicalSymptomSelector
+                library={preloadedOptions.clinicalSymptoms || []}
+                chiefComplaintText={chiefComplaint}
+                selectedSymptoms={selectedClinicalSymptoms}
+                aggravatingCount={selectedAggravating.length}
+                relievingCount={selectedRelieving.length}
+                hideCompareButton
+                onChangeSymptoms={setSelectedClinicalSymptoms}
+                onOpenCompareRemedies={() => setShowComparativeAnalysis(true)}
+              />
+            </div>
+
+            {/* Subsection 2: Aggravating Factors */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+                  2. Aggravating Factors
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  {selectedAggravating.length} selected
+                </span>
+              </div>
+              <FactorSelectorCard
+                title="Aggravating Factors (شدت بڑھانے والے عوامل)"
+                subtitle="Conditions that worsen the patient's symptoms"
+                accent="rose"
+                icon={<TrendingUp className="h-4 w-4" />}
+                library={preloadedOptions.aggravatingFactors || []}
+                selected={selectedAggravating}
+                onChange={setSelectedAggravating}
+              />
+            </div>
+
+            {/* Subsection 3: Relieving Factors */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  3. Relieving Factors
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  {selectedRelieving.length} selected
+                </span>
+              </div>
+              <FactorSelectorCard
+                title="Relieving Factors (آرام دینے والے عوامل)"
+                subtitle="Conditions that relieve or improve the patient's symptoms"
+                accent="emerald"
+                icon={<CheckCircle2 className="h-4 w-4" />}
+                library={preloadedOptions.relievingFactors || []}
+                selected={selectedRelieving}
+                onChange={setSelectedRelieving}
+              />
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500">
+                Compare documented remedies across published books using your selected symptoms and modalities.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setShowComparativeAnalysis(true)}
+                disabled={
+                  selectedClinicalSymptoms.length === 0 &&
+                  selectedAggravating.length === 0 &&
+                  selectedRelieving.length === 0
+                }
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs disabled:opacity-40"
+              >
+                <GitCompare className="h-3.5 w-3.5 mr-1.5" />
+                Compare Remedies
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 3. HIGH-PRODUCTIVITY PRESCRIBED MEDICINES SECTION */}
         <Card className="border-emerald-200 shadow-md overflow-visible relative z-20">
           <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 p-3.5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-emerald-500/20 rounded-t-xl">
             <div className="flex items-center gap-2 min-w-0">
               <div className="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
-                2
+                3
               </div>
               <div className="min-w-0">
                 <h2 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
@@ -1587,16 +1700,10 @@ export function PrescriptionFormClient({
           </CardContent>
         </Card>
 
-        {/* 2.5 DYNAMIC CLINICAL MODALITIES & SUGGESTED INVESTIGATIONS */}
-        <ClinicalSelectionSections
-          aggravatingLibrary={preloadedOptions.aggravatingFactors || []}
-          relievingLibrary={preloadedOptions.relievingFactors || []}
+        {/* 3.5 SUGGESTED INVESTIGATIONS */}
+        <ClinicalInvestigationsSection
           investigationLibrary={preloadedOptions.investigations || []}
-          selectedAggravating={selectedAggravating}
-          selectedRelieving={selectedRelieving}
           selectedInvestigations={selectedInvestigations}
-          onAggravatingChange={setSelectedAggravating}
-          onRelievingChange={setSelectedRelieving}
           onInvestigationsChange={setSelectedInvestigations}
         />
 
