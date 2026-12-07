@@ -272,7 +272,7 @@ export function PrescriptionRenderer({
 
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
-    <div className="border-b-2 border-slate-800 pb-2.5 sm:pb-3">
+    <div className={fixedA4 ? "border-b-2 border-slate-800 pb-3" : "border-b-2 border-slate-800 pb-2.5 sm:pb-3"}>
       <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-start gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
         {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
         <div className={fixedA4 ? "min-w-0 text-left pt-2.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5 print:text-left"}>
@@ -316,7 +316,13 @@ export function PrescriptionRenderer({
               {clinicTheme.tagline}
             </p>
             {clinicTheme.timings && (
-              <div className="flex items-center justify-center sm:justify-start gap-1 text-[8.5px] sm:text-[9px] text-emerald-900 font-semibold pt-0.5 print:justify-start print:text-[9px]">
+              <div
+                className={
+                  fixedA4
+                    ? "flex items-center justify-start gap-1 text-[9px] text-emerald-900 font-semibold pt-0.5"
+                    : "flex items-center justify-center sm:justify-start gap-1 text-[8.5px] sm:text-[9px] text-emerald-900 font-semibold pt-0.5 print:justify-start print:text-[9px]"
+                }
+              >
                 <Clock className="h-3 w-3 text-emerald-700 shrink-0" />
                 <span>{clinicTheme.timings}</span>
               </div>
@@ -357,7 +363,7 @@ export function PrescriptionRenderer({
           }
         >
           <div className={fixedA4 ? "space-y-0.5 text-right" : "space-y-0.5 text-left sm:text-right print:text-right"}>
-            <p className="text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left">
+            <p className={fixedA4 ? "text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left" : "text-[8px] sm:text-[8.5px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left"}>
               Homeopathic Doctor
             </p>
             <div className={fixedA4 ? "flex items-center justify-start gap-2" : "flex items-center justify-start gap-2"}>
@@ -382,10 +388,10 @@ export function PrescriptionRenderer({
               <span className="text-slate-500 text-[8px] shrink-0">❧</span>
               <div className="h-px bg-slate-400 flex-1" />
             </div>
-            <p className="text-[9px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider text-right print:text-[10px]">
+            <p className={fixedA4 ? "text-[10px] font-black text-slate-800 uppercase tracking-wider text-right" : "text-[9px] sm:text-[10px] font-black text-slate-800 uppercase tracking-wider text-right print:text-[10px]"}>
               {clinicTheme.credentials}
             </p>
-            <p className="text-[8.5px] sm:text-[9px] text-slate-500 font-medium text-right">
+            <p className={fixedA4 ? "text-[9px] text-slate-500 font-medium text-right" : "text-[8.5px] sm:text-[9px] text-slate-500 font-medium text-right"}>
               Reg. No: <strong className="text-slate-700 font-mono">{clinicTheme.regNo}</strong>
             </p>
           </div>
@@ -417,10 +423,10 @@ export function PrescriptionRenderer({
         {/* Right: Homeopathic Doctor Name & Official Signature below */}
         <div className="flex flex-col items-end text-right space-y-1 shrink-0">
           <div className="inline-block text-left">
-            <p className="text-[7.5px] sm:text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left">
+            <p className={fixedA4 ? "text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left" : "text-[7.5px] sm:text-[8px] font-bold text-emerald-800 uppercase tracking-widest leading-tight text-left"}>
               Homeopathic Doctor
             </p>
-            <p className="text-xl sm:text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 print:text-[24px] text-left">
+            <p className={fixedA4 ? "text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 text-left" : "text-xl sm:text-[24px] font-black text-slate-900 font-serif leading-tight pb-0.5 border-b border-slate-700 print:text-[24px] text-left"}>
               {clinicTheme.doctorName}
             </p>
           </div>
@@ -448,7 +454,7 @@ export function PrescriptionRenderer({
                     strokeLinecap="round"
                   />
                 </svg>
-                <span className="font-signature text-[20px] sm:text-[22px] leading-none text-[#0b46b5] tracking-normal print:text-[22px]">
+                <span className={fixedA4 ? "font-signature text-[22px] leading-none text-[#0b46b5] tracking-normal" : "font-signature text-[20px] sm:text-[22px] leading-none text-[#0b46b5] tracking-normal print:text-[22px]"}>
                   {clinicTheme.doctorName}
                 </span>
               </div>
@@ -465,7 +471,7 @@ export function PrescriptionRenderer({
       </div>
 
       {/* Doctor Phone & Clinic Address below bottom bar */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 pt-1 text-[8.5px] sm:text-[9px] text-slate-700 font-semibold">
+      <div className={fixedA4 ? "flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 pt-1 text-[9px] text-slate-700 font-semibold" : "flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 pt-1 text-[8.5px] sm:text-[9px] text-slate-700 font-semibold"}>
         <span className="inline-flex items-center gap-1">
           <Phone className="h-3 w-3 text-emerald-700 shrink-0" />
           <span className="font-mono">{clinicTheme.phone}</span>
@@ -629,7 +635,7 @@ export function PrescriptionRenderer({
                       </div>
 
                       {/* Medicine Items List (Starts immediately from top, tightly spaced) */}
-                      <div className={`p-2.5 sm:p-3 divide-y divide-slate-100 flex-1 flex flex-col justify-start ${
+                      <div className={`${fixedA4 ? "p-3" : "p-2.5 sm:p-3"} divide-y divide-slate-100 flex-1 flex flex-col justify-start ${
                         pageItems.length >= 5 ? "space-y-1.5" : pageItems.length === 4 ? "space-y-2" : "space-y-2.5"
                       }`}>
                         {pageItems.map((item: any, idx: number) => {
@@ -639,7 +645,7 @@ export function PrescriptionRenderer({
                           const ptClass = idx > 0 ? (pageItems.length >= 5 ? "pt-1.5" : pageItems.length === 4 ? "pt-2" : "pt-2.5") : "";
 
                           return (
-                            <div key={idx} className={`flex items-center justify-between gap-2 sm:gap-2.5 ${ptClass}`}>
+                            <div key={idx} className={`flex items-center justify-between ${fixedA4 ? "gap-2.5" : "gap-2 sm:gap-2.5"} ${ptClass}`}>
                               {/* Left: Remedy Details */}
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="flex items-start gap-2">
@@ -650,7 +656,7 @@ export function PrescriptionRenderer({
                                     <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">
                                       MEDICINE &amp; POTENCY
                                     </span>
-                                    <h3 className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-[15px] sm:text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug">
+                                    <h3 className={fixedA4 ? "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug" : "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-[15px] sm:text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug"}>
                                       <span className="break-words">{item.medicineName}</span>
                                       <span className="inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md bg-blue-50 text-[#1d4ed8] border border-blue-200 font-sans font-bold text-[10.5px] leading-none">
                                         {item.potency}
@@ -680,7 +686,7 @@ export function PrescriptionRenderer({
                               </div>
 
                               {/* Right: Authentic Dropper Bottle Artwork with Dynamic Name */}
-                              <div className="shrink-0 flex flex-col items-center pl-1 sm:pl-2">
+                              <div className={fixedA4 ? "shrink-0 flex flex-col items-center pl-2" : "shrink-0 flex flex-col items-center pl-1 sm:pl-2"}>
                                 <MedicineBottle
                                   medicineName={item.medicineName}
                                   abbreviation={item.medicine?.abbreviation ?? item.abbreviation ?? null}
