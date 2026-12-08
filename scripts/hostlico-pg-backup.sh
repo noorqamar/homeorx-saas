@@ -58,3 +58,7 @@ find "$BACKUP_DIR" -maxdepth 1 -name 'homeorx_prod_*' -mtime "+$RETENTION_DAYS" 
 
 SIZE_BYTES=$(wc -c < "$OUT_FILE")
 echo "Backup verified: $OUT_FILE ($SIZE_BYTES bytes)"
+
+if [ -x "$APP_DIR/scripts/hostlico-maintenance.sh" ]; then
+  "$APP_DIR/scripts/hostlico-maintenance.sh" || true
+fi

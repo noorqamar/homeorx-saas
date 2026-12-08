@@ -58,6 +58,7 @@ jobs:
           cp -a prisma .deploy-bundle/prisma
           cp scripts/hostlico-pg-backup.sh .deploy-bundle/scripts/hostlico-pg-backup.sh
           cp scripts/hostlico-pg-backup.js .deploy-bundle/scripts/hostlico-pg-backup.js
+          cp scripts/hostlico-maintenance.sh .deploy-bundle/scripts/hostlico-maintenance.sh
           cp scripts/hostlico-app.js .deploy-bundle/app.js
           tar -czf deploy-bundle.tar.gz -C .deploy-bundle .
 

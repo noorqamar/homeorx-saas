@@ -67,5 +67,6 @@
 | `src/middleware.ts` | Edge Auth Middleware | Protects SaaS routes (`/dashboard`, `/patients`, etc.) while keeping clinic website fully public |
 | `scripts/hostlico-app.js` | Hostlico Passenger Entrypoint | Loads `.env` via Node 22 `process.loadEnvFile`, normalizes `HOSTNAME`, and boots Next.js standalone `server.js` |
 | `scripts/hostlico-pg-backup.js` | Hostlico Logical Backup Utility | Exports all `public` PostgreSQL 18 tables to gzipped JSON with SHA-256 verification and 14-day retention |
-| `scripts/hostlico-pg-backup.sh` | Hostlico Daily Backup Wrapper | Shell wrapper invoked by cPanel daily cron (`02:15`) using Node.js 22 |
+| `scripts/hostlico-pg-backup.sh` | Hostlico Daily Backup Wrapper | Shell wrapper invoked by cPanel daily cron (`02:15`) using single-threaded `psql` |
+| `scripts/hostlico-maintenance.sh` | Hostlico Daily Maintenance Script | Safe off-peak (`02:30`) backup verification, 14-day retention pruning, log rotation, temp cleanup, and >=80% disk alerting |
 | `.github/workflows/deploy-hostlico.yml` | Hostlico CI/CD Workflow | Builds Next.js standalone bundle on GitHub Actions, packages assets, deploys via SSH, runs `prisma migrate deploy`, and verifies `/api/health` |
