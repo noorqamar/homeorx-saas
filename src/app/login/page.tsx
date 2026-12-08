@@ -20,6 +20,7 @@ import {
   isFirebaseConfigured,
 } from "@/lib/firebase";
 import {
+  broadcastOAuthPopupLifecycle,
   getAuthStageLabel,
   isAuthCancelledErrorCode,
   recordAuthDiagnostic,
@@ -102,10 +103,16 @@ export default function LoginPage() {
     idToken: string,
     method: AuthMethod = authMethod,
     transport: AuthTransport = method === "email" ? "password" : method === "google-redirect" ? "redirect" : "popup",
-    popupClosedAfterAuth?: boolean
+    popupClosedAfterAuth?: boolean,
+    stageTimings?: {
+      popupOpenMs?: number;
+      googleAuthMs?: number;
+      tokenFetchMs?: number;
+    }
   ) => {
     setAuthStage("VERIFYING_SESSION");
     const elapsed = () => Date.now() - authStartedAtRef.current;
+    const sessionStartedAt = Date.now();
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 20000);
@@ -142,6 +149,7 @@ export default function LoginPage() {
     const data = await res.json();
 
     if (!res.ok) {
+      broadcastOAuthPopupLifecycle("AUTH_ABORT");
       await signOutFirebaseUser().catch(() => {});
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 
@@ -222,6 +230,7 @@ export default function LoginPage() {
       return false;
     }
 
+    const sessionVerifyMs = Date.now() - sessionStartedAt;
     setAuthStage("LOADING_WORKSPACE");
     const savedDest = consumePendingRedirectDestination();
     let queryDest: string | null = null;
@@ -235,6 +244,9 @@ export default function LoginPage() {
       data.redirectTo || "/dashboard"
     );
 
+    // Notify any same-origin /__/auth/handler popup to close immediately
+    broadcastOAuthPopupLifecycle("AUTH_COMPLETE");
+
     setAuthStage("SUCCESS");
     recordAuthDiagnostic({
       method,
@@ -245,11 +257,14 @@ export default function LoginPage() {
       backendSessionSucceeded: true,
       workspaceResolved: true,
       popupClosedAfterAuth,
+      stageTimings: {
+        ...stageTimings,
+        sessionVerifyMs,
+      },
       outcome: "success",
     });
 
     router.replace(destination);
-    router.refresh();
     setTimeout(() => {
       if (typeof window !== "undefined" && window.location.pathname === "/login") {
         window.location.assign(destination);
@@ -509,16 +524,23 @@ export default function LoginPage() {
       }
 
       setAuthStage("VERIFYING_ACCOUNT");
+      const tokenStartedAt = Date.now();
       const idToken = await withAuthTimeout(
-        outcome.user.getIdToken(true),
-        12000,
+        outcome.user.getIdToken(false),
+        10000,
         "Google account verification timed out. Please try again."
       );
+      const tokenFetchMs = Date.now() - tokenStartedAt;
       const ok = await exchangeTokenForSession(
         idToken,
         "google-popup",
         "popup",
-        outcome.popupClosed
+        outcome.popupClosed,
+        {
+          popupOpenMs: outcome.timings?.popupOpenMs,
+          googleAuthMs: outcome.timings?.googleAuthMs,
+          tokenFetchMs,
+        }
       );
       if (!ok) {
         sessionExchangedRef.current = false;
@@ -553,6 +575,7 @@ export default function LoginPage() {
   const handleCancelGoogleSignIn = () => {
     authInFlightRef.current = false;
     sessionExchangedRef.current = false;
+    broadcastOAuthPopupLifecycle("AUTH_ABORT");
     setAuthStage("IDLE");
     setError(null);
   };

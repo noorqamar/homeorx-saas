@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  broadcastOAuthPopupLifecycle,
   clearAuthDiagnostics,
   getAuthStageLabel,
   getRecentAuthDiagnostics,
@@ -13,6 +14,7 @@ import {
   createCoopSafePopupProxy,
   formatFirebaseAuthError,
 } from "../src/lib/firebase";
+import { injectOAuthPopupLifecycleScript } from "../src/app/__/auth/handler/route";
 
 let passed = 0;
 
@@ -138,6 +140,21 @@ async function main() {
     proxyWin.close();
     assert.equal(focusedCalled, true);
     assert.equal(closedCalled, true);
+  });
+
+  await runTest("9. /__/auth/handler lifecycle script injection & safe BroadcastChannel cleanup", () => {
+    const sampleFirebaseHandlerHtml = `<!DOCTYPE html><html><head><script nonce="firebase-auth-helper">fireauth.oauthhelper.widget.initialize();</script></head><body></body></html>`;
+    const injected = injectOAuthPopupLifecycleScript(sampleFirebaseHandlerHtml);
+    assert.ok(injected.includes("homeorx_oauth_lifecycle"));
+    assert.ok(injected.includes("AUTH_COMPLETE"));
+    assert.ok(injected.includes("window.close()"));
+
+    // Idempotent & ignores non-handler HTML
+    assert.equal(injectOAuthPopupLifecycleScript(injected), injected);
+    assert.equal(injectOAuthPopupLifecycleScript("<html><body>plain</body></html>"), "<html><body>plain</body></html>");
+
+    // SSR/Node safe no-op
+    broadcastOAuthPopupLifecycle("AUTH_COMPLETE");
   });
 
   console.log(`\n🎉 All ${passed} Google Auth Flow & Reliability tests passed!`);

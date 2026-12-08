@@ -26,6 +26,12 @@ export interface AuthDiagnosticEvent {
   backendSessionSucceeded: boolean;
   workspaceResolved: boolean;
   popupClosedAfterAuth?: boolean;
+  stageTimings?: {
+    popupOpenMs?: number;
+    googleAuthMs?: number;
+    tokenFetchMs?: number;
+    sessionVerifyMs?: number;
+  };
   outcome: "started" | "progress" | "fallback" | "cancelled" | "success" | "error";
 }
 
@@ -133,4 +139,24 @@ export function sanitizePostLoginPath(
     return candidate;
   }
   return fallback;
+}
+
+/**
+ * Notifies any same-origin /__/auth/handler popup window via BroadcastChannel
+ * that authentication completed or was aborted, so the popup closes immediately
+ * even when accounts.google.com COOP severed window.opener.
+ */
+export function broadcastOAuthPopupLifecycle(
+  type: "AUTH_COMPLETE" | "AUTH_ABORT"
+): void {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return;
+  }
+  try {
+    const channel = new BroadcastChannel("homeorx_oauth_lifecycle");
+    channel.postMessage({ type, at: Date.now() });
+    channel.close();
+  } catch {
+    // Ignore restricted storage / unsupported browser environments
+  }
 }

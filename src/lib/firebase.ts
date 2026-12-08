@@ -24,6 +24,7 @@ import {
 } from "firebase/auth";
 import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from "firebase/app-check";
 import {
+  broadcastOAuthPopupLifecycle,
   isPopupFallbackErrorCode,
   sanitizePostLoginPath,
   withAuthTimeout,
@@ -308,6 +309,7 @@ export async function signInWithGoogleSmart(
   transport: "popup" | "redirect";
   user: User | null;
   popupClosed?: boolean;
+  timings?: { popupOpenMs: number; googleAuthMs: number };
 }> {
   if (!isFirebaseConfigured()) {
     const error: any = new Error("Firebase Authentication is not configured.");
@@ -318,6 +320,8 @@ export async function signInWithGoogleSmart(
   const authInstance = getFirebaseAuth();
   await ensureFirebaseAuthPersistence(authInstance);
 
+  const startedAt = Date.now();
+  let popupOpenedAt = startedAt;
   let capturedPopup: Window | null = null;
   const canHookWindowOpen = typeof window !== "undefined" && typeof window.open === "function";
   const originalWindowOpen = canHookWindowOpen ? window.open.bind(window) : null;
@@ -326,6 +330,7 @@ export async function signInWithGoogleSmart(
     window.open = ((...args: Parameters<typeof window.open>) => {
       const win = originalWindowOpen(...args);
       if (win && !capturedPopup) {
+        popupOpenedAt = Date.now();
         capturedPopup = win;
         return createCoopSafePopupProxy(win);
       }
@@ -341,19 +346,26 @@ export async function signInWithGoogleSmart(
     }
 
     const result = await popupPromise;
+    const finishedAt = Date.now();
     clearPendingGoogleRedirect();
 
-    // Allow Firebase's internal post-auth iframe/popup cleanup microtasks to settle,
-    // then ensure the popup handle is closed if the browser kept it open.
-    await new Promise((resolve) => setTimeout(resolve, 60));
     const popupClosed = closePopupWindowSafely(capturedPopup);
 
-    return { transport: "popup", user: result.user, popupClosed };
+    return {
+      transport: "popup",
+      user: result.user,
+      popupClosed,
+      timings: {
+        popupOpenMs: Math.max(0, popupOpenedAt - startedAt),
+        googleAuthMs: Math.max(0, finishedAt - popupOpenedAt),
+      },
+    };
   } catch (err: any) {
     if (canHookWindowOpen && originalWindowOpen) {
       window.open = originalWindowOpen;
     }
     closePopupWindowSafely(capturedPopup);
+    broadcastOAuthPopupLifecycle("AUTH_ABORT");
 
     const code = err?.code ? String(err.code) : "";
     if (isPopupFallbackErrorCode(code)) {
