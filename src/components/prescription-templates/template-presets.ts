@@ -160,12 +160,20 @@ export function resolveDoctorDefaultLayout(options: {
 export function resolveHistoricalPrescriptionLayout(options: {
   overrideLayout?: string | null;
   prescriptionLayoutId?: string | null;
+  doctorLayout?: string | null;
+  clinicLayout?: string | null;
 }): PrescriptionLayoutId {
   if (options.overrideLayout) {
     return normalizePrescriptionLayout(options.overrideLayout);
   }
   if (options.prescriptionLayoutId) {
     return normalizePrescriptionLayout(options.prescriptionLayoutId);
+  }
+  if (isValidPrescriptionLayout(options.doctorLayout)) {
+    return options.doctorLayout;
+  }
+  if (options.clinicLayout && options.clinicLayout.trim().length > 0) {
+    return normalizePrescriptionLayout(options.clinicLayout);
   }
   return DEFAULT_PRESCRIPTION_LAYOUT;
 }

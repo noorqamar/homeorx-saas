@@ -230,7 +230,9 @@ export function normalizePrescriptionData(rx: any): NormalizedPrescriptionData {
     doctor.accountStatus === "demo" ||
     doctor.accountStatus === "pending_approval";
 
-  const letterheadBackgroundColor = resolveLetterheadBackgroundColor(tenant.accentColor);
+  const letterheadBackgroundColor = resolveLetterheadBackgroundColor(
+    doctor.prescriptionColor || tenant.accentColor
+  );
   const clinicName = tenant.clinicName || tenant.name || "Homeopathy Clinic";
   const subClinicName = tenant.subClinicName || "";
   const clinicNameFontSize = clampClinicFontSize(tenant.clinicNameFontSize);

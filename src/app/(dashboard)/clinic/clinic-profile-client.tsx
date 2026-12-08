@@ -313,6 +313,9 @@ export function ClinicProfileClient({ initialData }: { initialData: any }) {
         onColorChange={(hex: string) =>
           setFormData((prev) => ({ ...prev, accentColor: hex }))
         }
+        onColorSaved={(hex: string) =>
+          setFormData((prev) => ({ ...prev, accentColor: hex }))
+        }
         onLayoutSaved={(layoutId: PrescriptionLayoutId) => {
           setFormData((prev) => ({ ...prev, templatePreset: layoutId }));
         }}

@@ -52,6 +52,7 @@ import {
   normalizePrescriptionLayout,
   type TemplatePresetId,
 } from "./template-presets";
+import { getPrescriptionThemeTokens } from "./theme-tokens";
 import { normalizePrescriptionData } from "./layouts/shared";
 import {
   ElegantGreenLayout,
@@ -157,6 +158,7 @@ export function PrescriptionRenderer({
   fixedA4?: boolean;
 }) {
   const activeLayout = normalizePrescriptionLayout(preset);
+  const classicTokens = getPrescriptionThemeTokens("classic-blue");
   if (activeLayout !== "classic-blue") {
     const normalizedData = normalizePrescriptionData(rx);
     if (activeLayout === "elegant-green") {
@@ -210,7 +212,9 @@ export function PrescriptionRenderer({
     doctor.accountStatus === "pending_approval";
 
   // Editable Clinic Theme configuration object (strictly scoped to this prescription's Tenant)
-  const letterheadBackgroundColor = resolveLetterheadBackgroundColor(tenant.accentColor);
+  const letterheadBackgroundColor = resolveLetterheadBackgroundColor(
+    doctor.prescriptionColor || tenant.accentColor
+  );
   const clinicTheme = {
     clinicName: tenant.clinicName || tenant.name || "Homeopathy Clinic",
     tagline: tenant.tagline || "Gentle. Natural. Effective.",
@@ -388,15 +392,17 @@ export function PrescriptionRenderer({
         {/* Center: Tenant-Specific Clinic Logo (or neutral empty space when unset) */}
         <div className="flex items-start justify-center justify-self-center shrink-0 -mt-1.5">
           {clinicTheme.logoUrl ? (
-            <img
-              src={clinicTheme.logoUrl}
-              alt={`${clinicTheme.clinicName} Logo`}
-              style={{
-                width: `${clinicTheme.monogramSize}px`,
-                height: `${clinicTheme.monogramSize}px`,
-              }}
-              className="object-contain shrink-0 max-w-full"
-            />
+            <div className={classicTokens.logoContainerClass}>
+              <img
+                src={clinicTheme.logoUrl}
+                alt={`${clinicTheme.clinicName} Logo`}
+                style={{
+                  width: `${clinicTheme.monogramSize}px`,
+                  height: `${clinicTheme.monogramSize}px`,
+                }}
+                className="object-contain shrink-0 max-w-full"
+              />
+            </div>
           ) : (
             <div
               style={{

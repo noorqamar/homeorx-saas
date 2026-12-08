@@ -25,6 +25,9 @@ export default async function SettingsPage() {
       effectiveLayout: "classic-blue" as const,
       doctorLayout: null,
       clinicDefaultLayout: "classic-blue" as const,
+      effectiveColor: "#FFFFFF",
+      doctorColor: null,
+      clinicDefaultColor: "#FFFFFF",
     })),
     getClinicProfile().catch(() => null),
   ]);
@@ -74,7 +77,7 @@ export default async function SettingsPage() {
         doctorLayout={layoutPref.doctorLayout}
         clinicDefaultLayout={layoutPref.clinicDefaultLayout}
         previewBranding={clinicProfile || undefined}
-        initialColor={clinicProfile?.accentColor || undefined}
+        initialColor={layoutPref.effectiveColor}
       />
 
       {/* Free WebAuthn Passkeys & Self-Hosted TOTP MFA */}

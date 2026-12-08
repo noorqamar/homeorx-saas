@@ -12,6 +12,8 @@ import { buildPrescriptionPdfBaseName } from "@/lib/prescription-filename";
 export function PrintPrescriptionClient({ rx }: { rx: any }) {
   const activePreset = resolveHistoricalPrescriptionLayout({
     prescriptionLayoutId: rx.layoutId,
+    doctorLayout: rx.doctor?.prescriptionLayout,
+    clinicLayout: rx.tenant?.templatePreset,
   });
   const pdfBaseName = buildPrescriptionPdfBaseName(rx);
 

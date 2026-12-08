@@ -52,7 +52,13 @@ export async function getClinicProfile() {
     timings: tenant.timings,
     logo: tenant.logo,
     digitalSignature: tenant.digitalSignature,
-    accentColor: resolveLetterheadBackgroundColor(tenant.accentColor),
+    accentColor: resolveLetterheadBackgroundColor(
+      doctor?.prescriptionColor || tenant.accentColor
+    ),
+    doctorPrescriptionColor: doctor?.prescriptionColor
+      ? resolveLetterheadBackgroundColor(doctor.prescriptionColor)
+      : null,
+    clinicDefaultColor: resolveLetterheadBackgroundColor(tenant.accentColor),
     templatePreset: resolveDoctorDefaultLayout({
       doctorLayout: doctor?.prescriptionLayout,
       clinicLayout: tenant.templatePreset,
@@ -145,18 +151,21 @@ export async function getDoctorPrescriptionLayoutPreference(): Promise<{
   effectiveLayout: PrescriptionLayoutId;
   doctorLayout: PrescriptionLayoutId | null;
   clinicDefaultLayout: PrescriptionLayoutId;
+  effectiveColor: string;
+  doctorColor: string | null;
+  clinicDefaultColor: string;
 }> {
   const { tenantId, doctorId } = await getTenantContext();
 
   const [tenant, doctor] = await Promise.all([
     db.tenant.findUnique({
       where: { id: tenantId },
-      select: { templatePreset: true },
+      select: { templatePreset: true, accentColor: true },
     }),
     doctorId
       ? db.doctor.findFirst({
           where: { id: doctorId, tenantId },
-          select: { prescriptionLayout: true },
+          select: { prescriptionLayout: true, prescriptionColor: true },
         })
       : Promise.resolve(null),
   ]);
@@ -164,6 +173,10 @@ export async function getDoctorPrescriptionLayoutPreference(): Promise<{
   const clinicDefaultLayout = normalizePrescriptionLayout(tenant?.templatePreset);
   const doctorLayout = doctor?.prescriptionLayout
     ? normalizePrescriptionLayout(doctor.prescriptionLayout)
+    : null;
+  const clinicDefaultColor = resolveLetterheadBackgroundColor(tenant?.accentColor);
+  const doctorColor = doctor?.prescriptionColor
+    ? resolveLetterheadBackgroundColor(doctor.prescriptionColor)
     : null;
 
   return {
@@ -173,6 +186,9 @@ export async function getDoctorPrescriptionLayoutPreference(): Promise<{
     }),
     doctorLayout,
     clinicDefaultLayout,
+    effectiveColor: doctorColor || clinicDefaultColor,
+    doctorColor,
+    clinicDefaultColor,
   };
 }
 
@@ -192,6 +208,10 @@ export async function updateDoctorPrescriptionLayout(
   }
 
   const validLayout = parsed.data;
+  const hasColorUpdate = Boolean(accentColor && accentColor.trim().length > 0);
+  const safeColor = hasColorUpdate
+    ? resolveLetterheadBackgroundColor(accentColor)
+    : undefined;
 
   // Strictly scope update to the authenticated doctor within their own tenant
   const updated = await db.doctor.updateMany({
@@ -201,6 +221,7 @@ export async function updateDoctorPrescriptionLayout(
     },
     data: {
       prescriptionLayout: validLayout,
+      ...(safeColor ? { prescriptionColor: safeColor } : {}),
     },
   });
 
@@ -221,17 +242,28 @@ export async function updateDoctorPrescriptionLayout(
     });
   }
 
-  if (accentColor && accentColor.trim().length > 0) {
-    const safeColor = resolveLetterheadBackgroundColor(accentColor);
-    await db.tenant.updateMany({
-      where: {
-        id: ctx.tenantId,
+  const persistedDoctor = await db.doctor.findFirst({
+    where: {
+      id: ctx.doctorId,
+      tenantId: ctx.tenantId,
+    },
+    select: {
+      prescriptionLayout: true,
+      prescriptionColor: true,
+      tenant: {
+        select: { accentColor: true },
       },
-      data: {
-        accentColor: safeColor,
-      },
-    });
+    },
+  });
+
+  if (!persistedDoctor) {
+    throw new Error("Failed to confirm saved doctor preference.");
   }
+
+  const confirmedLayout = normalizePrescriptionLayout(persistedDoctor.prescriptionLayout);
+  const confirmedColor = resolveLetterheadBackgroundColor(
+    persistedDoctor.prescriptionColor || persistedDoctor.tenant?.accentColor
+  );
 
   await recordAuditLog({
     actorUid: ctx.actorUid,
@@ -240,7 +272,8 @@ export async function updateDoctorPrescriptionLayout(
     metadata: {
       doctorId: ctx.doctorId,
       tenantId: ctx.tenantId,
-      prescriptionLayout: validLayout,
+      prescriptionLayout: confirmedLayout,
+      ...(safeColor ? { prescriptionColor: confirmedColor } : {}),
     },
   }).catch(() => {});
 
@@ -249,11 +282,14 @@ export async function updateDoctorPrescriptionLayout(
     revalidatePath("/settings");
     revalidatePath("/prescriptions");
     revalidatePath("/prescriptions/new");
+    revalidatePath("/prescriptions/[id]", "page");
+    revalidatePath("/prescriptions/[id]/print", "page");
     revalidatePath("/dashboard");
   } catch {}
 
   return {
     success: true as const,
-    prescriptionLayout: validLayout,
+    prescriptionLayout: confirmedLayout,
+    accentColor: confirmedColor,
   };
 }

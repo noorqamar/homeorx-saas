@@ -1073,6 +1073,7 @@ export function PrescriptionFormClient({
       qualification: clinicBranding?.qualification || "",
       registrationNumber: clinicBranding?.registrationNumber || "",
       phone: clinicBranding?.phone || "",
+      prescriptionColor: clinicBranding?.accentColor || "#FFFFFF",
       role: "DOCTOR",
     },
     tenant: initialData?.tenant || {

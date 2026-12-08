@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,7 @@ interface PrescriptionLayoutSelectorProps {
   doctorLayout: PrescriptionLayoutId | null;
   clinicDefaultLayout: PrescriptionLayoutId;
   onLayoutSaved?: (layoutId: PrescriptionLayoutId) => void;
+  onColorSaved?: (hex: string) => void;
   previewBranding?: PreviewBrandingInput;
   initialColor?: string;
   onColorChange?: (hex: string) => void;
@@ -60,6 +61,7 @@ export function PrescriptionLayoutSelector({
   doctorLayout,
   clinicDefaultLayout,
   onLayoutSaved,
+  onColorSaved,
   previewBranding,
   initialColor,
   onColorChange,
@@ -86,7 +88,26 @@ export function PrescriptionLayoutSelector({
   const hasUnsavedColor = showColorColumn && selectedColor !== savedColor;
   const hasUnsavedChange = hasUnsavedLayout || hasUnsavedColor;
 
+  const hasUnsavedRef = useRef(hasUnsavedChange);
+  hasUnsavedRef.current = hasUnsavedChange;
+
+  useEffect(() => {
+    setSavedDoctorLayout(doctorLayout);
+    if (!hasUnsavedRef.current) {
+      setSelectedLayout(initialLayout);
+    }
+  }, [initialLayout, doctorLayout]);
+
+  useEffect(() => {
+    const resolved = resolveLetterheadBackgroundColor(initialColor || previewBranding?.accentColor);
+    setSavedColor(resolved);
+    if (!hasUnsavedRef.current) {
+      setSelectedColor(resolved);
+    }
+  }, [initialColor, previewBranding?.accentColor]);
+
   const handleSave = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     setStatus(null);
     try {
@@ -96,8 +117,11 @@ export function PrescriptionLayoutSelector({
         showColorColumn ? selectedColor : undefined
       );
       setSavedDoctorLayout(res.prescriptionLayout);
-      if (showColorColumn) {
-        setSavedColor(selectedColor);
+      setSelectedLayout(res.prescriptionLayout);
+      if (res.accentColor && showColorColumn) {
+        setSavedColor(res.accentColor);
+        setSelectedColor(res.accentColor);
+        onColorSaved?.(res.accentColor);
       }
       onLayoutSaved?.(res.prescriptionLayout);
       router.refresh();
@@ -134,70 +158,70 @@ export function PrescriptionLayoutSelector({
 
   return (
     <Card className="border-indigo-200 shadow-sm">
-      <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
+      <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="min-w-0">
           <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <LayoutTemplate className="h-4.5 w-4.5 text-indigo-600" />
+            <LayoutTemplate className="h-4.5 w-4.5 text-indigo-600 shrink-0" />
             <span>Prescription Layout &amp; Background Color</span>
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="mt-0.5">
             Select a layout and letterhead color below. Preview updates live and saves permanently for your prescriptions.
           </CardDescription>
         </div>
 
-        <Badge variant="default" className="text-[11px] bg-indigo-50 text-indigo-800 border-indigo-200 shrink-0 w-fit">
-          {savedDoctorLayout
-            ? "Doctor Preference Active"
-            : `Clinic Default (Layout ${
-                PRESCRIPTION_LAYOUTS.find((l) => l.id === clinicDefaultLayout)?.number ?? 1
-              })`}
-        </Badge>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        {/* Compact 1-Line Layout Bar + Save Action */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {PRESCRIPTION_LAYOUTS.map((layout) => {
-              const isSelected = selectedLayout === layout.id;
-              return (
-                <button
-                  key={layout.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLayout(layout.id);
-                    setStatus(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-                  }`}
-                  title={layout.subtitle}
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full border border-white/60 shrink-0"
-                    style={{ backgroundColor: layout.swatchPrimary }}
-                  />
-                  <span>
-                    {layout.number}. {layout.shortName}
-                  </span>
-                  {isSelected && <Check className="h-3 w-3 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 shrink-0 w-full sm:w-auto">
+          <Badge variant="default" className="text-[11px] bg-indigo-50 text-indigo-800 border-indigo-200 shrink-0 w-fit">
+            {savedDoctorLayout
+              ? "Doctor Preference Active"
+              : `Clinic Default (Layout ${
+                  PRESCRIPTION_LAYOUTS.find((l) => l.id === clinicDefaultLayout)?.number ?? 1
+                })`}
+          </Badge>
 
           <Button
             type="button"
             size="sm"
             onClick={handleSave}
             disabled={isSaving || !hasUnsavedChange}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3.5 shrink-0"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3.5 shrink-0 shadow-xs"
           >
             <Save className="h-3.5 w-3.5 mr-1.5" />
             {isSaving ? "Saving..." : showColorColumn ? "Save Layout & Color" : "Save Layout"}
           </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {/* Compact 1-Line Layout Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+          {PRESCRIPTION_LAYOUTS.map((layout) => {
+            const isSelected = selectedLayout === layout.id;
+            return (
+              <button
+                key={layout.id}
+                type="button"
+                onClick={() => {
+                  setSelectedLayout(layout.id);
+                  setStatus(null);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                  isSelected
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                }`}
+                title={layout.subtitle}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full border border-white/60 shrink-0"
+                  style={{ backgroundColor: layout.swatchPrimary }}
+                />
+                <span>
+                  {layout.number}. {layout.shortName}
+                </span>
+                {isSelected && <Check className="h-3 w-3 shrink-0" />}
+              </button>
+            );
+          })}
         </div>
 
         {status && (

@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { MedicineBottle } from "../medicine-bottle";
+import { getPrescriptionThemeTokens } from "../theme-tokens";
 import { PrescriptionVerificationBadge } from "../qr-code";
 import {
   BilingualTextLine,
@@ -50,6 +51,7 @@ export function ElegantGreenLayout({
 }: LayoutProps) {
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 88);
+  const tokens = getPrescriptionThemeTokens("elegant-green");
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -75,7 +77,7 @@ export function ElegantGreenLayout({
                 <div className="flex items-center justify-between gap-4 relative z-10">
                   <div className="flex items-center gap-3.5 min-w-0">
                     {clinicTheme.logoUrl && (
-                      <div className="bg-white/95 rounded-xl p-1.5 shrink-0 shadow-sm">
+                      <div className={tokens.logoContainerClass}>
                         <img
                           src={clinicTheme.logoUrl}
                           alt={`${clinicTheme.clinicName} Logo`}
@@ -482,6 +484,7 @@ export function ModernPurpleLayout({
 }: LayoutProps) {
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 82);
+  const tokens = getPrescriptionThemeTokens("modern-purple");
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -505,12 +508,14 @@ export function ModernPurpleLayout({
               <div className="flex items-stretch justify-between gap-3 pb-3 border-b-2 border-violet-200">
                 <div className="flex items-center gap-3 border-l-4 border-violet-700 pl-3 min-w-0 flex-1">
                   {clinicTheme.logoUrl && (
-                    <img
-                      src={clinicTheme.logoUrl}
-                      alt={`${clinicTheme.clinicName} Logo`}
-                      style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
-                      className="object-contain shrink-0"
-                    />
+                    <div className={tokens.logoContainerClass}>
+                      <img
+                        src={clinicTheme.logoUrl}
+                        alt={`${clinicTheme.clinicName} Logo`}
+                        style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
+                        className="object-contain shrink-0"
+                      />
+                    </div>
                   )}
                   <div className="min-w-0">
                     <h1
@@ -877,6 +882,7 @@ export function LuxuryGoldLayout({
 }: LayoutProps) {
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 78);
+  const tokens = getPrescriptionThemeTokens("luxury-gold");
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -919,12 +925,14 @@ export function LuxuryGoldLayout({
 
                   <div className="flex flex-col items-center shrink-0 px-2">
                     {clinicTheme.logoUrl && (
-                      <img
-                        src={clinicTheme.logoUrl}
-                        alt={`${clinicTheme.clinicName} Logo`}
-                        style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
-                        className="object-contain mb-1"
-                      />
+                      <div className={tokens.logoContainerClass}>
+                        <img
+                          src={clinicTheme.logoUrl}
+                          alt={`${clinicTheme.clinicName} Logo`}
+                          style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
+                          className="object-contain"
+                        />
+                      </div>
                     )}
                     <h1
                       dir="auto"
@@ -1271,6 +1279,7 @@ export function MinimalBwLayout({
 }: LayoutProps) {
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 74);
+  const tokens = getPrescriptionThemeTokens("minimal-bw");
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -1294,12 +1303,14 @@ export function MinimalBwLayout({
               <div className="border-b-2 border-black pb-2.5 flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   {clinicTheme.logoUrl && (
-                    <img
-                      src={clinicTheme.logoUrl}
-                      alt={`${clinicTheme.clinicName} Logo`}
-                      style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
-                      className="object-contain shrink-0 grayscale contrast-125"
-                    />
+                    <div className={tokens.logoContainerClass}>
+                      <img
+                        src={clinicTheme.logoUrl}
+                        alt={`${clinicTheme.clinicName} Logo`}
+                        style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
+                        className="object-contain shrink-0"
+                      />
+                    </div>
                   )}
                   <div className="min-w-0">
                     <h1

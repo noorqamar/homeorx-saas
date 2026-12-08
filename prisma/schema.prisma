@@ -92,6 +92,7 @@ model Doctor {
   rejectionReason    String?
   active             Boolean  @default(false)
   prescriptionLayout String?  // Doctor-specific preferred prescription layout ID
+  prescriptionColor  String?  // Doctor-specific preferred prescription background color hex
   tokenVersion       Int      @default(1) // Incremented on suspension, role change, or revocation
   revokedAt          DateTime? // Any session issued prior to revokedAt is rejected
   loginDisabledUntil DateTime? // Temporary login lock timestamp

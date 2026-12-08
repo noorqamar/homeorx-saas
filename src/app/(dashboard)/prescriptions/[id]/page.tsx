@@ -48,6 +48,8 @@ export default async function PrescriptionDetailPage({
 
   const preset = resolveHistoricalPrescriptionLayout({
     prescriptionLayoutId: rx.layoutId,
+    doctorLayout: rx.doctor?.prescriptionLayout,
+    clinicLayout: rx.tenant?.templatePreset,
   });
   const savedDefaultLayout = resolveDoctorDefaultLayout({
     doctorLayout: rx.doctor?.prescriptionLayout,
