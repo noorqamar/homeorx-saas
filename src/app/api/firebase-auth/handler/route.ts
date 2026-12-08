@@ -1,35 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { injectOAuthPopupLifecycleScript } from "@/lib/auth-flow";
 
 const UPSTREAM_HANDLER_URL = "https://homeorx-4d877.firebaseapp.com/__/auth/handler";
-
-const LIFECYCLE_CLOSE_SCRIPT = `<script nonce="firebase-auth-helper">
-(function () {
-  try {
-    if (typeof BroadcastChannel !== "undefined") {
-      var ch = new BroadcastChannel("homeorx_oauth_lifecycle");
-      ch.onmessage = function (ev) {
-        if (ev && ev.data && (ev.data.type === "AUTH_COMPLETE" || ev.data.type === "AUTH_ABORT")) {
-          try { ch.close(); } catch (e) {}
-          try { window.close(); } catch (e) {}
-        }
-      };
-    }
-  } catch (e) {}
-})();
-</script>`;
-
-export function injectOAuthPopupLifecycleScript(html: string): string {
-  if (!html.includes("fireauth.oauthhelper.widget.initialize")) {
-    return html;
-  }
-  if (html.includes("homeorx_oauth_lifecycle")) {
-    return html;
-  }
-  if (html.includes("</body>")) {
-    return html.replace("</body>", `${LIFECYCLE_CLOSE_SCRIPT}\n</body>`);
-  }
-  return `${html}\n${LIFECYCLE_CLOSE_SCRIPT}`;
-}
 
 async function proxyAuthHandler(request: NextRequest) {
   const upstreamUrl = `${UPSTREAM_HANDLER_URL}${request.nextUrl.search}`;

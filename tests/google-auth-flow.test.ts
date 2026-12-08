@@ -4,6 +4,7 @@ import {
   clearAuthDiagnostics,
   getAuthStageLabel,
   getRecentAuthDiagnostics,
+  injectOAuthPopupLifecycleScript,
   isAuthCancelledErrorCode,
   isPopupFallbackErrorCode,
   recordAuthDiagnostic,
@@ -14,7 +15,6 @@ import {
   createCoopSafePopupProxy,
   formatFirebaseAuthError,
 } from "../src/lib/firebase";
-import { injectOAuthPopupLifecycleScript } from "../src/app/__/auth/handler/route";
 
 let passed = 0;
 

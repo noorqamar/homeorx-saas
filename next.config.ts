@@ -67,6 +67,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/__/auth/handler",
+        destination: "/api/firebase-auth/handler",
+      },
+      {
         source: "/__/auth/:path*",
         destination: "https://homeorx-4d877.firebaseapp.com/__/auth/:path*",
       },
@@ -80,7 +84,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Exclude Firebase Auth helper proxy routes from app CSP / X-Frame-Options so /__/auth/handler and /__/auth/iframe run cleanly
-        source: "/((?!__/auth/|__/firebase/).*)",
+        source: "/((?!__/auth/|__/firebase/|api/firebase-auth/).*)",
         headers: securityHeaders,
       },
       {
