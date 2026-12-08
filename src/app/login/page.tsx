@@ -487,6 +487,8 @@ export default function LoginPage() {
 
     try {
       const outcome = await signInWithGoogleSmart(intendedDestination);
+      // If user clicked Cancel while popup was open, ignore late resolution
+      if (!authInFlightRef.current) return;
       if (outcome.transport === "redirect") {
         setAuthMethod("google-redirect");
         recordAuthDiagnostic({
@@ -546,6 +548,13 @@ export default function LoginPage() {
         )
       );
     }
+  };
+
+  const handleCancelGoogleSignIn = () => {
+    authInFlightRef.current = false;
+    sessionExchangedRef.current = false;
+    setAuthStage("IDLE");
+    setError(null);
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
@@ -983,6 +992,18 @@ export default function LoginPage() {
                   </span>
                   <ShieldCheck className="h-4 w-4 text-[#1E50DE] ml-auto" />
                 </button>
+                {isGoogleLoading && authStage === "AUTHENTICATING" && (
+                  <div className="flex items-center justify-between px-1 pt-0.5 text-[11px] text-slate-500">
+                    <span>Complete sign-in in the Google window.</span>
+                    <button
+                      type="button"
+                      onClick={handleCancelGoogleSignIn}
+                      className="font-semibold text-slate-700 hover:text-rose-600 underline cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* OR Divider */}

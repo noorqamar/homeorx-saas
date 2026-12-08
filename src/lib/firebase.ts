@@ -262,6 +262,28 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
+export function createCoopSafePopupProxy(win: Window): Window {
+  try {
+    return new Proxy(win, {
+      get(target, prop) {
+        if (prop === "closed") {
+          // Chromium's COOP: same-origin on accounts.google.com severs WindowProxy,
+          // causing win.closed to read true immediately while the popup is still open
+          // and triggering Firebase's false 8s auth/popup-closed-by-user cancellation.
+          return false;
+        }
+        const value = Reflect.get(target, prop, target);
+        if (typeof value === "function") {
+          return value.bind(target);
+        }
+        return value;
+      },
+    });
+  } catch {
+    return win;
+  }
+}
+
 function closePopupWindowSafely(popupWin: Window | null): boolean {
   if (!popupWin) return true;
   try {
@@ -305,6 +327,7 @@ export async function signInWithGoogleSmart(
       const win = originalWindowOpen(...args);
       if (win && !capturedPopup) {
         capturedPopup = win;
+        return createCoopSafePopupProxy(win);
       }
       return win;
     }) as typeof window.open;

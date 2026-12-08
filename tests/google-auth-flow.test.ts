@@ -9,7 +9,10 @@ import {
   sanitizePostLoginPath,
   withAuthTimeout,
 } from "../src/lib/auth-flow";
-import { formatFirebaseAuthError } from "../src/lib/firebase";
+import {
+  createCoopSafePopupProxy,
+  formatFirebaseAuthError,
+} from "../src/lib/firebase";
 
 let passed = 0;
 
@@ -114,6 +117,27 @@ async function main() {
     assert.ok(!serialized.includes("idToken"));
     assert.ok(!serialized.includes("password"));
     assert.ok(!serialized.includes("refreshToken"));
+  });
+
+  await runTest("8. COOP-safe popup proxy prevents false 8s cancellation while preserving close/focus", () => {
+    let closedCalled = false;
+    let focusedCalled = false;
+    const mockCoopSeveredWin = {
+      closed: true, // Chromium sets this to true when accounts.google.com sends COOP: same-origin
+      close() {
+        closedCalled = true;
+      },
+      focus() {
+        focusedCalled = true;
+      },
+    } as unknown as Window;
+
+    const proxyWin = createCoopSafePopupProxy(mockCoopSeveredWin);
+    assert.equal(proxyWin.closed, false);
+    proxyWin.focus();
+    proxyWin.close();
+    assert.equal(focusedCalled, true);
+    assert.equal(closedCalled, true);
   });
 
   console.log(`\n🎉 All ${passed} Google Auth Flow & Reliability tests passed!`);
