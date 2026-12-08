@@ -56,6 +56,7 @@ export interface NormalizedPrescriptionData {
   doctor: any;
   patient: any;
   isDemo: boolean;
+  isBlankPreview: boolean;
   clinicTheme: NormalizedClinicTheme;
   allItems: any[];
   pages: any[][];
@@ -116,10 +117,112 @@ export function splitClinicTitleLines(
   return { primary: clean, secondary: null };
 }
 
+export interface BlankPreviewBranding {
+  name?: string | null;
+  qualification?: string | null;
+  registrationNumber?: string | null;
+  clinicName?: string | null;
+  subClinicName?: string | null;
+  tagline?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  timings?: string | null;
+  logo?: string | null;
+  digitalSignature?: string | null;
+  prescriptionFooter?: string | null;
+  accentColor?: string | null;
+  clinicNameFontSize?: number | null;
+  clinicNameFontStyle?: string | null;
+  subClinicNameFontSize?: number | null;
+  subClinicNameFontStyle?: string | null;
+  taglineFontSize?: number | null;
+  taglineFontStyle?: string | null;
+  doctorNameFontSize?: number | null;
+  doctorNameFontStyle?: string | null;
+  monogramSize?: number | null;
+  showQrCode?: boolean | null;
+  templatePreset?: string | null;
+}
+
+/**
+ * Single reusable blank prescription preview model for Layout Settings.
+ * Contains ONLY fixed clinic identity from the authenticated doctor's profile
+ * and zero patient, remedy, or clinical values.
+ */
+export function buildBlankPrescriptionPreview(branding?: BlankPreviewBranding | null) {
+  return {
+    id: "blank-preview",
+    isBlankPreview: true,
+    prescriptionNumber: "",
+    prescriptionDate: null,
+    chiefComplaint: "",
+    symptoms: "",
+    clinicalNotes: "",
+    generalInstructions: "",
+    aggravatingFactors: [],
+    relievingFactors: [],
+    investigations: [],
+    items: [
+      {
+        id: "blank-item-1",
+        isBlank: true,
+        medicineName: "",
+        potency: "",
+        form: "",
+        dose: "",
+        frequency: "",
+        duration: "",
+        instructions: "",
+      },
+    ],
+    patient: {
+      name: "",
+      age: null,
+      gender: "",
+      phone: "",
+      whatsapp: "",
+      patientNumber: "",
+    },
+    doctor: {
+      name: branding?.name || "",
+      qualification: branding?.qualification || "",
+      registrationNumber: branding?.registrationNumber || "",
+      digitalSignature: branding?.digitalSignature || null,
+      doctorNameFontSize: branding?.doctorNameFontSize,
+      doctorNameFontStyle: branding?.doctorNameFontStyle,
+    },
+    tenant: {
+      name: branding?.clinicName || "",
+      clinicName: branding?.clinicName || "",
+      subClinicName: branding?.subClinicName || null,
+      tagline: branding?.tagline || "",
+      address: branding?.address || "",
+      phone: branding?.phone || "",
+      timings: branding?.timings || "",
+      logo: branding?.logo || null,
+      digitalSignature: branding?.digitalSignature || null,
+      prescriptionFooter: branding?.prescriptionFooter || null,
+      accentColor: branding?.accentColor || "#ffffff",
+      clinicNameFontSize: branding?.clinicNameFontSize,
+      clinicNameFontStyle: branding?.clinicNameFontStyle,
+      subClinicNameFontSize: branding?.subClinicNameFontSize,
+      subClinicNameFontStyle: branding?.subClinicNameFontStyle,
+      taglineFontSize: branding?.taglineFontSize,
+      taglineFontStyle: branding?.taglineFontStyle,
+      doctorNameFontSize: branding?.doctorNameFontSize,
+      doctorNameFontStyle: branding?.doctorNameFontStyle,
+      monogramSize: branding?.monogramSize,
+      showQrCode: branding?.showQrCode ?? true,
+      templatePreset: branding?.templatePreset,
+    },
+  };
+}
+
 export function normalizePrescriptionData(rx: any): NormalizedPrescriptionData {
   const tenant = rx.tenant || {};
   const doctor = rx.doctor || {};
   const patient = rx.patient || {};
+  const isBlankPreview = Boolean(rx?.isBlankPreview);
 
   const isDemo =
     tenant.accountStatus === "demo" ||
@@ -183,8 +286,23 @@ export function normalizePrescriptionData(rx: any): NormalizedPrescriptionData {
       : clampSubClinicFontSize(Math.round(clinicNameFontSize * 0.68)),
   };
 
-  const allItems: any[] =
-    Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : [];
+  const allItems: any[] = isBlankPreview
+    ? [
+        {
+          id: "blank-item-1",
+          isBlank: true,
+          medicineName: "",
+          potency: "",
+          form: "",
+          dose: "",
+          frequency: "",
+          duration: "",
+          instructions: "",
+        },
+      ]
+    : Array.isArray(rx.items) && rx.items.length > 0
+    ? rx.items
+    : [];
 
   const PAGE_1_CAPACITY = 5;
   const PAGE_N_CAPACITY = 6;
@@ -249,21 +367,22 @@ export function normalizePrescriptionData(rx: any): NormalizedPrescriptionData {
     doctor,
     patient,
     isDemo,
+    isBlankPreview,
     clinicTheme,
     allItems,
     pages,
-    complaintLines,
-    symptomLines,
-    clinicalNotesText,
-    rawAdvice,
-    aggravatingFactors,
-    relievingFactors,
-    investigations,
-    formattedDate: formatDate(rx.prescriptionDate),
-    patientName: patient.name || "—",
-    patientAgeGender: `${agePart} / ${genderPart}`,
-    patientPhone: patient.phone || patient.whatsapp || "—",
-    patientMrNumber: patient.patientNumber || "",
+    complaintLines: isBlankPreview ? [] : complaintLines,
+    symptomLines: isBlankPreview ? [] : symptomLines,
+    clinicalNotesText: isBlankPreview ? "" : clinicalNotesText,
+    rawAdvice: isBlankPreview ? [] : rawAdvice,
+    aggravatingFactors: isBlankPreview ? [] : aggravatingFactors,
+    relievingFactors: isBlankPreview ? [] : relievingFactors,
+    investigations: isBlankPreview ? [] : investigations,
+    formattedDate: isBlankPreview ? "__________________" : formatDate(rx.prescriptionDate),
+    patientName: isBlankPreview ? "__________________" : patient.name || "—",
+    patientAgeGender: isBlankPreview ? "__________________" : `${agePart} / ${genderPart}`,
+    patientPhone: isBlankPreview ? "__________________" : patient.phone || patient.whatsapp || "—",
+    patientMrNumber: isBlankPreview ? "__________________" : patient.patientNumber || "",
   };
 }
 

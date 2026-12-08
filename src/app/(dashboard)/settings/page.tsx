@@ -1,5 +1,5 @@
 import { getPrescriptionOptions } from "@/app/actions/medicines";
-import { getDoctorPrescriptionLayoutPreference } from "@/app/actions/clinic";
+import { getClinicProfile, getDoctorPrescriptionLayoutPreference } from "@/app/actions/clinic";
 import { getTenantContext } from "@/lib/tenant";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +18,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [options, tenant, layoutPref] = await Promise.all([
+  const [options, tenant, layoutPref, clinicProfile] = await Promise.all([
     getPrescriptionOptions(),
     getTenantContext(),
     getDoctorPrescriptionLayoutPreference().catch(() => ({
@@ -26,6 +26,7 @@ export default async function SettingsPage() {
       doctorLayout: null,
       clinicDefaultLayout: "classic-blue" as const,
     })),
+    getClinicProfile().catch(() => null),
   ]);
 
   return (
@@ -72,6 +73,8 @@ export default async function SettingsPage() {
         initialLayout={layoutPref.effectiveLayout}
         doctorLayout={layoutPref.doctorLayout}
         clinicDefaultLayout={layoutPref.clinicDefaultLayout}
+        previewBranding={clinicProfile || undefined}
+        initialColor={clinicProfile?.accentColor || undefined}
       />
 
       {/* Free WebAuthn Passkeys & Self-Hosted TOTP MFA */}

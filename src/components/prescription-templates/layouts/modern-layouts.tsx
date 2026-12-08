@@ -60,6 +60,7 @@ export function ElegantGreenLayout({
         return (
           <div
             key={pageIdx}
+            style={{ backgroundColor: clinicTheme.accentColor }}
             className={getPageContainerClass(
               fixedA4,
               "bg-white border border-emerald-200 text-slate-900 font-sans"
@@ -188,7 +189,12 @@ export function ElegantGreenLayout({
                       <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-800 block">
                         Chief Complaints
                       </span>
-                      {data.complaintLines.length > 0 ? (
+                      {data.isBlankPreview ? (
+                        <div className="mt-1 space-y-1.5">
+                          <div className="border-b border-dashed border-slate-300 h-3" />
+                          <div className="border-b border-dashed border-slate-300 h-3 w-4/5" />
+                        </div>
+                      ) : data.complaintLines.length > 0 ? (
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
                           {data.complaintLines.map((line, i) => (
                             <span key={i} className="inline-flex items-center gap-1 font-medium text-slate-800">
@@ -226,9 +232,13 @@ export function ElegantGreenLayout({
                         <TrendingUp className="h-2.5 w-2.5" /> Aggravating Factors
                       </span>
                       <p className="text-slate-700 mt-0.5">
-                        {data.aggravatingFactors.length > 0
-                          ? data.aggravatingFactors.map((f) => f.name).join(", ")
-                          : "—"}
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-300 w-24 align-bottom">&nbsp;</span>
+                        ) : data.aggravatingFactors.length > 0 ? (
+                          data.aggravatingFactors.map((f) => f.name).join(", ")
+                        ) : (
+                          "—"
+                        )}
                       </p>
                     </div>
                     <div className="pt-1 border-t border-emerald-200/60">
@@ -236,9 +246,13 @@ export function ElegantGreenLayout({
                         <CheckCircle2 className="h-2.5 w-2.5" /> Relieving Factors
                       </span>
                       <p className="text-slate-700 mt-0.5">
-                        {data.relievingFactors.length > 0
-                          ? data.relievingFactors.map((f) => f.name).join(", ")
-                          : "—"}
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-300 w-24 align-bottom">&nbsp;</span>
+                        ) : data.relievingFactors.length > 0 ? (
+                          data.relievingFactors.map((f) => f.name).join(", ")
+                        ) : (
+                          "—"
+                        )}
                       </p>
                     </div>
                   </div>
@@ -252,16 +266,52 @@ export function ElegantGreenLayout({
                     <span className="font-serif text-base text-emerald-200">℞</span>
                     <span>Homeopathic Prescription</span>
                   </span>
-                  <span className="text-[9.5px] font-normal text-emerald-100 normal-case">
-                    {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
-                  </span>
+                  {!data.isBlankPreview && (
+                    <span className="text-[9.5px] font-normal text-emerald-100 normal-case">
+                      {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
+                    </span>
+                  )}
                 </div>
 
                 <div className="divide-y divide-emerald-100 p-3 space-y-2 flex-1">
                   {pageItems.map((item: any, idx: number) => {
+                    const num = pageOffset + idx + 1;
+                    if (item.isBlank || data.isBlankPreview) {
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex items-center justify-between gap-3 break-inside-avoid ${
+                            idx > 0 ? "pt-2" : ""
+                          }`}
+                        >
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-md bg-emerald-100 text-emerald-900 font-bold text-[10px] shrink-0">
+                                {num}
+                              </span>
+                              <span className="inline-block border-b border-dashed border-slate-300 w-44 h-4" />
+                              <span className="inline-block border-b border-dashed border-slate-300 w-14 h-4" />
+                            </div>
+                            <div className="pl-7 text-[10.5px] text-slate-700 flex flex-wrap gap-x-4 gap-y-0.5">
+                              <span>
+                                <strong className="text-emerald-900">Dose:</strong>{" "}
+                                <span className="inline-block border-b border-dashed border-slate-300 w-24">&nbsp;</span>
+                              </span>
+                              <span>
+                                <strong className="text-emerald-900">Freq:</strong>{" "}
+                                <span className="inline-block border-b border-dashed border-slate-300 w-24">&nbsp;</span>
+                              </span>
+                            </div>
+                            <p className="pl-7 text-[9.5px] text-slate-600">
+                              Advice:{" "}
+                              <span className="inline-block border-b border-dashed border-slate-300 w-52">&nbsp;</span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
                     const dose = parseBilingual(item.dose);
                     const freq = parseBilingual(item.frequency);
-                    const num = pageOffset + idx + 1;
                     return (
                       <div
                         key={idx}
@@ -318,7 +368,26 @@ export function ElegantGreenLayout({
               </div>
 
               {/* Investigations & Clinical Advice */}
-              {isFirstPage && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
+              {isFirstPage && data.isBlankPreview && (
+                <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
+                  <div className="col-span-5 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1 mb-1">
+                      <FlaskConical className="h-3 w-3" /> Recommended Investigations
+                    </span>
+                    <div className="border-b border-dashed border-slate-300 h-3" />
+                  </div>
+                  <div className="col-span-7 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-900 block mb-1">
+                      Clinical Advice &amp; Instructions
+                    </span>
+                    <div className="space-y-1">
+                      <div className="border-b border-dashed border-slate-300 h-3" />
+                      <div className="border-b border-dashed border-slate-300 h-3 w-4/5" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              {isFirstPage && !data.isBlankPreview && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
                 <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
                   {data.investigations.length > 0 && (
                     <div
@@ -423,6 +492,7 @@ export function ModernPurpleLayout({
         return (
           <div
             key={pageIdx}
+            style={{ backgroundColor: clinicTheme.accentColor }}
             className={getPageContainerClass(
               fixedA4,
               "bg-white border border-violet-200 text-slate-900 font-sans"
@@ -541,7 +611,9 @@ export function ModernPurpleLayout({
                     <div className="col-span-7 space-y-1">
                       <div>
                         <span className="font-bold text-slate-700">Chief Complaints: </span>
-                        {data.complaintLines.length > 0 ? (
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-300 w-44 align-bottom">&nbsp;</span>
+                        ) : data.complaintLines.length > 0 ? (
                           <span className="text-slate-900 font-medium">
                             {data.complaintLines.map((c, idx) => (
                               <React.Fragment key={idx}>
@@ -571,17 +643,25 @@ export function ModernPurpleLayout({
                       <div>
                         <span className="font-bold text-rose-700">Aggravating: </span>
                         <span className="text-slate-700">
-                          {data.aggravatingFactors.length > 0
-                            ? data.aggravatingFactors.map((f) => f.name).join(", ")
-                            : "—"}
+                          {data.isBlankPreview ? (
+                            <span className="inline-block border-b border-dashed border-slate-300 w-24 align-bottom">&nbsp;</span>
+                          ) : data.aggravatingFactors.length > 0 ? (
+                            data.aggravatingFactors.map((f) => f.name).join(", ")
+                          ) : (
+                            "—"
+                          )}
                         </span>
                       </div>
                       <div>
                         <span className="font-bold text-emerald-700">Relieving: </span>
                         <span className="text-slate-700">
-                          {data.relievingFactors.length > 0
-                            ? data.relievingFactors.map((f) => f.name).join(", ")
-                            : "—"}
+                          {data.isBlankPreview ? (
+                            <span className="inline-block border-b border-dashed border-slate-300 w-24 align-bottom">&nbsp;</span>
+                          ) : data.relievingFactors.length > 0 ? (
+                            data.relievingFactors.map((f) => f.name).join(", ")
+                          ) : (
+                            "—"
+                          )}
                         </span>
                       </div>
                     </div>
@@ -598,16 +678,45 @@ export function ModernPurpleLayout({
                     </span>
                     Prescribed Remedies
                   </span>
-                  <span className="text-[9.5px] font-semibold text-violet-700">
-                    {allItems.length} {allItems.length === 1 ? "Medicine" : "Medicines"}
-                  </span>
+                  {!data.isBlankPreview && (
+                    <span className="text-[9.5px] font-semibold text-violet-700">
+                      {allItems.length} {allItems.length === 1 ? "Medicine" : "Medicines"}
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-2">
                   {pageItems.map((item: any, idx: number) => {
+                    const num = pageOffset + idx + 1;
+                    if (item.isBlank || data.isBlankPreview) {
+                      return (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-3 break-inside-avoid"
+                        >
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-extrabold text-violet-700">#{num}</span>
+                              <span className="inline-block border-b border-dashed border-slate-300 w-44 h-4" />
+                              <span className="inline-block border-b border-dashed border-slate-300 w-14 h-4" />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[9.5px] text-slate-700">
+                              <span>
+                                Dose: <span className="inline-block border-b border-dashed border-slate-300 w-20">&nbsp;</span>
+                              </span>
+                              <span>
+                                Freq: <span className="inline-block border-b border-dashed border-slate-300 w-20">&nbsp;</span>
+                              </span>
+                              <span>
+                                Duration: <span className="inline-block border-b border-dashed border-slate-300 w-16">&nbsp;</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
                     const dose = parseBilingual(item.dose);
                     const freq = parseBilingual(item.frequency);
-                    const num = pageOffset + idx + 1;
                     return (
                       <div
                         key={idx}
@@ -662,7 +771,26 @@ export function ModernPurpleLayout({
               </div>
 
               {/* Investigations & Instructions */}
-              {isFirstPage && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
+              {isFirstPage && data.isBlankPreview && (
+                <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
+                  <div className="col-span-5 rounded-xl bg-violet-50/60 border border-violet-200 p-2.5">
+                    <span className="font-bold text-violet-900 uppercase tracking-wider text-[8.5px] block mb-1">
+                      Investigations
+                    </span>
+                    <div className="border-b border-dashed border-slate-300 h-3" />
+                  </div>
+                  <div className="col-span-7 rounded-xl bg-violet-50/60 border border-violet-200 p-2.5">
+                    <span className="font-bold text-violet-900 uppercase tracking-wider text-[8.5px] block mb-1">
+                      Clinical Instructions
+                    </span>
+                    <div className="space-y-1">
+                      <div className="border-b border-dashed border-slate-300 h-3" />
+                      <div className="border-b border-dashed border-slate-300 h-3 w-4/5" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              {isFirstPage && !data.isBlankPreview && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
                 <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
                   {data.investigations.length > 0 && (
                     <div
@@ -759,6 +887,7 @@ export function LuxuryGoldLayout({
         return (
           <div
             key={pageIdx}
+            style={{ backgroundColor: clinicTheme.accentColor }}
             className={getPageContainerClass(
               fixedA4,
               "bg-[#fffdf7] border-4 border-double border-amber-700/80 text-stone-900 font-serif"
@@ -883,7 +1012,9 @@ export function LuxuryGoldLayout({
                         <strong className="text-red-950 uppercase text-[9px] tracking-wider">
                           Chief Complaints:{" "}
                         </strong>
-                        {data.complaintLines.length > 0 ? (
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-stone-300 w-44 align-bottom">&nbsp;</span>
+                        ) : data.complaintLines.length > 0 ? (
                           data.complaintLines.map((c, idx) => (
                             <React.Fragment key={idx}>
                               {idx > 0 && " • "}
@@ -915,17 +1046,25 @@ export function LuxuryGoldLayout({
                       <p>
                         <strong className="text-red-900">Aggravating: </strong>
                         <span className="text-stone-700">
-                          {data.aggravatingFactors.length > 0
-                            ? data.aggravatingFactors.map((f) => f.name).join(", ")
-                            : "—"}
+                          {data.isBlankPreview ? (
+                            <span className="inline-block border-b border-dashed border-stone-300 w-24 align-bottom">&nbsp;</span>
+                          ) : data.aggravatingFactors.length > 0 ? (
+                            data.aggravatingFactors.map((f) => f.name).join(", ")
+                          ) : (
+                            "—"
+                          )}
                         </span>
                       </p>
                       <p>
                         <strong className="text-amber-900">Relieving: </strong>
                         <span className="text-stone-700">
-                          {data.relievingFactors.length > 0
-                            ? data.relievingFactors.map((f) => f.name).join(", ")
-                            : "—"}
+                          {data.isBlankPreview ? (
+                            <span className="inline-block border-b border-dashed border-stone-300 w-24 align-bottom">&nbsp;</span>
+                          ) : data.relievingFactors.length > 0 ? (
+                            data.relievingFactors.map((f) => f.name).join(", ")
+                          ) : (
+                            "—"
+                          )}
                         </span>
                       </p>
                     </div>
@@ -940,15 +1079,45 @@ export function LuxuryGoldLayout({
                     <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                     <span>℞ PRESCRIPTION</span>
                   </span>
-                  <span className="text-[9.5px] font-sans font-normal text-amber-200">
-                    {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
-                  </span>
+                  {!data.isBlankPreview && (
+                    <span className="text-[9.5px] font-sans font-normal text-amber-200">
+                      {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
+                    </span>
+                  )}
                 </div>
                 <div className="divide-y divide-amber-200/70 p-3.5 space-y-2.5 flex-1 font-sans">
                   {pageItems.map((item: any, idx: number) => {
+                    const num = pageOffset + idx + 1;
+                    if (item.isBlank || data.isBlankPreview) {
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex items-center justify-between gap-3 break-inside-avoid ${
+                            idx > 0 ? "pt-2.5" : ""
+                          }`}
+                        >
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-bold text-amber-800">{num}.</span>
+                              <span className="inline-block border-b border-dashed border-stone-300 w-44 h-4" />
+                              <span className="inline-block border-b border-dashed border-stone-300 w-14 h-4" />
+                            </div>
+                            <p className="pl-4 text-[10.5px] text-stone-700">
+                              <strong>Dose:</strong>{" "}
+                              <span className="inline-block border-b border-dashed border-stone-300 w-24">&nbsp;</span>{" "}
+                              &nbsp;|&nbsp; <strong>Frequency:</strong>{" "}
+                              <span className="inline-block border-b border-dashed border-stone-300 w-24">&nbsp;</span>
+                            </p>
+                            <p className="pl-4 text-[9.5px] text-stone-600">
+                              Instructions:{" "}
+                              <span className="inline-block border-b border-dashed border-stone-300 w-52">&nbsp;</span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
                     const dose = parseBilingual(item.dose);
                     const freq = parseBilingual(item.frequency);
-                    const num = pageOffset + idx + 1;
                     return (
                       <div
                         key={idx}
@@ -999,7 +1168,26 @@ export function LuxuryGoldLayout({
               </div>
 
               {/* Investigations & Instructions */}
-              {isFirstPage && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
+              {isFirstPage && data.isBlankPreview && (
+                <div className="grid grid-cols-12 gap-2.5 text-[9.5px] font-sans">
+                  <div className="col-span-5 border border-amber-400/70 rounded-lg bg-white/80 p-2">
+                    <span className="font-bold text-red-950 uppercase text-[8.5px] block mb-1">
+                      Investigations
+                    </span>
+                    <div className="border-b border-dashed border-stone-300 h-3" />
+                  </div>
+                  <div className="col-span-7 border border-amber-400/70 rounded-lg bg-white/80 p-2">
+                    <span className="font-bold text-red-950 uppercase text-[8.5px] block mb-1">
+                      Clinical Instructions
+                    </span>
+                    <div className="space-y-1">
+                      <div className="border-b border-dashed border-stone-300 h-3" />
+                      <div className="border-b border-dashed border-stone-300 h-3 w-4/5" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              {isFirstPage && !data.isBlankPreview && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
                 <div className="grid grid-cols-12 gap-2.5 text-[9.5px] font-sans">
                   {data.investigations.length > 0 && (
                     <div
@@ -1093,6 +1281,7 @@ export function MinimalBwLayout({
         return (
           <div
             key={pageIdx}
+            style={{ backgroundColor: clinicTheme.accentColor }}
             className={getPageContainerClass(
               fixedA4,
               "bg-white border border-slate-900 text-black font-sans"
@@ -1216,7 +1405,9 @@ export function MinimalBwLayout({
                         <strong className="uppercase text-[9px] tracking-wider">
                           Chief Complaints:{" "}
                         </strong>
-                        {data.complaintLines.length > 0 ? (
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-400 w-44 align-bottom">&nbsp;</span>
+                        ) : data.complaintLines.length > 0 ? (
                           data.complaintLines.map((c, idx) => (
                             <React.Fragment key={idx}>
                               {idx > 0 && " • "}
@@ -1247,15 +1438,23 @@ export function MinimalBwLayout({
                     <div className="col-span-5 border-l border-slate-300 pl-3 space-y-1 text-[9.5px]">
                       <p>
                         <strong>Aggravating (&lt;): </strong>
-                        {data.aggravatingFactors.length > 0
-                          ? data.aggravatingFactors.map((f) => f.name).join(", ")
-                          : "—"}
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-400 w-24 align-bottom">&nbsp;</span>
+                        ) : data.aggravatingFactors.length > 0 ? (
+                          data.aggravatingFactors.map((f) => f.name).join(", ")
+                        ) : (
+                          "—"
+                        )}
                       </p>
                       <p>
                         <strong>Relieving (&gt;): </strong>
-                        {data.relievingFactors.length > 0
-                          ? data.relievingFactors.map((f) => f.name).join(", ")
-                          : "—"}
+                        {data.isBlankPreview ? (
+                          <span className="inline-block border-b border-dashed border-slate-400 w-24 align-bottom">&nbsp;</span>
+                        ) : data.relievingFactors.length > 0 ? (
+                          data.relievingFactors.map((f) => f.name).join(", ")
+                        ) : (
+                          "—"
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1268,16 +1467,46 @@ export function MinimalBwLayout({
                   <span className="text-xs font-bold uppercase tracking-widest text-black">
                     ℞ PRESCRIPTION
                   </span>
-                  <span className="text-[9.5px] text-slate-700">
-                    {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
-                  </span>
+                  {!data.isBlankPreview && (
+                    <span className="text-[9.5px] text-slate-700">
+                      {allItems.length} {allItems.length === 1 ? "Remedy" : "Remedies"}
+                    </span>
+                  )}
                 </div>
 
                 <div className="divide-y divide-slate-300 space-y-2 flex-1">
                   {pageItems.map((item: any, idx: number) => {
+                    const num = pageOffset + idx + 1;
+                    if (item.isBlank || data.isBlankPreview) {
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex items-center justify-between gap-3 break-inside-avoid ${
+                            idx > 0 ? "pt-2" : ""
+                          }`}
+                        >
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-bold">{num}.</span>
+                              <span className="inline-block border-b border-dashed border-slate-400 w-44 h-4" />
+                              <span className="inline-block border-b border-dashed border-slate-400 w-14 h-4" />
+                            </div>
+                            <p className="pl-4 text-[10.5px] text-slate-900">
+                              <strong>Dose:</strong>{" "}
+                              <span className="inline-block border-b border-dashed border-slate-400 w-24">&nbsp;</span>{" "}
+                              &nbsp;|&nbsp; <strong>Freq:</strong>{" "}
+                              <span className="inline-block border-b border-dashed border-slate-400 w-24">&nbsp;</span>
+                            </p>
+                            <p className="pl-4 text-[9.5px] text-slate-700">
+                              Advice:{" "}
+                              <span className="inline-block border-b border-dashed border-slate-400 w-52">&nbsp;</span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
                     const dose = parseBilingual(item.dose);
                     const freq = parseBilingual(item.frequency);
-                    const num = pageOffset + idx + 1;
                     return (
                       <div
                         key={idx}
@@ -1328,7 +1557,26 @@ export function MinimalBwLayout({
               </div>
 
               {/* Investigations & Instructions (Zero Fill) */}
-              {isFirstPage && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
+              {isFirstPage && data.isBlankPreview && (
+                <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
+                  <div className="col-span-5 border border-slate-400 p-2">
+                    <span className="font-bold uppercase text-[8.5px] block mb-1">
+                      Investigations
+                    </span>
+                    <div className="border-b border-dashed border-slate-400 h-3" />
+                  </div>
+                  <div className="col-span-7 border border-slate-400 p-2">
+                    <span className="font-bold uppercase text-[8.5px] block mb-1">
+                      Clinical Instructions
+                    </span>
+                    <div className="space-y-1">
+                      <div className="border-b border-dashed border-slate-400 h-3" />
+                      <div className="border-b border-dashed border-slate-400 h-3 w-4/5" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              {isFirstPage && !data.isBlankPreview && (data.investigations.length > 0 || data.rawAdvice.length > 0) && (
                 <div className="grid grid-cols-12 gap-2.5 text-[9.5px]">
                   {data.investigations.length > 0 && (
                     <div

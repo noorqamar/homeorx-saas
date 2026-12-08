@@ -12,6 +12,7 @@ import {
 } from "@/components/prescription-templates/template-presets";
 import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
+import { buildBlankPrescriptionPreview } from "@/components/prescription-templates/layouts/shared";
 import {
   LETTERHEAD_COLOR_PALETTE,
   resolveLetterheadBackgroundColor,
@@ -19,29 +20,29 @@ import {
 import { updateDoctorPrescriptionLayout } from "@/app/actions/clinic";
 
 interface PreviewBrandingInput {
-  name?: string;
-  qualification?: string;
-  registrationNumber?: string;
-  clinicName?: string;
-  subClinicName?: string;
-  tagline?: string;
-  address?: string;
-  phone?: string;
-  timings?: string;
-  logo?: string;
-  digitalSignature?: string;
-  prescriptionFooter?: string;
-  accentColor?: string;
-  clinicNameFontSize?: number;
-  clinicNameFontStyle?: string;
-  subClinicNameFontSize?: number;
-  subClinicNameFontStyle?: string;
-  taglineFontSize?: number;
-  taglineFontStyle?: string;
-  doctorNameFontSize?: number;
-  doctorNameFontStyle?: string;
-  monogramSize?: number;
-  showQrCode?: boolean;
+  name?: string | null;
+  qualification?: string | null;
+  registrationNumber?: string | null;
+  clinicName?: string | null;
+  subClinicName?: string | null;
+  tagline?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  timings?: string | null;
+  logo?: string | null;
+  digitalSignature?: string | null;
+  prescriptionFooter?: string | null;
+  accentColor?: string | null;
+  clinicNameFontSize?: number | null;
+  clinicNameFontStyle?: string | null;
+  subClinicNameFontSize?: number | null;
+  subClinicNameFontStyle?: string | null;
+  taglineFontSize?: number | null;
+  taglineFontStyle?: string | null;
+  doctorNameFontSize?: number | null;
+  doctorNameFontStyle?: string | null;
+  monogramSize?: number | null;
+  showQrCode?: boolean | null;
 }
 
 interface PrescriptionLayoutSelectorProps {
@@ -121,76 +122,13 @@ export function PrescriptionLayoutSelector({
     showColorColumn ? selectedColor : previewBranding?.accentColor
   );
 
-  const samplePreviewRx = useMemo(
-    () => ({
-      id: "layout-preview",
-      prescriptionNumber: "RX-2026-0001",
-      prescriptionDate: new Date().toISOString(),
-      chiefComplaint: "Headache\nFatigue",
-      generalInstructions:
-        "تیز خوشبو سے پرہیز (الائچی، پودینہ، کچا پیاز، لہسن، کافی)\nگولیوں کو ننگے ہاتھ نہ لگائیں (ڈھکن کے ذریعے منہ میں ڈالیں)",
-      aggravatingFactors: [{ name: "Empty stomach" }],
-      relievingFactors: [{ name: "After eating" }],
-      investigations: [{ name: "CBC" }],
-      items: [
-        {
-          medicineName: "Nux Vomica",
-          potency: "30C",
-          form: "Globules / میٹھی گولیاں",
-          dose: "4 pills",
-          frequency: "Once daily (OD)",
-          duration: "7 days",
-          instructions: "After meals (30 mins after)",
-        },
-        {
-          medicineName: "Carbo Vegetabilis",
-          potency: "30C",
-          form: "Globules / میٹھی گولیاں",
-          dose: "4 pills",
-          frequency: "Once daily (OD)",
-          duration: "7 days",
-          instructions: "After meals (30 mins after)",
-        },
-      ],
-      patient: {
-        name: "Fatima",
-        age: 35,
-        gender: "Female",
-        patientNumber: "PAT-2026-0001",
-      },
-      doctor: {
-        name: previewBranding?.name || "Dr. Noor Ul Qamar",
-        qualification: previewBranding?.qualification || "D.H.M.S, R.H.M.P",
-        registrationNumber: previewBranding?.registrationNumber || "156453",
-        digitalSignature: previewBranding?.digitalSignature || null,
-        doctorNameFontSize: previewBranding?.doctorNameFontSize,
-        doctorNameFontStyle: previewBranding?.doctorNameFontStyle,
-      },
-      tenant: {
-        name: previewBranding?.clinicName || "HomeoRx Clinic",
-        clinicName: previewBranding?.clinicName || "HomeoRx Clinic",
-        subClinicName: previewBranding?.subClinicName || null,
-        tagline: previewBranding?.tagline || "Classical Homeopathic Health Care & Research",
-        address: previewBranding?.address || "Lahore, Pakistan",
-        phone: previewBranding?.phone || "0300-0000000",
-        timings: previewBranding?.timings || "Mon - Sat: 6:00 PM - 10:00 PM",
-        logo: previewBranding?.logo || null,
-        digitalSignature: previewBranding?.digitalSignature || null,
-        prescriptionFooter: previewBranding?.prescriptionFooter || null,
+  const blankPreviewRx = useMemo(
+    () =>
+      buildBlankPrescriptionPreview({
+        ...previewBranding,
         accentColor: activeBackgroundColor,
-        clinicNameFontSize: previewBranding?.clinicNameFontSize,
-        clinicNameFontStyle: previewBranding?.clinicNameFontStyle,
-        subClinicNameFontSize: previewBranding?.subClinicNameFontSize,
-        subClinicNameFontStyle: previewBranding?.subClinicNameFontStyle,
-        taglineFontSize: previewBranding?.taglineFontSize,
-        taglineFontStyle: previewBranding?.taglineFontStyle,
-        doctorNameFontSize: previewBranding?.doctorNameFontSize,
-        doctorNameFontStyle: previewBranding?.doctorNameFontStyle,
-        monogramSize: previewBranding?.monogramSize,
-        showQrCode: previewBranding?.showQrCode ?? true,
         templatePreset: selectedLayout,
-      },
-    }),
+      }),
     [previewBranding, selectedLayout, activeBackgroundColor]
   );
 
@@ -292,7 +230,7 @@ export function PrescriptionLayoutSelector({
             <div className="w-full max-w-[796px] rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
               <A4PreviewStage edgeToEdge={true} fitMobileViewport={true} zoomMode="fit-width">
                 <PrescriptionRenderer
-                  rx={samplePreviewRx}
+                  rx={blankPreviewRx}
                   preset={selectedLayout}
                   showVerification={previewBranding?.showQrCode ?? true}
                   fixedA4={true}

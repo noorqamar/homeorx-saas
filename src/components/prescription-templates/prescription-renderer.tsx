@@ -299,7 +299,9 @@ export function PrescriptionRenderer({
     Array.isArray(rx.relievingFactors) ? rx.relievingFactors : [];
   const investigations: Array<{ name: string; category?: string | null; notes?: string | null }> =
     Array.isArray(rx.investigations) ? rx.investigations : [];
+  const isBlankPreview = Boolean(rx?.isBlankPreview);
   const hasRightColumnContent =
+    isBlankPreview ||
     aggravatingFactors.length > 0 ||
     relievingFactors.length > 0 ||
     rawAdvice.length > 0 ||
@@ -589,7 +591,11 @@ export function PrescriptionRenderer({
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
                           <strong className="text-slate-900 font-bold text-xs break-words flex-1">
-                            {patient.name || "—"}
+                            {isBlankPreview ? (
+                              <span className="text-slate-300 font-normal select-none">__________________</span>
+                            ) : (
+                              patient.name || "—"
+                            )}
                           </strong>
                         </div>
 
@@ -600,7 +606,13 @@ export function PrescriptionRenderer({
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
                           <span className="text-slate-800 font-bold text-xs">
-                            {patient.age !== null && patient.age !== undefined && patient.age !== "" ? `${patient.age} Years` : "—"} / {patient.gender || "—"}
+                            {isBlankPreview ? (
+                              <span className="text-slate-300 font-normal select-none">__________________</span>
+                            ) : (
+                              <>
+                                {patient.age !== null && patient.age !== undefined && patient.age !== "" ? `${patient.age} Years` : "—"} / {patient.gender || "—"}
+                              </>
+                            )}
                           </span>
                         </div>
 
@@ -611,7 +623,11 @@ export function PrescriptionRenderer({
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
                           <span className="text-slate-800 font-bold text-xs">
-                            {formatDate(rx.prescriptionDate)}
+                            {isBlankPreview ? (
+                              <span className="text-slate-300 font-normal select-none">__________________</span>
+                            ) : (
+                              formatDate(rx.prescriptionDate)
+                            )}
                           </span>
                         </div>
 
@@ -622,7 +638,11 @@ export function PrescriptionRenderer({
                           </span>
                           <span className="text-slate-400 font-bold mr-1">:</span>
                           <span className="text-slate-900 font-mono font-bold text-xs truncate">
-                            {[patient.phone || patient.whatsapp, patient.patientNumber].filter(Boolean).join(" • ") || "—"}
+                            {isBlankPreview ? (
+                              <span className="text-slate-300 font-sans font-normal select-none">__________________</span>
+                            ) : (
+                              [patient.phone || patient.whatsapp, patient.patientNumber].filter(Boolean).join(" • ") || "—"
+                            )}
                           </span>
                         </div>
                       </div>
@@ -653,6 +673,11 @@ export function PrescriptionRenderer({
                               );
                             })}
                           </ul>
+                        ) : isBlankPreview ? (
+                          <div className="space-y-2.5 pt-1 select-none">
+                            <div className="border-b border-dashed border-slate-200 h-4" />
+                            <div className="border-b border-dashed border-slate-200 h-4" />
+                          </div>
                         ) : (
                           <p className="text-slate-400 italic text-[10.5px]">
                             No chief complaints recorded.
@@ -695,9 +720,11 @@ export function PrescriptionRenderer({
                             PRESCRIPTION
                           </span>
                         </div>
-                        <span className="text-[9.5px] text-emerald-300 font-sans normal-case tracking-normal">
-                          {allItems.length} {allItems.length === 1 ? "Remedy Prescribed" : "Remedies Prescribed"}
-                        </span>
+                        {!isBlankPreview && (
+                          <span className="text-[9.5px] text-emerald-300 font-sans normal-case tracking-normal">
+                            {allItems.length} {allItems.length === 1 ? "Remedy Prescribed" : "Remedies Prescribed"}
+                          </span>
+                        )}
                       </div>
 
                       {/* Medicine Items List (Starts immediately from top, tightly spaced) */}
@@ -705,6 +732,7 @@ export function PrescriptionRenderer({
                         pageItems.length >= 5 ? "space-y-1.5" : pageItems.length === 4 ? "space-y-2" : "space-y-2.5"
                       }`}>
                         {pageItems.map((item: any, idx: number) => {
+                          const isBlankItem = isBlankPreview || Boolean(item?.isBlank);
                           const itemDose = parseBilingual(item.dose || "Single dose orally • 5 drops");
                           const itemFreq = parseBilingual(item.frequency || "Twice daily (BD)");
                           const globalIdx = idx + 1;
@@ -722,51 +750,76 @@ export function PrescriptionRenderer({
                                     <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block leading-none mb-0.5">
                                       MEDICINE &amp; POTENCY
                                     </span>
-                                    <h3 className={fixedA4 ? "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug" : "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-[15px] sm:text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug"}>
-                                      <span className="break-words">{item.medicineName}</span>
-                                      <span className="inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md bg-blue-50 text-[#1d4ed8] border border-blue-200 font-sans font-bold text-[10.5px] leading-none">
-                                        {item.potency}
-                                      </span>
-                                    </h3>
+                                    {isBlankItem ? (
+                                      <div className="h-5 border-b border-dashed border-slate-300 w-4/5 mt-0.5" />
+                                    ) : (
+                                      <h3 className={fixedA4 ? "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug" : "flex items-baseline flex-wrap gap-x-2 gap-y-0.5 text-[15px] sm:text-base font-bold text-[#0f2d59] font-clinical-serif tracking-normal leading-snug"}>
+                                        <span className="break-words">{item.medicineName}</span>
+                                        <span className="inline-flex items-center shrink-0 px-1.5 py-0.5 rounded-md bg-blue-50 text-[#1d4ed8] border border-blue-200 font-sans font-bold text-[10.5px] leading-none">
+                                          {item.potency}
+                                        </span>
+                                      </h3>
+                                    )}
                                   </div>
                                 </div>
 
                                 <div className="space-y-0.5 text-xs pl-6.5">
                                   <div className="flex items-center gap-1.5 leading-tight">
                                     <strong className="text-slate-900 text-[10px] font-bold">DOSE:</strong>
-                                    <span className="text-slate-700 text-[10.5px] font-medium truncate">{itemDose.en}</span>
+                                    {isBlankItem ? (
+                                      <span className="text-slate-300 text-[10.5px] select-none">__________________</span>
+                                    ) : (
+                                      <span className="text-slate-700 text-[10.5px] font-medium truncate">{itemDose.en}</span>
+                                    )}
                                   </div>
                                   <div className="flex items-center gap-1.5 leading-tight">
                                     <strong className="text-slate-900 text-[10px] font-bold">FREQ:</strong>
-                                    <span className="text-slate-700 text-[10.5px] font-medium truncate">{itemFreq.en}</span>
-                                    {item.duration && (
-                                      <span className="text-[#0f2d59] text-[10px] font-semibold">
-                                        • {item.duration}
-                                      </span>
+                                    {isBlankItem ? (
+                                      <span className="text-slate-300 text-[10.5px] select-none">__________________</span>
+                                    ) : (
+                                      <>
+                                        <span className="text-slate-700 text-[10.5px] font-medium truncate">{itemFreq.en}</span>
+                                        {item.duration && (
+                                          <span className="text-[#0f2d59] text-[10px] font-semibold">
+                                            • {item.duration}
+                                          </span>
+                                        )}
+                                      </>
                                     )}
                                   </div>
-                                  {item.instructions && (
+                                  {(isBlankItem || item.instructions) && (
                                     <div className="leading-tight pt-0.5">
                                       <strong className="text-slate-900 text-[9.5px] font-bold">INSTR: </strong>
-                                      <span className="text-slate-600 italic text-[9.5px] line-clamp-1">
-                                        {item.instructions}
-                                      </span>
+                                      {isBlankItem ? (
+                                        <span className="text-slate-300 text-[9.5px] select-none">___________________________</span>
+                                      ) : (
+                                        <span className="text-slate-600 italic text-[9.5px] line-clamp-1">
+                                          {item.instructions}
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                 </div>
                               </div>
 
-                              {/* Right: Authentic Dropper Bottle Artwork with Dynamic Name */}
+                              {/* Right: Dropper Bottle Artwork (or empty slot in blank preview) */}
                               <div className={fixedA4 ? "shrink-0 flex flex-col items-center pl-2" : "shrink-0 flex flex-col items-center pl-1 sm:pl-2"}>
-                                <MedicineBottle
-                                  medicineName={item.medicineName}
-                                  abbreviation={item.medicine?.abbreviation ?? item.abbreviation ?? null}
-                                  potency={item.potency}
-                                  form={item.form}
-                                  index={idx}
-                                  size={pageItems.length >= 4 ? "xs" : pageItems.length === 3 ? "sm" : "md"}
-                                  variant={item.variant || item.bottleVariant}
-                                />
+                                {isBlankItem ? (
+                                  <div
+                                    className="h-14 w-10 rounded-lg border border-dashed border-slate-200 bg-slate-50/50"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <MedicineBottle
+                                    medicineName={item.medicineName}
+                                    abbreviation={item.medicine?.abbreviation ?? item.abbreviation ?? null}
+                                    potency={item.potency}
+                                    form={item.form}
+                                    index={idx}
+                                    size={pageItems.length >= 4 ? "xs" : pageItems.length === 3 ? "sm" : "md"}
+                                    variant={item.variant || item.bottleVariant}
+                                  />
+                                )}
                               </div>
                             </div>
                           );
@@ -778,7 +831,7 @@ export function PrescriptionRenderer({
                     {hasRightColumnContent && (
                       <div className={fixedA4 ? "col-span-5 flex flex-col gap-1.5 h-full" : "md:col-span-5 flex flex-col gap-1.5 h-full"}>
                         {/* 1. Aggravating Factors (anchored at top) */}
-                        {aggravatingFactors.length > 0 && (
+                        {(isBlankPreview || aggravatingFactors.length > 0) && (
                           <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5 shrink-0">
                             <div className="flex items-center gap-1.5 text-rose-800 font-black text-[11px] uppercase tracking-wide">
                               <div className="h-3.5 w-3.5 rounded-full bg-rose-100 flex items-center justify-center text-rose-700">
@@ -786,15 +839,19 @@ export function PrescriptionRenderer({
                               </div>
                               <span>AGGRAVATING FACTORS</span>
                             </div>
-                            <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                              {aggravatingFactors.map((factor, fIdx) => (
-                                <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
-                              ))}
-                            </ul>
+                            {isBlankPreview ? (
+                              <div className="h-4 border-b border-dashed border-slate-200 mx-1" />
+                            ) : (
+                              <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                {aggravatingFactors.map((factor, fIdx) => (
+                                  <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
                         )}
 
-                        {relievingFactors.length > 0 && (
+                        {(isBlankPreview || relievingFactors.length > 0) && (
                           <>
                             <div className="flex-[0.55] min-h-1" />
                             {/* 2. Relieving Factors (positioned slightly above center) */}
@@ -805,16 +862,20 @@ export function PrescriptionRenderer({
                                 </div>
                                 <span>RELIEVING FACTORS</span>
                               </div>
-                              <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                                {relievingFactors.map((factor, fIdx) => (
-                                  <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
-                                ))}
-                              </ul>
+                              {isBlankPreview ? (
+                                <div className="h-4 border-b border-dashed border-slate-200 mx-1" />
+                              ) : (
+                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                  {relievingFactors.map((factor, fIdx) => (
+                                    <li key={`${factor.name}-${fIdx}`}>{factor.name}</li>
+                                  ))}
+                                </ul>
+                              )}
                             </div>
                           </>
                         )}
 
-                        {investigations.length > 0 && (
+                        {(isBlankPreview || investigations.length > 0) && (
                           <>
                             <div className="flex-[1.1] min-h-1" />
                             {/* 3. Suggested Investigations (positioned above Clinical Advice with buffer) */}
@@ -823,47 +884,58 @@ export function PrescriptionRenderer({
                                 <FlaskConical className="h-3 w-3 text-blue-700" />
                                 <span>SUGGESTED INVESTIGATIONS</span>
                               </div>
-                              <ul className="text-[9px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
-                                {investigations.map((inv, iIdx) => (
-                                  <li key={`${inv.name}-${iIdx}`}>
-                                    <span>{inv.name}</span>
-                                    {inv.notes && inv.notes.trim().length > 0 && (
-                                      <span className="text-slate-500 italic"> — {inv.notes}</span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
+                              {isBlankPreview ? (
+                                <div className="h-4 border-b border-dashed border-slate-200 mx-1" />
+                              ) : (
+                                <ul className="text-[9px] text-slate-800 list-disc list-inside space-y-0.5 font-medium pl-1 leading-snug">
+                                  {investigations.map((inv, iIdx) => (
+                                    <li key={`${inv.name}-${iIdx}`}>
+                                      <span>{inv.name}</span>
+                                      {inv.notes && inv.notes.trim().length > 0 && (
+                                        <span className="text-slate-500 italic"> — {inv.notes}</span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
                             </div>
                           </>
                         )}
 
                         {/* 4. Clinical Advice & Instructions (always anchored at bottom) */}
-                        {rawAdvice.length > 0 && (
+                        {(isBlankPreview || rawAdvice.length > 0) && (
                           <div className="mt-auto pt-2 shrink-0">
                             <div className="rounded-2xl border-2 border-slate-300 bg-white p-2 shadow-xs space-y-0.5">
                               <div className="flex items-center gap-1.5 text-[#0f2d59] font-black text-[11px] uppercase tracking-wider">
                                 <ClipboardList className="h-3.5 w-3.5 text-emerald-700" />
                                 <span>CLINICAL ADVICE &amp; INSTRUCTIONS</span>
                               </div>
-                              <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-1 font-medium pl-1 leading-snug">
-                                {rawAdvice.map((a: string, aIdx: number) => {
-                                  const isUrdu = containsUrdu(a);
-                                  return (
-                                    <li
-                                      key={aIdx}
-                                      dir={isUrdu ? "rtl" : "ltr"}
-                                      style={{ unicodeBidi: "plaintext" }}
-                                      className={
-                                        isUrdu
-                                          ? "urdu-text text-right pr-1 leading-[1.95]"
-                                          : "text-left"
-                                      }
-                                    >
-                                      {a}
-                                    </li>
-                                  );
-                                })}
-                              </ul>
+                              {isBlankPreview ? (
+                                <div className="space-y-2 py-1 px-1">
+                                  <div className="h-3.5 border-b border-dashed border-slate-200" />
+                                  <div className="h-3.5 border-b border-dashed border-slate-200" />
+                                </div>
+                              ) : (
+                                <ul className="text-[9.5px] text-slate-800 list-disc list-inside space-y-1 font-medium pl-1 leading-snug">
+                                  {rawAdvice.map((a: string, aIdx: number) => {
+                                    const isUrdu = containsUrdu(a);
+                                    return (
+                                      <li
+                                        key={aIdx}
+                                        dir={isUrdu ? "rtl" : "ltr"}
+                                        style={{ unicodeBidi: "plaintext" }}
+                                        className={
+                                          isUrdu
+                                            ? "urdu-text text-right pr-1 leading-[1.95]"
+                                            : "text-left"
+                                        }
+                                      >
+                                        {a}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
                             </div>
                           </div>
                         )}
