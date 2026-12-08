@@ -72,6 +72,15 @@ import type { ClinicalLibraryOption } from "@/app/actions/clinical-libraries";
 import type { ChiefComplaintOption } from "@/lib/complaint-search";
 import { containsUrdu } from "@/lib/urdu-text";
 import {
+  createUniqueDraftId,
+  listDoctorDraftSummaries,
+  loadPrescriptionDraft,
+  removePrescriptionDraft,
+  savePrescriptionDraft,
+  type DraftDoctorScope,
+  type PrescriptionDraftSummary,
+} from "@/lib/prescription-draft";
+import {
   searchPatients,
   getPatientById,
   findDuplicatePatientByPhone,
@@ -169,6 +178,8 @@ export function PrescriptionFormClient({
   initialData,
   isEditMode = false,
   clinicBranding,
+  initialDraftId = null,
+  doctorScope,
 }: {
   preloadedOptions: {
     potencies: string[];
@@ -187,11 +198,18 @@ export function PrescriptionFormClient({
   initialData?: any;
   isEditMode?: boolean;
   clinicBranding?: any;
+  initialDraftId?: string | null;
+  doctorScope?: DraftDoctorScope;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const preselectedPatientId = searchParams.get("patientId");
   const duplicateFromId = searchParams.get("duplicateFrom");
+  const urlDraftId = searchParams.get("draftId") ?? initialDraftId;
+  const resolvedScope: DraftDoctorScope = doctorScope ?? {
+    tenantId: clinicBranding?.clinicId || "default-tenant",
+    doctorId: clinicBranding?.doctorId || "default-doctor",
+  };
 
   // Suggestion list & active autocomplete wrapper refs
   const suggestionsListRef = useRef<HTMLDivElement>(null);
@@ -336,108 +354,240 @@ export function PrescriptionFormClient({
   const [error, setError] = useState<string | null>(null);
   const [savedPrescription, setSavedPrescription] = useState<any>(null);
 
-  // Automatic Draft Persistence across Page Refresh
-  const draftStorageKey =
-    isEditMode && initialData?.id
-      ? `homeorx_rx_draft_edit_${initialData.id}`
-      : "homeorx_rx_draft_new";
+  // Doctor- & Draft-ID-Isolated Persistence across Page Refresh
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(
+    isEditMode ? null : urlDraftId || null
+  );
+  const [previousDrafts, setPreviousDrafts] = useState<PrescriptionDraftSummary[]>([]);
+  const [dismissedDraftBanner, setDismissedDraftBanner] = useState(false);
   const [isDraftHydrated, setIsDraftHydrated] = useState(false);
+  const editDraftStorageKey =
+    isEditMode && initialData?.id
+      ? `homeorx_rx_draft_edit_v2:${resolvedScope.tenantId}:${resolvedScope.doctorId}:${initialData.id}`
+      : null;
+
+  const createBlankMedicineRow = (): MedicineRow => ({
+    id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    medicineName: "",
+    potency: "30C",
+    form: defaultForm,
+    dose: defaultDose,
+    frequency: defaultFrequency,
+    duration: "7 days",
+    instructions: defaultInstruction,
+  });
+
+  const buildDraftUrl = (draftId: string, extraPatientId?: string | null, extraDuplicateId?: string | null) => {
+    const params = new URLSearchParams();
+    params.set("draftId", draftId);
+    if (extraPatientId) params.set("patientId", extraPatientId);
+    if (extraDuplicateId) params.set("duplicateFrom", extraDuplicateId);
+    return `/prescriptions/new?${params.toString()}`;
+  };
+
+  const resetToCleanDraftState = (keepPreselectedPatient = false) => {
+    if (!keepPreselectedPatient) {
+      setSelectedPatient(null);
+    }
+    setPatientSearchTerm("");
+    setPatientSuggestions([]);
+    setPrescriptionDate(new Date().toISOString().split("T")[0]);
+    setChiefComplaint("");
+    setClinicalNotes("");
+    setGeneralInstructions(DEFAULT_INITIAL_ADVICE);
+    setFollowUpDays(14);
+    setSelectedAggravating([]);
+    setSelectedRelieving([]);
+    setSelectedInvestigations([]);
+    setSelectedClinicalSymptoms([]);
+    setMedicines([createBlankMedicineRow()]);
+    setComplaintSuggestions(null);
+    setComplaintSuggestionsError(null);
+    setShowQuickPrescriber(false);
+    setShowComparativeAnalysis(false);
+    setShowComplaintSuggestions(false);
+    setShowPreviewModal(false);
+    setError(null);
+    setSavedPrescription(null);
+    setSelectedLayout(savedDefaultLayout);
+  };
+
+  const applyDraftSnapshot = (draft: NonNullable<ReturnType<typeof loadPrescriptionDraft>>) => {
+    if (
+      draft.selectedPatient &&
+      (!preselectedPatientId || preselectedPatientId === draft.selectedPatient.id)
+    ) {
+      setSelectedPatient(draft.selectedPatient);
+    }
+    if (typeof draft.prescriptionDate === "string") {
+      setPrescriptionDate(draft.prescriptionDate);
+    }
+    if (typeof draft.chiefComplaint === "string") {
+      setChiefComplaint(draft.chiefComplaint);
+    }
+    if (typeof draft.clinicalNotes === "string") {
+      setClinicalNotes(draft.clinicalNotes);
+    }
+    if (typeof draft.generalInstructions === "string") {
+      setGeneralInstructions(draft.generalInstructions);
+    }
+    if (draft.followUpDays === "" || typeof draft.followUpDays === "number") {
+      setFollowUpDays(draft.followUpDays);
+    }
+    if (Array.isArray(draft.selectedAggravating)) {
+      setSelectedAggravating(draft.selectedAggravating);
+    }
+    if (Array.isArray(draft.selectedRelieving)) {
+      setSelectedRelieving(draft.selectedRelieving);
+    }
+    if (Array.isArray(draft.selectedInvestigations)) {
+      setSelectedInvestigations(draft.selectedInvestigations);
+    }
+    if (Array.isArray(draft.medicines) && draft.medicines.length > 0) {
+      setMedicines(draft.medicines);
+    }
+    if (Array.isArray(draft.selectedClinicalSymptoms)) {
+      setSelectedClinicalSymptoms(draft.selectedClinicalSymptoms);
+    }
+    if (draft.selectedLayout) {
+      setSelectedLayout(normalizePrescriptionLayout(draft.selectedLayout));
+    }
+    if (typeof draft.showQuickPrescriber === "boolean") {
+      setShowQuickPrescriber(draft.showQuickPrescriber);
+    }
+    if (typeof draft.showComparativeAnalysis === "boolean") {
+      setShowComparativeAnalysis(draft.showComparativeAnalysis);
+    }
+  };
 
   useEffect(() => {
+    setIsDraftHydrated(false);
+
+    if (isEditMode && editDraftStorageKey) {
+      try {
+        const raw = localStorage.getItem(editDraftStorageKey);
+        if (raw) {
+          const draft = JSON.parse(raw);
+          const isFresh =
+            typeof draft?.savedAt === "number" &&
+            Date.now() - draft.savedAt < 24 * 60 * 60 * 1000;
+          if (isFresh) {
+            applyDraftSnapshot(draft);
+          } else {
+            localStorage.removeItem(editDraftStorageKey);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      } finally {
+        setIsDraftHydrated(true);
+      }
+      return;
+    }
+
     if (duplicateFromId) {
+      const targetId = urlDraftId || createUniqueDraftId();
+      setActiveDraftId(targetId);
+      if (!urlDraftId && typeof window !== "undefined") {
+        window.history.replaceState(
+          null,
+          "",
+          buildDraftUrl(targetId, preselectedPatientId, duplicateFromId)
+        );
+      }
       setIsDraftHydrated(true);
       return;
     }
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const draft = JSON.parse(raw);
-        const isFresh =
-          typeof draft?.savedAt === "number" &&
-          Date.now() - draft.savedAt < 24 * 60 * 60 * 1000;
-        if (isFresh) {
-          if (
-            draft.selectedPatient &&
-            (!preselectedPatientId || preselectedPatientId === draft.selectedPatient.id)
-          ) {
-            setSelectedPatient(draft.selectedPatient);
-          }
-          if (typeof draft.prescriptionDate === "string") {
-            setPrescriptionDate(draft.prescriptionDate);
-          }
-          if (typeof draft.chiefComplaint === "string") {
-            setChiefComplaint(draft.chiefComplaint);
-          }
-          if (typeof draft.clinicalNotes === "string") {
-            setClinicalNotes(draft.clinicalNotes);
-          }
-          if (typeof draft.generalInstructions === "string") {
-            setGeneralInstructions(draft.generalInstructions);
-          }
-          if (draft.followUpDays === "" || typeof draft.followUpDays === "number") {
-            setFollowUpDays(draft.followUpDays);
-          }
-          if (Array.isArray(draft.selectedAggravating)) {
-            setSelectedAggravating(draft.selectedAggravating);
-          }
-          if (Array.isArray(draft.selectedRelieving)) {
-            setSelectedRelieving(draft.selectedRelieving);
-          }
-          if (Array.isArray(draft.selectedInvestigations)) {
-            setSelectedInvestigations(draft.selectedInvestigations);
-          }
-          if (Array.isArray(draft.medicines) && draft.medicines.length > 0) {
-            setMedicines(draft.medicines);
-          }
-          if (Array.isArray(draft.selectedClinicalSymptoms)) {
-            setSelectedClinicalSymptoms(draft.selectedClinicalSymptoms);
-          }
-          if (typeof draft.showQuickPrescriber === "boolean") {
-            setShowQuickPrescriber(draft.showQuickPrescriber);
-          }
-          if (typeof draft.showComparativeAnalysis === "boolean") {
-            setShowComparativeAnalysis(draft.showComparativeAnalysis);
-          }
-        } else {
-          localStorage.removeItem(draftStorageKey);
-        }
+
+    if (urlDraftId) {
+      // Refresh or return to an existing in-progress draft: restore ONLY this draft
+      const existing = loadPrescriptionDraft(resolvedScope, urlDraftId);
+      if (existing) {
+        applyDraftSnapshot(existing);
       }
-    } catch {
-      // ignore storage errors
-    } finally {
+      setActiveDraftId(urlDraftId);
+      setPreviousDrafts(listDoctorDraftSummaries(resolvedScope, urlDraftId));
       setIsDraftHydrated(true);
+      return;
     }
+
+    // Explicit New Prescription action (no draftId in URL):
+    // Always start completely blank with a brand-new draftId while preserving previous drafts
+    const freshDraftId = createUniqueDraftId();
+    resetToCleanDraftState(Boolean(preselectedPatientId));
+    setActiveDraftId(freshDraftId);
+    setDismissedDraftBanner(false);
+    setPreviousDrafts(listDoctorDraftSummaries(resolvedScope, freshDraftId));
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        buildDraftUrl(freshDraftId, preselectedPatientId)
+      );
+    }
+    setIsDraftHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftStorageKey]);
+  }, [isEditMode, editDraftStorageKey, urlDraftId, duplicateFromId]);
 
   useEffect(() => {
     if (!isDraftHydrated || savedPrescription) return;
-    try {
-      localStorage.setItem(
-        draftStorageKey,
-        JSON.stringify({
-          savedAt: Date.now(),
-          selectedPatient,
-          prescriptionDate,
-          chiefComplaint,
-          clinicalNotes,
-          generalInstructions,
-          followUpDays,
-          selectedAggravating,
-          selectedRelieving,
-          selectedInvestigations,
-          medicines,
-          selectedClinicalSymptoms,
-          showQuickPrescriber,
-          showComparativeAnalysis,
-        })
-      );
-    } catch {
-      // ignore storage quota errors
+
+    if (isEditMode && editDraftStorageKey) {
+      try {
+        localStorage.setItem(
+          editDraftStorageKey,
+          JSON.stringify({
+            savedAt: Date.now(),
+            selectedPatient,
+            prescriptionDate,
+            chiefComplaint,
+            clinicalNotes,
+            generalInstructions,
+            followUpDays,
+            selectedAggravating,
+            selectedRelieving,
+            selectedInvestigations,
+            medicines,
+            selectedClinicalSymptoms,
+            selectedLayout,
+            showQuickPrescriber,
+            showComparativeAnalysis,
+          })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+      return;
     }
+
+    if (!activeDraftId) return;
+    savePrescriptionDraft(resolvedScope, {
+      draftId: activeDraftId,
+      tenantId: resolvedScope.tenantId,
+      doctorId: resolvedScope.doctorId,
+      savedAt: Date.now(),
+      selectedPatient,
+      prescriptionDate,
+      chiefComplaint,
+      clinicalNotes,
+      generalInstructions,
+      followUpDays,
+      selectedAggravating,
+      selectedRelieving,
+      selectedInvestigations,
+      medicines,
+      selectedClinicalSymptoms,
+      selectedLayout,
+      showQuickPrescriber,
+      showComparativeAnalysis,
+    });
   }, [
     isDraftHydrated,
-    draftStorageKey,
+    isEditMode,
+    editDraftStorageKey,
+    activeDraftId,
+    resolvedScope.tenantId,
+    resolvedScope.doctorId,
     savedPrescription,
     selectedPatient,
     prescriptionDate,
@@ -450,6 +600,7 @@ export function PrescriptionFormClient({
     selectedInvestigations,
     medicines,
     selectedClinicalSymptoms,
+    selectedLayout,
     showQuickPrescriber,
     showComparativeAnalysis,
   ]);
@@ -993,9 +1144,11 @@ export function PrescriptionFormClient({
 
       if (isEditMode && initialData?.id) {
         await updatePrescription(initialData.id, payload);
-        try {
-          localStorage.removeItem(draftStorageKey);
-        } catch {}
+        if (editDraftStorageKey) {
+          try {
+            localStorage.removeItem(editDraftStorageKey);
+          } catch {}
+        }
         if (action === "print") {
           setShowPreviewModal(true);
           requestAnimationFrame(() => {
@@ -1010,9 +1163,9 @@ export function PrescriptionFormClient({
         }
       } else {
         const result = await createPrescription(payload);
-        try {
-          localStorage.removeItem(draftStorageKey);
-        } catch {}
+        if (activeDraftId) {
+          removePrescriptionDraft(resolvedScope, activeDraftId);
+        }
         if (action === "print") {
           setShowPreviewModal(true);
           requestAnimationFrame(() => {
@@ -1167,20 +1320,14 @@ export function PrescriptionFormClient({
             variant="ghost"
             size="lg"
             onClick={() => {
-              setSavedPrescription(null);
-              setSelectedPatient(null);
-              setMedicines([
-                {
-                  id: "new-row-1",
-                  medicineName: "",
-                  potency: "30C",
-                  form: defaultForm,
-                  dose: defaultDose,
-                  frequency: defaultFrequency,
-                  duration: "7 days",
-                  instructions: defaultInstruction,
-                },
-              ]);
+              const freshId = createUniqueDraftId();
+              resetToCleanDraftState(false);
+              setActiveDraftId(freshId);
+              setDismissedDraftBanner(false);
+              setPreviousDrafts(listDoctorDraftSummaries(resolvedScope, freshId));
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", buildDraftUrl(freshId));
+              }
             }}
           >
             + Create Another Prescription
@@ -1254,6 +1401,48 @@ export function PrescriptionFormClient({
       </div>
 
       <form onSubmit={(e) => handleActionSubmit(e, "save")} className="space-y-5 no-print">
+        {!isEditMode && !dismissedDraftBanner && previousDrafts.length > 0 && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock className="h-4 w-4 text-amber-700 shrink-0" />
+              <span className="truncate">
+                Previous unsaved draft preserved:{" "}
+                <strong>{previousDrafts[0].patientName}</strong>
+                {previousDrafts[0].chiefComplaintPreview
+                  ? ` — ${previousDrafts[0].chiefComplaintPreview}`
+                  : ""}
+                {previousDrafts[0].medicineCount > 0
+                  ? ` (${previousDrafts[0].medicineCount} ${
+                      previousDrafts[0].medicineCount === 1 ? "remedy" : "remedies"
+                    })`
+                  : ""}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const targetDraftId = previousDrafts[0].draftId;
+                  router.push(`/prescriptions/new?draftId=${encodeURIComponent(targetDraftId)}`);
+                }}
+                className="h-7 px-2.5 text-[11px] font-bold border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+              >
+                Continue Previous Draft
+              </Button>
+              <button
+                type="button"
+                onClick={() => setDismissedDraftBanner(true)}
+                className="text-amber-700 hover:text-amber-950 p-1"
+                aria-label="Dismiss previous draft notice"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
