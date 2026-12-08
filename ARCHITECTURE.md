@@ -119,3 +119,7 @@ flowchart TD
    - Targets primary keyword entities ("Doctor", "Dr. Noor ul Qamar", "Homeopathic Doctor in Lahore", "Best Homeopath Pakistan", "PCOS Homeopathy Doctor", "Online Homeopathy Consultation Pakistan").
    - Emits rich Google Knowledge Graph JSON-LD schemas: `Physician`, `MedicalClinic`, `LocalBusiness`, `Person` (with D.H.M.S & R.H.M.P credentials and NCH Pakistan registration), `WebSite` with `SearchAction` (Sitelinks SearchBox), `BreadcrumbList` across all condition/blog pages, `MedicalWebPage`, `MedicalCondition`, and `FAQPage`.
    - Embeds geo-targeting metadata (`PK-PB`, Lahore, lat/long `31.370597, 74.195612`) and multi-locale OpenGraph / Twitter cards with explicit 1200x630 dimensions.
+
+9. **Hostlico Standalone + PostgreSQL 18 Production Architecture**:
+   - `next.config.ts` uses `output: "standalone"` and `prisma/schema.prisma` targets `["native", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x", "debian-openssl-1.0.x"]` for CloudLinux/LiteSpeed `lsnode` compatibility.
+   - Deployed to `/home/noorulqamar/homeorx-saas` via CloudLinux Setup Node.js App (`22.23.5`, `app.js` -> `server.js`), backed by isolated Hostlico PostgreSQL `18.7` (`noorulqamar_homeorx_prod`) on `127.0.0.200:5432` with daily verified backups (`scripts/hostlico-pg-backup.sh`).

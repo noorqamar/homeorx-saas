@@ -1,0 +1,97 @@
+name: Deploy HomeoRX to Hostlico
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: hostlico-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Build Next.js standalone bundle
+        env:
+          NEXT_PUBLIC_APP_URL: https://clinic.noorulqamar.com
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_APP_ID }}
+          NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+        run: npm run build
+
+      - name: Package standalone deployment tarball
+        run: |
+          rm -rf .deploy-bundle deploy-bundle.tar.gz
+          mkdir -p .deploy-bundle/.next .deploy-bundle/scripts
+          cp -a .next/standalone/. .deploy-bundle/
+          rm -f .deploy-bundle/.env*
+          cp -a .next/static .deploy-bundle/.next/static
+          cp -a public .deploy-bundle/public
+          cp -a prisma .deploy-bundle/prisma
+          cp scripts/hostlico-pg-backup.sh .deploy-bundle/scripts/hostlico-pg-backup.sh
+          cp scripts/hostlico-pg-backup.js .deploy-bundle/scripts/hostlico-pg-backup.js
+          cp scripts/hostlico-app.js .deploy-bundle/app.js
+          tar -czf deploy-bundle.tar.gz -C .deploy-bundle .
+
+      - name: Deploy to Hostlico via SSH
+        env:
+          SSH_KEY: ${{ secrets.HOSTLICO_SSH_KEY }}
+          SSH_HOST: ${{ secrets.HOSTLICO_SSH_HOST }}
+          SSH_PORT: ${{ secrets.HOSTLICO_SSH_PORT }}
+          SSH_USER: ${{ secrets.HOSTLICO_SSH_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/hostlico_deploy
+          chmod 600 ~/.ssh/hostlico_deploy
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+          scp -i ~/.ssh/hostlico_deploy -P "$SSH_PORT" deploy-bundle.tar.gz "${SSH_USER}@${SSH_HOST}:/home/${SSH_USER}/homeorx-deploy.tar.gz"
+
+          ssh -i ~/.ssh/hostlico_deploy -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" 'bash -s' << 'REMOTE'
+          set -euo pipefail
+          APP_DIR="/home/noorulqamar/homeorx-saas"
+          export PATH="/opt/alt/alt-nodejs22/root/usr/bin:$PATH"
+          mkdir -p "$APP_DIR/tmp"
+          tar -xzf /home/noorulqamar/homeorx-deploy.tar.gz -C "$APP_DIR"
+          rm -f /home/noorulqamar/homeorx-deploy.tar.gz
+          chmod 750 "$APP_DIR/scripts/hostlico-pg-backup.sh"
+          cd "$APP_DIR"
+          set -a
+          . ./.env
+          set +a
+          npx --yes prisma@6.12.0 migrate deploy
+          touch "$APP_DIR/tmp/restart.txt"
+          REMOTE
+
+      - name: Verify production health endpoint
+        run: |
+          sleep 5
+          curl -fsS --retry 3 --retry-delay 5 https://clinic.noorulqamar.com/api/health
