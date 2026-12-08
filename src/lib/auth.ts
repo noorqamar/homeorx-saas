@@ -1,4 +1,9 @@
-import { db, ensureDbSchema } from "./db";
+import {
+  db,
+  ensureDbSchema,
+  isDatabaseQuotaExceededError,
+  withDbRetry,
+} from "./db";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import crypto from "crypto";
@@ -147,13 +152,23 @@ export async function resolveVerifiedDoctorFromToken(token: string) {
 
   await ensureDbSchema();
 
-  const doctor = await db.doctor.findUnique({
-    where: { id: payload.doctorId },
-    include: {
-      tenant: true,
-      _count: { select: { webAuthnCredentials: true } },
-    },
-  });
+  let doctor;
+  try {
+    doctor = await withDbRetry(() =>
+      db.doctor.findUnique({
+        where: { id: payload.doctorId },
+        include: {
+          tenant: true,
+          _count: { select: { webAuthnCredentials: true } },
+        },
+      })
+    );
+  } catch (err) {
+    if (isDatabaseQuotaExceededError(err)) {
+      console.error("[HomeoRx Auth] Neon PostgreSQL quota exceeded (SQLSTATE 53000) during session verification.");
+    }
+    throw err;
+  }
 
   // Authoritative lookup required; never hydrate missing DB records into privileged roles
   if (!doctor || !doctor.tenant) {
@@ -221,13 +236,23 @@ export async function createSession(
 ) {
   await ensureDbSchema();
 
-  const doctor = await db.doctor.findUnique({
-    where: { id: doctorId },
-    include: {
-      tenant: true,
-      _count: { select: { webAuthnCredentials: true } },
-    },
-  });
+  let doctor;
+  try {
+    doctor = await withDbRetry(() =>
+      db.doctor.findUnique({
+        where: { id: doctorId },
+        include: {
+          tenant: true,
+          _count: { select: { webAuthnCredentials: true } },
+        },
+      })
+    );
+  } catch (err) {
+    if (isDatabaseQuotaExceededError(err)) {
+      console.error("[HomeoRx Auth] Neon PostgreSQL quota exceeded (SQLSTATE 53000) during session creation.");
+    }
+    throw err;
+  }
 
   if (!doctor) {
     throw new Error("UNAUTHORIZED: Authoritative doctor record not found.");
