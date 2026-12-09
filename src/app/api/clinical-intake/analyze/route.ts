@@ -8,7 +8,7 @@ import {
   requireApprovedDoctor,
 } from "@/lib/rbac";
 import { recordAuditLog } from "@/lib/audit";
-import { extractStructuredClinicalCase } from "@/lib/clinical-case-intake";
+import { analyzeClinicalCaseWithOptionalLlm } from "@/lib/clinical-case-intake";
 
 const analyzeCaseSchema = z.object({
   patientId: z.string().optional().nullable(),
@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
         }),
       ]);
 
-    const extraction = extractStructuredClinicalCase(
+    const extraction = await analyzeClinicalCaseWithOptionalLlm(
       {
         voiceTranscript,
         manualNotes,

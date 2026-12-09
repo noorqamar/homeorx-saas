@@ -629,15 +629,27 @@ export function PrescriptionFormClient({
     openCompareAfter: boolean
   ) => {
     const { categories } = extraction;
+    const isPositiveApproved = (item: { approved?: boolean; polarity?: string }) =>
+      item.approved !== false &&
+      item.polarity !== "ABSENT" &&
+      item.polarity !== "DENIED";
+
+    const approvedChiefComplaints = categories.chiefComplaints.filter(isPositiveApproved);
+    const approvedClinicalSymptoms = categories.clinicalSymptoms.filter(isPositiveApproved);
+    const approvedConcomitants = categories.concomitantSymptoms.filter(isPositiveApproved);
+    const approvedMentalEmotional = categories.mentalEmotionalSymptoms.filter(isPositiveApproved);
+    const approvedGeneral = categories.generalSymptoms.filter(isPositiveApproved);
+    const approvedAggravating = categories.aggravatingFactors.filter(isPositiveApproved);
+    const approvedRelieving = categories.relievingFactors.filter(isPositiveApproved);
 
     // 1. Chief Complaints
-    if (categories.chiefComplaints.length > 0) {
+    if (approvedChiefComplaints.length > 0) {
       const existingList = chiefComplaint
         .split(/[\n,;]+/)
         .map((s: string) => s.trim())
         .filter(Boolean);
       const seen = new Set(existingList.map((s: string) => s.toLowerCase()));
-      for (const cc of categories.chiefComplaints) {
+      for (const cc of approvedChiefComplaints) {
         const val = (cc.matchedName || cc.text).trim();
         if (val && !seen.has(val.toLowerCase())) {
           seen.add(val.toLowerCase());
@@ -649,10 +661,10 @@ export function PrescriptionFormClient({
 
     // 2. Clinical Symptoms + Concomitants + Mental/Emotional + Generals
     const symptomSources = [
-      ...categories.clinicalSymptoms.map((s) => ({ item: s, cat: "Symptom" })),
-      ...categories.concomitantSymptoms.map((s) => ({ item: s, cat: "Concomitant" })),
-      ...categories.mentalEmotionalSymptoms.map((s) => ({ item: s, cat: "Mental & Emotional" })),
-      ...categories.generalSymptoms.map((s) => ({ item: s, cat: "General" })),
+      ...approvedClinicalSymptoms.map((s) => ({ item: s, cat: "Symptom" })),
+      ...approvedConcomitants.map((s) => ({ item: s, cat: "Concomitant" })),
+      ...approvedMentalEmotional.map((s) => ({ item: s, cat: "Mental & Emotional" })),
+      ...approvedGeneral.map((s) => ({ item: s, cat: "General" })),
     ];
     if (symptomSources.length > 0) {
       const librarySymptoms = preloadedOptions.clinicalSymptoms || [];
@@ -665,7 +677,7 @@ export function PrescriptionFormClient({
           const matched = item.matchedId
             ? librarySymptoms.find((lib) => lib.id === item.matchedId)
             : undefined;
-          const eng = (matched?.englishName || item.text).trim();
+          const eng = (matched?.englishName || item.matchedName || item.text).trim();
           if (!eng || existingNames.has(eng.toLowerCase())) continue;
           existingNames.add(eng.toLowerCase());
           if (matched) {
@@ -685,12 +697,12 @@ export function PrescriptionFormClient({
     }
 
     // 3. Aggravating Factors
-    if (categories.aggravatingFactors.length > 0) {
+    if (approvedAggravating.length > 0) {
       const aggLib = preloadedOptions.aggravatingFactors || [];
       setSelectedAggravating((prev) => {
         const next = [...prev];
         const existing = new Set(next.map((f) => f.name.trim().toLowerCase()));
-        for (const f of categories.aggravatingFactors) {
+        for (const f of approvedAggravating) {
           const libMatch = f.matchedId
             ? aggLib.find((a) => a.id === f.matchedId)
             : undefined;
@@ -709,12 +721,12 @@ export function PrescriptionFormClient({
     }
 
     // 4. Relieving Factors
-    if (categories.relievingFactors.length > 0) {
+    if (approvedRelieving.length > 0) {
       const relLib = preloadedOptions.relievingFactors || [];
       setSelectedRelieving((prev) => {
         const next = [...prev];
         const existing = new Set(next.map((f) => f.name.trim().toLowerCase()));
-        for (const f of categories.relievingFactors) {
+        for (const f of approvedRelieving) {
           const libMatch = f.matchedId
             ? relLib.find((r) => r.id === f.matchedId)
             : undefined;
@@ -732,15 +744,34 @@ export function PrescriptionFormClient({
       });
     }
 
-    // 5. Medical History & Clinical Context (append separately as historical context)
+    // 5. Medical History & Denied/Absent Clinical Context (never added as positive symptoms)
+    const contextNotes: string[] = [];
     if (categories.medicalHistory.length > 0) {
       const historyBlock = categories.medicalHistory
         .map((h) => `[${h.historicalTag || "History"}] ${h.text}`)
         .join(" | ");
+      if (historyBlock) contextNotes.push(historyBlock);
+    }
+
+    const deniedOrAbsentItems = Object.values(categories)
+      .flat()
+      .filter((item) => item.polarity === "ABSENT" || item.polarity === "DENIED");
+    if (deniedOrAbsentItems.length > 0) {
+      const deniedBlock = deniedOrAbsentItems
+        .map((item) => `[Denied/Absent] ${item.text}`)
+        .join(" | ");
+      if (deniedBlock) contextNotes.push(deniedBlock);
+    }
+
+    if (contextNotes.length > 0) {
       setClinicalNotes((prev: string) => {
-        const cleanPrev = prev.trim();
-        if (cleanPrev.includes(historyBlock)) return prev;
-        return cleanPrev ? `${cleanPrev}\n${historyBlock}` : historyBlock;
+        let next = prev.trim();
+        for (const block of contextNotes) {
+          if (!next.includes(block)) {
+            next = next ? `${next}\n${block}` : block;
+          }
+        }
+        return next;
       });
     }
 

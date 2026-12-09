@@ -7,6 +7,7 @@ import {
   validateClinicalDocumentBuffer,
 } from "../src/lib/clinical-document-extractor";
 import {
+  detectLanguage,
   extractStructuredClinicalCase,
   type ClinicalLibrarySnapshot,
 } from "../src/lib/clinical-case-intake";
@@ -304,48 +305,48 @@ async function runTests() {
       MOCK_LIBRARY
     );
     assert.equal(
-      result.categories.chiefComplaints.some((c) => /sar dard/i.test(c.text)),
+      result.categories.chiefComplaints.some((c) => /sar dard|headache/i.test(c.sourceText || c.text)),
       true
     );
     assert.equal(
-      result.categories.chiefComplaints.some((c) => /bukhar/i.test(c.text)),
+      result.categories.chiefComplaints.some((c) => /bukhar|fever/i.test(c.sourceText || c.text)),
       true
     );
     assert.equal(
-      result.categories.chiefComplaints.some((c) => /khansi/i.test(c.text)),
+      result.categories.chiefComplaints.some((c) => /khansi|cough/i.test(c.sourceText || c.text)),
       true
     );
     assert.equal(
-      result.categories.mentalEmotionalSymptoms.some((m) => /ghabrahat/i.test(m.text)),
+      result.categories.mentalEmotionalSymptoms.some((m) => /ghabrahat|anxiety/i.test(m.sourceText || m.text)),
       true
     );
     assert.equal(
-      result.categories.generalSymptoms.some((g) => /pyas/i.test(g.text)),
+      result.categories.generalSymptoms.some((g) => /pyas|thirst/i.test(g.sourceText || g.text)),
       true
     );
     assert.equal(
-      result.categories.generalSymptoms.some((g) => /bhook/i.test(g.text)),
+      result.categories.generalSymptoms.some((g) => /bhook|appetite/i.test(g.sourceText || g.text)),
       true
     );
     assert.equal(
-      result.categories.generalSymptoms.some((g) => /neend/i.test(g.text)),
+      result.categories.generalSymptoms.some((g) => /neend|sleep/i.test(g.sourceText || g.text)),
       true
     );
     assert.equal(
-      result.categories.generalSymptoms.some((g) => /thakan/i.test(g.text)),
+      result.categories.generalSymptoms.some((g) => /thakan|fatigue|weakness/i.test(g.sourceText || g.text)),
       true
     );
     assert.equal(
-      result.categories.aggravatingFactors.some((a) => /barh jata/i.test(a.text)),
+      result.categories.aggravatingFactors.some((a) => /barh jata|sunlight/i.test(a.sourceText || a.text)),
       true
     );
     assert.equal(
-      result.categories.relievingFactors.some((r) => /aaram milta/i.test(r.text)),
+      result.categories.relievingFactors.some((r) => /aaram milta|rest/i.test(r.sourceText || r.text)),
       true
     );
     // Modality clauses must NOT leak into clinicalSymptoms
     assert.equal(
-      result.categories.clinicalSymptoms.some((s) => /barh jata|aaram milta/i.test(s.text)),
+      result.categories.clinicalSymptoms.some((s) => /barh jata|aaram milta/i.test(s.sourceText || s.text)),
       false
     );
   });
@@ -494,6 +495,312 @@ async function runTests() {
     assert.match(uiSrc, /Microphone Access Required/);
     assert.match(uiSrc, /Continue with Manual Notes/);
     assert.match(uiSrc, /Try Again/);
+  });
+
+  // 5. Multilingual clinical normalization, decomposition, polarity & regression tests
+  await check("EXT-9: Mandatory Roman Urdu sore-throat case decomposes atomically without generic collapse", () => {
+    const inputText =
+      "Jay Ganesh patient hai jiska gala kharab hai aur gale mein dard hai. Nigalne se dard hota hai aur thandi cheezen khane se masla barh jata hai.";
+    const result = extractStructuredClinicalCase(
+      { voiceTranscript: inputText },
+      MOCK_LIBRARY
+    );
+
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /^Sore throat$/i.test(c.text)),
+      true,
+      "Expected Chief Complaint 'Sore throat'"
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /^Throat pain$/i.test(s.text)),
+      true,
+      "Expected Clinical Symptom 'Throat pain'"
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /^Pain on swallowing$/i.test(s.text)),
+      true,
+      "Expected Clinical Symptom 'Pain on swallowing'"
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) =>
+        /Worse from consuming cold food or drinks/i.test(a.text)
+      ),
+      true,
+      "Expected Aggravating Factor 'Worse from consuming cold food or drinks'"
+    );
+    assert.equal(
+      result.categories.relievingFactors.length,
+      0,
+      "Must NOT invent relieving factors"
+    );
+    assert.equal(result.originalText.includes(inputText), true);
+    assert.ok(result.normalizedEnglish.trim().length > 0);
+    assert.equal(
+      result.categories.clinicalSymptoms.length >= 2,
+      true,
+      "Must NOT collapse multiple symptoms into 1 generic item"
+    );
+  });
+
+  await check("EXT-10: Roman Urdu multi-symptom sentence decomposes into atomic complaints/symptoms", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "Sar mein dard hai aur bukhar bhi hai aur khushk khansi hai.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /headache/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /fever/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /cough/i.test(c.text)),
+      true
+    );
+    assert.equal(result.categories.chiefComplaints.length >= 3, true);
+  });
+
+  await check("EXT-11: Urdu script multi-symptom and relieving modality extraction", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "گلا خراب ہے اور نگلنے سے درد ہوتا ہے۔ گرم پانی سے آرام آتا ہے",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.languageDetected, "urdu");
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /sore throat/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /pain on swallowing/i.test(s.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /warm/i.test(r.text)),
+      true
+    );
+  });
+
+  await check("EXT-12: Mixed Urdu + English clinical narration detection and extraction", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript:
+          "Patient has severe سر درد since morning, aur تھکاوٹ بھی ہے, worse from sunlight.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.languageDetected, "mixed");
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /headache/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /fatigue|weakness/i.test(g.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /sunlight/i.test(a.text)),
+      true
+    );
+  });
+
+  await check("EXT-13: Multiple aggravating factors in one sentence split cleanly", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "Worse at night, worse from cold air, and worse from motion.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.categories.aggravatingFactors.length >= 3, true);
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /night/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold air/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /motion/i.test(a.text)),
+      true
+    );
+  });
+
+  await check("EXT-14: Multiple relieving factors in one sentence split cleanly", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "Better from warm drinks, better from rest, and better from pressure.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.categories.relievingFactors.length >= 3, true);
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /warm/i.test(r.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /rest/i.test(r.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /pressure/i.test(r.text)),
+      true
+    );
+  });
+
+  await check("EXT-15: Negation and denial set ABSENT/DENIED polarity and approved=false", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "No fever. Bukhar nahi hai. Patient denies nausea.",
+      },
+      MOCK_LIBRARY
+    );
+    const allExtracted = [
+      ...result.categories.chiefComplaints,
+      ...result.categories.clinicalSymptoms,
+      ...result.categories.concomitantSymptoms,
+    ];
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => c.approved === true),
+      false,
+      "Negated fever must NOT appear as an approved positive chief complaint"
+    );
+    assert.equal(
+      allExtracted.some(
+        (item) =>
+          /fever/i.test(item.text) &&
+          item.polarity === "ABSENT" &&
+          item.approved === false
+      ),
+      true
+    );
+    assert.equal(
+      allExtracted.some(
+        (item) =>
+          /nausea/i.test(item.text) &&
+          item.polarity === "DENIED" &&
+          item.approved === false
+      ),
+      true
+    );
+  });
+
+  await check("EXT-16: Uncertainty markers set UNCERTAIN polarity and LOW confidence", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "Maybe worse at night. Shayad raat ko dard barhta hai.",
+      },
+      MOCK_LIBRARY
+    );
+    const uncertainItems = [
+      ...result.categories.aggravatingFactors,
+      ...result.categories.clinicalSymptoms,
+    ].filter((i) => i.polarity === "UNCERTAIN");
+    assert.equal(uncertainItems.length >= 1, true);
+    for (const item of uncertainItems) {
+      assert.equal(item.confidence, "LOW");
+    }
+  });
+
+  await check("EXT-17: Roman Urdu word-order and informal spelling variations (thanda / thandi / barh jata)", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript:
+          "Thanda pani peene se masla barh jata hai. Thandi cheezen khane se masla barh jata hai.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.length >= 2,
+      true,
+      "Both thanda and thandi cold-modality variants must extract aggravating factors"
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold drinks/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold food or drinks/i.test(a.text)),
+      true
+    );
+  });
+
+  await check("EXT-18: Medical history and current medications stay separate from current symptoms", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "Past history of typhoid. Taking paracetamol. Currently has headache.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.categories.medicalHistory.some(
+        (h) => /typhoid/i.test(h.text) && h.polarity === "HISTORICAL"
+      ),
+      true
+    );
+    assert.equal(
+      result.categories.medicalHistory.some(
+        (h) => /paracetamol/i.test(h.text) && h.polarity === "HISTORICAL"
+      ),
+      true
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /headache/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.medicalHistory.some((h) => /headache/i.test(h.text)),
+      false
+    );
+  });
+
+  await check("EXT-19: detectLanguage accurately classifies english, urdu, roman-urdu, and mixed", () => {
+    assert.equal(
+      detectLanguage("Patient has severe headache and fever since morning."),
+      "english"
+    );
+    assert.equal(detectLanguage("مریض کو سر درد اور بخار ہے"), "urdu");
+    assert.equal(
+      detectLanguage("Mareez ko sar dard hai aur gala kharab hai"),
+      "roman-urdu"
+    );
+    assert.equal(
+      detectLanguage("Patient has سر درد and fever since morning"),
+      "mixed"
+    );
+  });
+
+  await check("EXT-20: Regression check against collapsing multi-observation narration into one giant symptom", () => {
+    const paragraph =
+      "Patient complains of headache since morning, high fever, dry cough, throat pain on swallowing, worse at night, and better from rest.";
+    const result = extractStructuredClinicalCase(
+      { voiceTranscript: paragraph },
+      MOCK_LIBRARY
+    );
+    const totalExtracted =
+      result.categories.chiefComplaints.length +
+      result.categories.clinicalSymptoms.length +
+      result.categories.aggravatingFactors.length +
+      result.categories.relievingFactors.length;
+
+    assert.equal(
+      totalExtracted >= 5,
+      true,
+      `Expected >= 5 atomic items, got ${totalExtracted}`
+    );
+    for (const sym of result.categories.clinicalSymptoms) {
+      assert.equal(
+        sym.text.length < 80,
+        true,
+        `Clinical symptom should be atomic, got oversized text: "${sym.text}"`
+      );
+      assert.equal(sym.text.includes(paragraph), false);
+    }
   });
 
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
