@@ -41,6 +41,7 @@ export interface PrescriptionDraftPayload {
   selectedLayout?: PrescriptionLayoutId;
   showQuickPrescriber?: boolean;
   showComparativeAnalysis?: boolean;
+  clinicalIntake?: any;
 }
 
 export interface PrescriptionDraftSummary {

@@ -69,4 +69,10 @@
 | `scripts/hostlico-pg-backup.js` | Hostlico Logical Backup Utility | Exports all `public` PostgreSQL 18 tables to gzipped JSON with SHA-256 verification and 14-day retention |
 | `scripts/hostlico-pg-backup.sh` | Hostlico Daily Backup Wrapper | Shell wrapper invoked by cPanel daily cron (`02:15`) using single-threaded `psql` |
 | `scripts/hostlico-maintenance.sh` | Hostlico Daily Maintenance Script | Safe off-peak (`02:30`) backup verification, 14-day retention pruning, log rotation, temp cleanup, and >=80% disk alerting |
+| `src/lib/clinical-document-extractor.ts` | Clinical Document Validator & Extractor | Validates PDF/DOCX/TXT/JPG/PNG magic bytes & 8 MB limit and extracts text via `pdf-parse`/`mammoth` |
+| `src/lib/clinical-pdf-ocr.ts` | Browser OCR & Scanned PDF Rasterizer | Client-side `pdfjs-dist` + `tesseract.js` (`eng`/`urd`) OCR with worker & canvas cleanup |
+| `src/lib/clinical-case-intake.ts` | Bilingual Clinical NLP Engine | Extracts 8 separated clinical categories (English, Urdu, Roman Urdu) with conflict & candidate detection |
+| `src/app/api/clinical-intake/extract-document/route.ts` | Document Extraction API | Authenticated, rate-limited, origin-checked document upload & extraction endpoint |
+| `src/app/api/clinical-intake/analyze/route.ts` | Clinical Case Analysis API | Authenticated, tenant-scoped clinical intake extraction & master-library matching endpoint |
+| `src/components/prescriptions/clinical-case-intake.tsx` | Doctor Clinical Case Intake UI | ChatGPT-style intake composer (`+` upload, voice mic with Pause/Resume/Stop/Cancel, 8-category editable review) |
 | `.github/workflows/deploy-hostlico.yml` | Hostlico CI/CD Workflow | Builds Next.js standalone bundle on GitHub Actions, packages assets, deploys via SSH, runs `prisma migrate deploy`, and verifies `/api/health` |

@@ -1,0 +1,413 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  extractClinicalDocumentText,
+  MAX_CLINICAL_DOCUMENT_BYTES,
+  validateClinicalDocumentBuffer,
+} from "../src/lib/clinical-document-extractor";
+import {
+  extractStructuredClinicalCase,
+  type ClinicalLibrarySnapshot,
+} from "../src/lib/clinical-case-intake";
+
+const MOCK_LIBRARY: ClinicalLibrarySnapshot = {
+  chiefComplaints: [
+    {
+      id: "cc-headache",
+      name: "Headache",
+      urduName: "سر درد",
+      synonyms: "migraine, cephalalgia",
+      urduAliases: "آدھے سر کا درد",
+    },
+    {
+      id: "cc-cough",
+      name: "Cough",
+      urduName: "کھانسی",
+      synonyms: "dry cough, teasing cough",
+    },
+  ],
+  clinicalSymptoms: [
+    {
+      id: "sym-throbbing",
+      englishName: "Throbbing pain in temples",
+      urduName: "کنپٹیوں میں دھڑکتا ہوا درد",
+      category: "Head",
+      englishAliases: "pulsating headache",
+    },
+  ],
+  aggravatingFactors: [
+    { id: "agg-sun", name: "Sunlight", urduName: "دھوپ" },
+    { id: "agg-motion", name: "Motion", urduName: "حرکت" },
+    { id: "agg-heat", name: "Heat", urduName: "گرمی" },
+  ],
+  relievingFactors: [
+    { id: "rel-rest", name: "Rest", urduName: "آرام" },
+    { id: "rel-dark", name: "Dark room", urduName: "اندھیرا کمرہ" },
+    { id: "rel-heat", name: "Heat", urduName: "گرمی" },
+  ],
+};
+
+async function runTests() {
+  let passed = 0;
+  function check(name: string, fn: () => void | Promise<void>) {
+    return Promise.resolve(fn()).then(() => {
+      passed++;
+      console.log(`✅ ${name}`);
+    });
+  }
+
+  // 1. Document validation tests
+  await check("DOC-1: Reject unsupported file extension (.exe)", () => {
+    const res = validateClinicalDocumentBuffer({
+      fileName: "malware.exe",
+      declaredMime: "application/octet-stream",
+      buffer: Buffer.from("MZtest"),
+    });
+    assert.equal(res.valid, false);
+    assert.match(res.error || "", /Unsupported file type/i);
+  });
+
+  await check("DOC-2: Reject corrupted PDF without %PDF- signature", async () => {
+    const res = await extractClinicalDocumentText({
+      fileName: "broken.pdf",
+      declaredMime: "application/pdf",
+      buffer: Buffer.from("NOT_A_PDF_HEADER"),
+    });
+    assert.equal(res.status, "FAILED");
+    assert.match(res.errorMessage || "", /Corrupted or invalid PDF/i);
+  });
+
+  await check("DOC-3: Reject corrupted DOCX without PK ZIP signature", async () => {
+    const res = await extractClinicalDocumentText({
+      fileName: "broken.docx",
+      declaredMime:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from("NOT_A_ZIP"),
+    });
+    assert.equal(res.status, "FAILED");
+    assert.match(res.errorMessage || "", /Corrupted or invalid DOCX/i);
+  });
+
+  await check("DOC-4: Reject empty file", () => {
+    const res = validateClinicalDocumentBuffer({
+      fileName: "empty.txt",
+      declaredMime: "text/plain",
+      buffer: Buffer.alloc(0),
+    });
+    assert.equal(res.valid, false);
+    assert.match(res.error || "", /empty/i);
+  });
+
+  await check("DOC-5: Reject oversized file > 8 MB", () => {
+    const oversized = Buffer.alloc(MAX_CLINICAL_DOCUMENT_BYTES + 1, 0x41);
+    const res = validateClinicalDocumentBuffer({
+      fileName: "huge.txt",
+      declaredMime: "text/plain",
+      buffer: oversized,
+    });
+    assert.equal(res.valid, false);
+    assert.match(res.error || "", /8 MB/i);
+  });
+
+  await check("DOC-6: Extract valid TXT clinical report cleanly", async () => {
+    const res = await extractClinicalDocumentText({
+      fileName: "patient-lab.txt",
+      declaredMime: "text/plain",
+      buffer: Buffer.from("History of diabetes. HbA1c 7.4%. Severe throbbing pain in temples."),
+    });
+    assert.equal(res.status, "EXTRACTED");
+    assert.match(res.extractedText, /HbA1c 7\.4%/);
+  });
+
+  await check("DOC-7: Image JPG passes magic-byte check and requests client OCR", async () => {
+    const jpgHeader = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const res = await extractClinicalDocumentText({
+      fileName: "scan.jpg",
+      declaredMime: "image/jpeg",
+      buffer: jpgHeader,
+    });
+    assert.equal(res.status, "OCR_REQUIRED");
+    assert.equal(res.ocrRequired, true);
+  });
+
+  await check("DOC-8: Image PNG passes magic-byte check and requests client OCR", async () => {
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const res = await extractClinicalDocumentText({
+      fileName: "lab-scan.png",
+      declaredMime: "image/png",
+      buffer: pngHeader,
+    });
+    assert.equal(res.status, "OCR_REQUIRED");
+    assert.equal(res.ocrRequired, true);
+  });
+
+  await check("DOC-9: Reject corrupted PNG without PNG magic-byte signature", async () => {
+    const res = await extractClinicalDocumentText({
+      fileName: "fake.png",
+      declaredMime: "image/png",
+      buffer: Buffer.from("NOT_A_PNG"),
+    });
+    assert.equal(res.status, "FAILED");
+    assert.match(res.errorMessage || "", /Corrupted or invalid PNG/i);
+  });
+
+  // 2. Clinical extraction & bilingual NLP tests
+  await check("EXT-1: Extract all 8 clinical categories with strict separation & traceability", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript:
+          "Headache since morning. Throbbing pain in temples. Worse in sunlight. Better from rest. Accompanied by nausea.",
+        manualNotes:
+          "Anxiety and restlessness before exams. Increased thirst for cold water.",
+        documents: [
+          {
+            fileName: "cbc-report.txt",
+            extractedText: "History of hypertension. Taking Amlodipine 5mg daily.",
+          },
+        ],
+        patientContext: {
+          patientId: "pat-1",
+          allergies: "Penicillin allergy",
+        },
+      },
+      MOCK_LIBRARY
+    );
+
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => c.matchedName === "Headache"),
+      true
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some(
+        (s) => s.matchedId === "sym-throbbing" && s.sourceLabel === "Voice Narration"
+      ),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => a.matchedName === "Sunlight"),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => r.matchedName === "Rest"),
+      true
+    );
+    assert.equal(
+      result.categories.concomitantSymptoms.some((c) => /nausea/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.mentalEmotionalSymptoms.some((m) => /anxiety/i.test(m.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /thirst/i.test(g.text)),
+      true
+    );
+    assert.equal(result.categories.medicalHistory.length >= 2, true);
+    assert.equal(
+      result.categories.medicalHistory.some((h) => h.sourceType === "PATIENT_HISTORY"),
+      true
+    );
+  });
+
+  await check("EXT-2: Do NOT invent mental or general symptoms when absent", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "Headache worse from motion.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.categories.mentalEmotionalSymptoms.length, 0);
+    assert.equal(result.categories.generalSymptoms.length, 0);
+  });
+
+  await check("EXT-3: Detect conflicting modalities and conflicting thirst across sources", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "Worse from heat. Increased thirst.",
+        manualNotes: "Better from heat. Thirstless.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.conflicts.length >= 2, true);
+  });
+
+  await check("EXT-4: Mixed Urdu + English clinical narration matching", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "سر درد اور کھانسی. گھبراہٹ اور بے چینی. پیاس زیادہ لگتی ہے.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(result.categories.chiefComplaints.length >= 1, true);
+    assert.equal(result.categories.mentalEmotionalSymptoms.length >= 1, true);
+    assert.equal(result.categories.generalSymptoms.length >= 1, true);
+  });
+
+  await check("EXT-5: Flag unknown chief complaint as new candidate", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        manualNotes: "Sore throat",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some(
+        (c) => c.isNewCandidate === true && /sore throat/i.test(c.text)
+      ),
+      true
+    );
+  });
+
+  await check("EXT-6: Duplicate suppression across Voice + Doctor Notes + Document sources", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "Headache. Worse in sunlight. Throbbing pain in temples.",
+        manualNotes: "Migraine. Worse in sunlight. Throbbing pain in temples.",
+        documents: [
+          {
+            fileName: "summary.txt",
+            extractedText: "Headache. Worse in sunlight.",
+          },
+        ],
+      },
+      MOCK_LIBRARY
+    );
+    const headacheMatches = result.categories.chiefComplaints.filter(
+      (c) => c.matchedName === "Headache"
+    );
+    const sunlightMatches = result.categories.aggravatingFactors.filter(
+      (a) => a.matchedName === "Sunlight"
+    );
+    const throbbingMatches = result.categories.clinicalSymptoms.filter(
+      (s) => s.matchedId === "sym-throbbing"
+    );
+    assert.equal(headacheMatches.length, 1);
+    assert.equal(sunlightMatches.length, 1);
+    assert.equal(throbbingMatches.length, 1);
+  });
+
+  await check("EXT-7: Roman Urdu + Urdu + English mixed extraction & modality separation", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript:
+          "Sar dard. Bukhar. Khansi. Ghabrahat aur bechaini. Pyas kam lagti hai. Bhook nahi lagti. Neend kharab hai. Thakan mehsoos hoti hai.",
+        manualNotes:
+          "Dhoop se barh jata hai. Aaram milta hai rest se. سر درد اور کھانسی.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /sar dard/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /bukhar/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /khansi/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.mentalEmotionalSymptoms.some((m) => /ghabrahat/i.test(m.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /pyas/i.test(g.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /bhook/i.test(g.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /neend/i.test(g.text)),
+      true
+    );
+    assert.equal(
+      result.categories.generalSymptoms.some((g) => /thakan/i.test(g.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /barh jata/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /aaram milta/i.test(r.text)),
+      true
+    );
+    // Modality clauses must NOT leak into clinicalSymptoms
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /barh jata|aaram milta/i.test(s.text)),
+      false
+    );
+  });
+
+  await check("EXT-8: Conflicting modalities + missing/unclear document warning (ocrRequired: true)", () => {
+    const result = extractStructuredClinicalCase(
+      {
+        voiceTranscript: "Worse from motion. Left-sided pain.",
+        manualNotes: "Better from motion? No, better from rest. Right-sided pain.",
+        documents: [
+          {
+            fileName: "scanned-rx.png",
+            extractedText: "",
+            ocrRequired: true,
+          },
+        ],
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      result.missingOrUnclear.some((w) => /scanned-rx\.png/i.test(w) && /OCR/i.test(w)),
+      true
+    );
+    assert.equal(
+      result.conflicts.some((c) => /laterality/i.test(c.description)),
+      true
+    );
+  });
+
+  // 3. API route security & tenant-isolation contract checks
+  await check("SEC-1: analyze & extract-document routes enforce RBAC, origin check, rate limit, tenantId & zero-PHI audit", () => {
+    const analyzePath = path.join(
+      process.cwd(),
+      "src/app/api/clinical-intake/analyze/route.ts"
+    );
+    const extractPath = path.join(
+      process.cwd(),
+      "src/app/api/clinical-intake/extract-document/route.ts"
+    );
+    const analyzeSrc = fs.readFileSync(analyzePath, "utf8");
+    const extractSrc = fs.readFileSync(extractPath, "utf8");
+
+    for (const [label, src] of [
+      ["analyze/route.ts", analyzeSrc],
+      ["extract-document/route.ts", extractSrc],
+    ] as const) {
+      assert.match(src, /assertSameOriginRequest\(request\)/, `${label} missing origin check`);
+      assert.match(src, /requireApprovedDoctor\(\)/, `${label} missing approved doctor guard`);
+      assert.match(src, /checkEndpointRateLimit\(/, `${label} missing rate limiting`);
+      assert.match(src, /recordAuditLog\(/, `${label} missing audit logging`);
+      const auditMatch = src.match(/recordAuditLog\(\{[\s\S]*?\}\);/);
+      assert.ok(auditMatch, `${label} missing recordAuditLog payload`);
+      assert.doesNotMatch(
+        auditMatch[0],
+        /(?:extractedText|voiceTranscript|manualNotes|fileName|patientName)\s*:/i,
+        `${label} must not log raw PHI fields in audit metadata`
+      );
+    }
+
+    // Tenant isolation on patient lookup in analyze/route.ts
+    assert.match(analyzeSrc, /tenantId:\s*session\.tenantId/, "analyze/route.ts must scope patient lookup by session.tenantId");
+  });
+
+  console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
+}
+
+runTests().catch((err) => {
+  console.error("❌ Clinical intake test failed:", err);
+  process.exit(1);
+});

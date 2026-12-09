@@ -1,0 +1,1104 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Edit3,
+  FileText,
+  GitCompare,
+  Loader2,
+  Mic,
+  MicOff,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Square,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type {
+  ExtractedClinicalItem,
+  IntakeCategoryKey,
+  StructuredCaseExtraction,
+} from "@/lib/clinical-case-intake";
+import {
+  runBrowserImageOcr,
+  runBrowserScannedPdfOcr,
+} from "@/lib/clinical-pdf-ocr";
+
+export interface UploadedIntakeDocument {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: "PROCESSING" | "OCR_PROCESSING" | "EXTRACTED" | "OCR_REQUIRED" | "FAILED";
+  extractedText: string;
+  warnings: string[];
+  errorMessage?: string;
+}
+
+export interface ClinicalIntakeDraftState {
+  voiceTranscript: string;
+  manualNotes: string;
+  documents: UploadedIntakeDocument[];
+  extraction: StructuredCaseExtraction | null;
+  speechLang: "en-US" | "ur-PK" | "en-PK";
+}
+
+export const EMPTY_CLINICAL_INTAKE_STATE: ClinicalIntakeDraftState = {
+  voiceTranscript: "",
+  manualNotes: "",
+  documents: [],
+  extraction: null,
+  speechLang: "en-PK",
+};
+
+const CATEGORY_META: Array<{
+  key: IntakeCategoryKey;
+  title: string;
+  badgeClass: string;
+  description: string;
+}> = [
+  {
+    key: "chiefComplaints",
+    title: "Chief Complaints",
+    badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-200",
+    description: "Matched against the bilingual Chief Complaints Master Library",
+  },
+  {
+    key: "clinicalSymptoms",
+    title: "Clinical Symptoms",
+    badgeClass: "bg-blue-100 text-blue-800 border-blue-200",
+    description: "Location, sensation, intensity, timing, and symptom details",
+  },
+  {
+    key: "aggravatingFactors",
+    title: "Aggravating Factors (Worse From)",
+    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
+    description: "Modalities that worsen symptoms",
+  },
+  {
+    key: "relievingFactors",
+    title: "Relieving Factors (Better From)",
+    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    description: "Modalities that improve symptoms",
+  },
+  {
+    key: "concomitantSymptoms",
+    title: "Concomitant Symptoms",
+    badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+    description: "Simultaneous symptoms accompanying main complaints",
+  },
+  {
+    key: "mentalEmotionalSymptoms",
+    title: "Mental & Emotional Symptoms",
+    badgeClass: "bg-purple-100 text-purple-800 border-purple-200",
+    description: "Explicitly documented mental or emotional states",
+  },
+  {
+    key: "generalSymptoms",
+    title: "General Symptoms",
+    badgeClass: "bg-teal-100 text-teal-800 border-teal-200",
+    description: "Thermal preferences, thirst, appetite, sleep, perspiration, energy",
+  },
+  {
+    key: "medicalHistory",
+    title: "Medical History & Clinical Context",
+    badgeClass: "bg-slate-200 text-slate-800 border-slate-300",
+    description: "Past illnesses, current medicines, allergies, labs & investigations (historical)",
+  },
+];
+
+interface ClinicalCaseIntakeProps {
+  patientId?: string | null;
+  value: ClinicalIntakeDraftState;
+  onChange: (next: ClinicalIntakeDraftState) => void;
+  onApplyToAssessment: (
+    extraction: StructuredCaseExtraction,
+    openCompareAfter: boolean
+  ) => void;
+}
+
+export function ClinicalCaseIntake({
+  patientId,
+  value,
+  onChange,
+  onApplyToAssessment,
+}: ClinicalCaseIntakeProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const isPausedRef = useRef(false);
+  const isCancelledRef = useRef(false);
+
+  const [recordingState, setRecordingState] = useState<"IDLE" | "RECORDING" | "PAUSED">("IDLE");
+  const [interimSpeech, setInterimSpeech] = useState("");
+  const [micError, setMicError] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [showConsolidated, setShowConsolidated] = useState(false);
+  const [editingItem, setEditingItem] = useState<{
+    cat: IntakeCategoryKey;
+    id: string;
+    text: string;
+  } | null>(null);
+  const [manualAddCategory, setManualAddCategory] = useState<IntakeCategoryKey | null>(null);
+  const [manualAddText, setManualAddText] = useState("");
+  const [appliedBanner, setAppliedBanner] = useState<string | null>(null);
+
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
+  function updateState(patch: Partial<ClinicalIntakeDraftState>) {
+    onChange({ ...valueRef.current, ...patch });
+  }
+
+  function startSpeechRecognition() {
+    setMicError(null);
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMicError(
+        "Browser speech recognition is unavailable here. Please type clinical notes manually."
+      );
+      return;
+    }
+
+    isPausedRef.current = false;
+    isCancelledRef.current = false;
+
+    const createAndStart = async () => {
+      try {
+        if (navigator.mediaDevices?.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach((t) => t.stop());
+        }
+      } catch {
+        setMicError(
+          "Microphone permission denied or unavailable. Please allow microphone access or type notes manually."
+        );
+        setRecordingState("IDLE");
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = valueRef.current.speechLang || "en-PK";
+
+      rec.onresult = (event: any) => {
+        if (isPausedRef.current || isCancelledRef.current) return;
+        let finalChunk = "";
+        let interimChunk = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = res[0]?.transcript || "";
+          if (res.isFinal) {
+            finalChunk += (finalChunk ? " " : "") + text.trim();
+          } else {
+            interimChunk += (interimChunk ? " " : "") + text.trim();
+          }
+        }
+        setInterimSpeech(interimChunk);
+        if (finalChunk) {
+          const existing = valueRef.current.voiceTranscript.trim();
+          const combined = existing ? `${existing} ${finalChunk}` : finalChunk;
+          updateState({ voiceTranscript: combined });
+        }
+      };
+
+      rec.onerror = (event: any) => {
+        if (isCancelledRef.current) return;
+        const code = event?.error || "speech_error";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setMicError(
+            "Microphone permission denied. Please enable microphone access or enter clinical notes manually."
+          );
+        } else if (code !== "aborted") {
+          setMicError(
+            `Speech recognition error (${code}). You can retry or edit the transcript manually.`
+          );
+        }
+        setRecordingState("IDLE");
+        setInterimSpeech("");
+      };
+
+      rec.onend = () => {
+        setInterimSpeech("");
+        if (!isPausedRef.current && !isCancelledRef.current) {
+          setRecordingState("IDLE");
+        }
+      };
+
+      recognitionRef.current = rec;
+      try {
+        rec.start();
+        setRecordingState("RECORDING");
+      } catch {
+        setMicError("Unable to start voice narration. Please retry or type manually.");
+        setRecordingState("IDLE");
+      }
+    };
+
+    void createAndStart();
+  }
+
+  function handlePauseMic() {
+    isPausedRef.current = true;
+    setRecordingState("PAUSED");
+    setInterimSpeech("");
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  function handleResumeMic() {
+    startSpeechRecognition();
+  }
+
+  function handleStopMic() {
+    isPausedRef.current = false;
+    isCancelledRef.current = false;
+    setRecordingState("IDLE");
+    setInterimSpeech("");
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+  }
+
+  function handleCancelMic() {
+    isPausedRef.current = false;
+    isCancelledRef.current = true;
+    setRecordingState("IDLE");
+    setInterimSpeech("");
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+  }
+
+  async function runBrowserOcr(file: File, docId: string) {
+    try {
+      updateDoc(docId, { status: "OCR_PROCESSING", warnings: ["Running OCR on image..."] });
+      const { text, warnings } = await runBrowserImageOcr(
+        file,
+        valueRef.current.speechLang
+      );
+      if (!text) {
+        updateDoc(docId, {
+          status: "FAILED",
+          errorMessage: "OCR completed but no readable text was detected in this image.",
+        });
+      } else {
+        updateDoc(docId, {
+          status: "EXTRACTED",
+          extractedText: text,
+          warnings: [
+            ...warnings,
+            "Extracted via client-side OCR; please review before clinical analysis.",
+          ],
+        });
+      }
+    } catch {
+      updateDoc(docId, {
+        status: "FAILED",
+        errorMessage: "Image OCR failed. You can retry or enter key findings manually.",
+      });
+    }
+  }
+
+  async function runBrowserPdfOcr(
+    file: File,
+    docId: string,
+    selectableText: string,
+    initialWarnings: string[]
+  ) {
+    try {
+      updateDoc(docId, {
+        status: "OCR_PROCESSING",
+        warnings: ["Running OCR on scanned PDF..."],
+      });
+      const { text: ocrText, warnings: ocrWarnings } = await runBrowserScannedPdfOcr(
+        file,
+        valueRef.current.speechLang,
+        8,
+        (page, total) => {
+          updateDoc(docId, {
+            status: "OCR_PROCESSING",
+            warnings: [`Running scanned PDF OCR (page ${page}/${total})...`],
+          });
+        }
+      );
+
+      const trimmedSelectable = selectableText.trim();
+      const trimmedOcr = ocrText.trim();
+      const combinedText = [
+        trimmedSelectable ? `[Selectable PDF Text]\n${trimmedSelectable}` : "",
+        trimmedOcr ? `[Scanned PDF OCR]\n${trimmedOcr}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      if (!combinedText) {
+        updateDoc(docId, {
+          status: "FAILED",
+          errorMessage:
+            "Scanned PDF OCR completed but no readable text was detected. You can retry or enter key findings manually.",
+        });
+      } else {
+        const mergedWarnings = Array.from(
+          new Set([
+            ...initialWarnings,
+            ...ocrWarnings,
+            "Extracted via client-side scanned PDF OCR; please review before clinical analysis.",
+          ])
+        );
+        updateDoc(docId, {
+          status: "EXTRACTED",
+          extractedText: combinedText,
+          warnings: mergedWarnings,
+        });
+      }
+    } catch {
+      updateDoc(docId, {
+        status: "FAILED",
+        errorMessage:
+          "Scanned PDF OCR failed. You can retry or enter key findings manually.",
+      });
+    }
+  }
+
+  function updateDoc(docId: string, patch: Partial<UploadedIntakeDocument>) {
+    const nextDocs = valueRef.current.documents.map((d) =>
+      d.id === docId ? { ...d, ...patch } : d
+    );
+    updateState({ documents: nextDocs });
+  }
+
+  async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      const docId = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const initialDoc: UploadedIntakeDocument = {
+        id: docId,
+        fileName: file.name,
+        mimeType: file.type || "application/octet-stream",
+        sizeBytes: file.size,
+        status: "PROCESSING",
+        extractedText: "",
+        warnings: [],
+      };
+      updateState({ documents: [...valueRef.current.documents, initialDoc] });
+
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/clinical-intake/extract-document", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          updateDoc(docId, {
+            status: "FAILED",
+            errorMessage: data?.error || "Unable to extract document.",
+          });
+          continue;
+        }
+        const extracted = data.result;
+        const isImageFile =
+          file.type === "image/jpeg" ||
+          file.type === "image/png" ||
+          /\.(jpe?g|png)$/i.test(file.name);
+        const isPdfFile =
+          file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+
+        if (extracted?.ocrRequired && isImageFile) {
+          await runBrowserOcr(file, docId);
+        } else if (extracted?.ocrRequired && isPdfFile) {
+          await runBrowserPdfOcr(
+            file,
+            docId,
+            extracted.extractedText || "",
+            Array.isArray(extracted.warnings) ? extracted.warnings : []
+          );
+        } else {
+          updateDoc(docId, {
+            status: extracted.status,
+            extractedText: extracted.extractedText || "",
+            warnings: extracted.warnings || [],
+            errorMessage: extracted.errorMessage,
+          });
+        }
+      } catch {
+        updateDoc(docId, {
+          status: "FAILED",
+          errorMessage: "Network error while uploading/extracting document.",
+        });
+      }
+    }
+  }
+
+  function removeDocument(docId: string) {
+    updateState({
+      documents: valueRef.current.documents.filter((d) => d.id !== docId),
+    });
+  }
+
+  async function handleProcessCase() {
+    if (isAnalyzing) return;
+    setAnalyzeError(null);
+    setAppliedBanner(null);
+
+    const hasInput =
+      Boolean(value.voiceTranscript.trim()) ||
+      Boolean(value.manualNotes.trim()) ||
+      value.documents.some((d) => d.extractedText.trim().length > 0);
+
+    if (!hasInput) {
+      setAnalyzeError(
+        "Enter clinical notes, record voice narration, or upload a readable document first."
+      );
+      return;
+    }
+
+    setIsAnalyzing(true);
+    try {
+      const res = await fetch("/api/clinical-intake/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: patientId || null,
+          voiceTranscript: value.voiceTranscript,
+          manualNotes: value.manualNotes,
+          documents: value.documents.map((d) => ({
+            fileName: d.fileName,
+            extractedText: d.extractedText,
+            ocrRequired: d.status === "OCR_REQUIRED",
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.extraction) {
+        setAnalyzeError(data?.error || "Clinical case extraction failed. Please retry.");
+        return;
+      }
+      updateState({ extraction: data.extraction });
+    } catch {
+      setAnalyzeError("Network timeout while analyzing clinical case. Please retry.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  function removeExtractedItem(cat: IntakeCategoryKey, id: string) {
+    if (!value.extraction) return;
+    const next: StructuredCaseExtraction = {
+      ...value.extraction,
+      categories: {
+        ...value.extraction.categories,
+        [cat]: value.extraction.categories[cat].filter((i) => i.id !== id),
+      },
+    };
+    updateState({ extraction: next });
+  }
+
+  function saveEditedItem() {
+    if (!value.extraction || !editingItem) return;
+    const trimmed = editingItem.text.trim();
+    if (!trimmed) return;
+    const next: StructuredCaseExtraction = {
+      ...value.extraction,
+      categories: {
+        ...value.extraction.categories,
+        [editingItem.cat]: value.extraction.categories[editingItem.cat].map((item) =>
+          item.id === editingItem.id ? { ...item, text: trimmed } : item
+        ),
+      },
+    };
+    updateState({ extraction: next });
+    setEditingItem(null);
+  }
+
+  function addManualExtractedItem(cat: IntakeCategoryKey) {
+    if (!value.extraction) return;
+    const trimmed = manualAddText.trim();
+    if (!trimmed) return;
+    const newItem: ExtractedClinicalItem = {
+      id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      text: trimmed,
+      sourceType: "MANUAL",
+      sourceLabel: "Doctor Manual Entry",
+      confidence: "HIGH",
+      approved: true,
+      aiClassified: false,
+    };
+    const next: StructuredCaseExtraction = {
+      ...value.extraction,
+      categories: {
+        ...value.extraction.categories,
+        [cat]: [...value.extraction.categories[cat], newItem],
+      },
+    };
+    updateState({ extraction: next });
+    setManualAddCategory(null);
+    setManualAddText("");
+  }
+
+  const totalExtractedCount = value.extraction
+    ? Object.values(value.extraction.categories).reduce((acc, arr) => acc + arr.length, 0)
+    : 0;
+
+  return (
+    <div className="rounded-xl border border-indigo-200/90 bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 p-3.5 space-y-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <Sparkles className="h-3.5 w-3.5" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-slate-900">
+              Doctor-Assisted Clinical Case Intake &amp; AI Symptom Extraction
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Narrate case (English / Urdu), upload medical reports, or type notes for structured review
+            </p>
+          </div>
+        </div>
+
+        {/* Speech Language Selector */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            Voice:
+          </span>
+          <select
+            value={value.speechLang}
+            onChange={(e) =>
+              updateState({ speechLang: e.target.value as "en-US" | "ur-PK" | "en-PK" })
+            }
+            disabled={recordingState !== "IDLE"}
+            className="text-[11px] font-semibold bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-700 focus:outline-none focus:border-indigo-500"
+            aria-label="Voice narration language"
+          >
+            <option value="en-PK">Mixed (English / Urdu)</option>
+            <option value="en-US">English</option>
+            <option value="ur-PK">اردو (Urdu)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* ChatGPT-style Unified Composer */}
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-2.5 space-y-2 focus-within:border-indigo-400 focus-within:ring-1 focus-within:ring-indigo-400">
+        {/* Uploaded Documents Chips */}
+        {value.documents.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pb-1 border-b border-slate-100">
+            {value.documents.map((doc) => (
+              <div
+                key={doc.id}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${
+                  doc.status === "FAILED"
+                    ? "bg-rose-50 border-rose-200 text-rose-800"
+                    : doc.status === "OCR_REQUIRED"
+                      ? "bg-amber-50 border-amber-200 text-amber-800"
+                      : doc.status === "EXTRACTED"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-slate-50 border-slate-200 text-slate-700"
+                }`}
+              >
+                <FileText className="h-3 w-3 shrink-0" />
+                <span className="font-semibold max-w-[160px] truncate" title={doc.fileName}>
+                  {doc.fileName}
+                </span>
+                {(doc.status === "PROCESSING" || doc.status === "OCR_PROCESSING") && (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                )}
+                {doc.status === "EXTRACTED" && <CheckCircle2 className="h-3 w-3" />}
+                {doc.status === "FAILED" && (
+                  <span className="text-[10px] underline" title={doc.errorMessage}>
+                    Failed
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeDocument(doc.id)}
+                  className="hover:opacity-70 ml-0.5"
+                  aria-label={`Remove ${doc.fileName}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Voice Recording Controls Banner */}
+        {recordingState !== "IDLE" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-rose-800">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-600 animate-pulse" />
+              <span>
+                {recordingState === "RECORDING"
+                  ? "Recording clinical narration..."
+                  : "Recording paused"}
+              </span>
+              {interimSpeech && (
+                <span className="font-normal text-rose-700 italic truncate max-w-[260px]">
+                  “{interimSpeech}”
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {recordingState === "RECORDING" ? (
+                <Button type="button" size="sm" variant="outline" onClick={handlePauseMic} className="h-7 text-[11px] px-2">
+                  <Pause className="h-3 w-3 mr-1" /> Pause
+                </Button>
+              ) : (
+                <Button type="button" size="sm" variant="outline" onClick={handleResumeMic} className="h-7 text-[11px] px-2">
+                  <Play className="h-3 w-3 mr-1" /> Resume
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="primary" onClick={handleStopMic} className="h-7 text-[11px] px-2 bg-emerald-600 hover:bg-emerald-700">
+                <Square className="h-3 w-3 mr-1" /> Stop
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={handleCancelMic} className="h-7 text-[11px] px-2 text-rose-700">
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Editable Voice Transcript Review */}
+        {value.voiceTranscript.trim().length > 0 && (
+          <div className="rounded-lg bg-indigo-50/60 border border-indigo-200 p-2 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                Voice Narration Transcript (Review &amp; Edit Before Processing)
+              </span>
+              <button
+                type="button"
+                onClick={() => updateState({ voiceTranscript: "" })}
+                className="text-[10px] text-slate-500 hover:text-rose-600"
+              >
+                Clear Transcript
+              </button>
+            </div>
+            <textarea
+              rows={2}
+              value={value.voiceTranscript}
+              onChange={(e) => updateState({ voiceTranscript: e.target.value })}
+              className="w-full text-xs bg-white border border-indigo-200 rounded-md p-2 text-slate-900 focus:outline-none focus:border-indigo-500"
+              placeholder="Review and edit voice narration transcript..."
+            />
+          </div>
+        )}
+
+        {/* Manual Case Textarea + Action Row */}
+        <textarea
+          rows={2}
+          value={value.manualNotes}
+          onChange={(e) => updateState({ manualNotes: e.target.value })}
+          placeholder="Enter clinical case details, complaints, modalities (worse/better), generals, or paste observations..."
+          className="w-full text-xs text-slate-900 placeholder:text-slate-400 resize-y focus:outline-none px-1 py-1"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.txt,.jpg,.jpeg,.png"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-8 px-2.5 text-xs font-semibold border-slate-300 text-slate-700 hover:bg-slate-100"
+              title="Upload patient documents (PDF, DOCX, TXT, JPG, PNG)"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              <Upload className="h-3 w-3 mr-1 text-slate-500" />
+              Upload Docs
+            </Button>
+
+            {recordingState === "IDLE" ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={startSpeechRecognition}
+                className="h-8 px-2.5 text-xs font-semibold border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
+                title="Start doctor voice narration"
+              >
+                <Mic className="h-3.5 w-3.5 mr-1 text-rose-600" />
+                Narrate Case
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleStopMic}
+                className="h-8 px-2.5 text-xs font-semibold border-rose-300 bg-rose-50 text-rose-700"
+              >
+                <MicOff className="h-3.5 w-3.5 mr-1" />
+                Stop Mic
+              </Button>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            disabled={isAnalyzing}
+            onClick={handleProcessCase}
+            className="h-8 px-3.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            {isAnalyzing ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                Organizing Case...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                Extract &amp; Organize Case
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {/* Errors / Document Warnings */}
+      {micError && (
+        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>{micError}</span>
+        </div>
+      )}
+      {analyzeError && (
+        <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+            <span>{analyzeError}</span>
+          </div>
+          <Button type="button" size="sm" variant="ghost" onClick={handleProcessCase} className="h-6 text-[11px]">
+            <RefreshCw className="h-3 w-3 mr-1" /> Retry
+          </Button>
+        </div>
+      )}
+      {value.documents
+        .filter((d) => d.status === "FAILED" || d.status === "OCR_REQUIRED")
+        .map((d) => (
+          <div
+            key={`warn_${d.id}`}
+            className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 flex items-center gap-2"
+          >
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>
+              <strong>{d.fileName}:</strong> {d.errorMessage || d.warnings.join(" ")}
+            </span>
+          </div>
+        ))}
+
+      {/* Structured 8-Category Review */}
+      {value.extraction && (
+        <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Structured Clinical Review ({totalExtractedCount} items)
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Review, edit, remove, or add items before applying to assessment &amp; comparing remedies
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowConsolidated((v) => !v)}
+                className="h-7 text-[11px]"
+              >
+                {showConsolidated ? "Hide Sources" : "View Consolidated Sources"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  onApplyToAssessment(value.extraction!, false);
+                  setAppliedBanner("Approved items applied to Complete Clinical Assessment.");
+                }}
+                className="h-7 text-[11px] font-bold"
+              >
+                <Check className="h-3 w-3 mr-1" /> Apply to Assessment
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  onApplyToAssessment(value.extraction!, true);
+                  setAppliedBanner("Applied to assessment and launched Comparative Remedy Analysis.");
+                }}
+                className="h-7 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <GitCompare className="h-3 w-3 mr-1" /> Analyze Clinical Case &amp; Compare Remedies
+              </Button>
+            </div>
+          </div>
+
+          {appliedBanner && (
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
+              {appliedBanner}
+            </div>
+          )}
+
+          {showConsolidated && value.extraction.consolidatedSummary && (
+            <pre className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-700 whitespace-pre-wrap max-h-44 overflow-y-auto font-sans">
+              {value.extraction.consolidatedSummary}
+            </pre>
+          )}
+
+          {value.extraction.conflicts.length > 0 && (
+            <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 space-y-1">
+              <div className="text-[11px] font-bold text-rose-800 flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Conflicting Information Detected
+              </div>
+              {value.extraction.conflicts.map((c) => (
+                <p key={c.id} className="text-[11px] text-rose-700">
+                  • {c.description} ({c.sources.join(", ")})
+                </p>
+              ))}
+            </div>
+          )}
+
+          {value.extraction.missingOrUnclear.length > 0 && (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1">
+              {value.extraction.missingOrUnclear.map((msg, idx) => (
+                <p key={idx} className="text-[11px] text-amber-800">
+                  • {msg}
+                </p>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {CATEGORY_META.map((cat) => {
+              const items = value.extraction!.categories[cat.key] || [];
+              return (
+                <div
+                  key={cat.key}
+                  className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${cat.badgeClass}`}
+                      >
+                        {cat.title} ({items.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualAddCategory(cat.key);
+                        setManualAddText("");
+                      }}
+                      className="text-[11px] font-semibold text-indigo-700 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      <Plus className="h-3 w-3" /> Add
+                    </button>
+                  </div>
+
+                  {manualAddCategory === cat.key && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={manualAddText}
+                        onChange={(e) => setManualAddText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addManualExtractedItem(cat.key);
+                          }
+                        }}
+                        placeholder={`Add to ${cat.title}...`}
+                        className="flex-1 text-xs bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-indigo-500"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => addManualExtractedItem(cat.key)}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        Add
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setManualAddCategory(null)}
+                        className="h-7 px-1.5 text-[11px]"
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  )}
+
+                  {items.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 italic">{cat.description}</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {items.map((item) => {
+                        const isEditing =
+                          editingItem?.cat === cat.key && editingItem?.id === item.id;
+                        return (
+                          <div
+                            key={item.id}
+                            className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs space-y-1"
+                          >
+                            {isEditing ? (
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={editingItem.text}
+                                  onChange={(e) =>
+                                    setEditingItem({ ...editingItem, text: e.target.value })
+                                  }
+                                  className="flex-1 text-xs border border-indigo-300 rounded px-2 py-0.5 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={saveEditedItem}
+                                  className="text-emerald-700 font-bold text-[11px]"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingItem(null)}
+                                  className="text-slate-400 text-[11px]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-0.5 min-w-0">
+                                  <p className="font-medium text-slate-900 break-words">
+                                    {item.text}
+                                  </p>
+                                  {item.urduText && (
+                                    <p className="urdu-inline text-xs text-slate-600" dir="rtl">
+                                      {item.urduText}
+                                    </p>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                    <Badge variant="default" className="text-[9px] px-1.5 py-0">
+                                      {item.sourceLabel}
+                                    </Badge>
+                                    <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-slate-100 text-slate-600">
+                                      {item.confidence}
+                                    </span>
+                                    <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-indigo-50 text-indigo-700">
+                                      {item.aiClassified ? "AI Extracted" : "Doctor Entered"}
+                                    </span>
+                                    {item.isNewCandidate && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0 rounded bg-amber-100 text-amber-800">
+                                        New Candidate
+                                      </span>
+                                    )}
+                                    {item.historicalTag && (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-slate-200 text-slate-700">
+                                        {item.historicalTag}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingItem({
+                                        cat: cat.key,
+                                        id: item.id,
+                                        text: item.text,
+                                      })
+                                    }
+                                    className="text-slate-400 hover:text-indigo-600 p-0.5"
+                                    aria-label={`Edit ${item.text}`}
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeExtractedItem(cat.key, item.id)}
+                                    className="text-slate-400 hover:text-rose-600 p-0.5"
+                                    aria-label={`Remove ${item.text}`}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
