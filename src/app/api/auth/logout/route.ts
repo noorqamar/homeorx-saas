@@ -15,9 +15,25 @@ export async function POST(request: NextRequest) {
   const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
   // Immediately revoke session & MFA cookies so client logout completes without DB/Firestore latency
-  const response = NextResponse.json({ success: true }, { status: 200 });
-  response.cookies.delete(SESSION_COOKIE_NAME);
-  response.cookies.delete("homeorx_mfa_pending");
+  const response = NextResponse.json(
+    { success: true },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+      },
+    }
+  );
+  const clearOpts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+  };
+  response.cookies.set(SESSION_COOKIE_NAME, "", clearOpts);
+  response.cookies.set("homeorx_mfa_pending", "", clearOpts);
 
   if (hasSessionCookie) {
     after(async () => {

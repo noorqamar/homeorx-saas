@@ -125,6 +125,7 @@ export interface BlankPreviewBranding {
   subClinicName?: string | null;
   tagline?: string | null;
   address?: string | null;
+  email?: string | null;
   phone?: string | null;
   timings?: string | null;
   logo?: string | null;
@@ -197,6 +198,7 @@ export function buildBlankPrescriptionPreview(branding?: BlankPreviewBranding | 
       subClinicName: branding?.subClinicName || null,
       tagline: branding?.tagline || "",
       address: branding?.address || "",
+      email: branding?.email || "",
       phone: branding?.phone || "",
       timings: branding?.timings || "",
       logo: branding?.logo || null,

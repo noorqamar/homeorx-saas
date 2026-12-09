@@ -341,6 +341,17 @@ export default function LoginPage() {
 
     let isMounted = true;
     const pendingRedirect = hasPendingGoogleRedirect();
+    const searchParams =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const isExplicitLogoutOrReauth =
+      searchParams?.get("loggedOut") === "1" || searchParams?.get("reauth") === "1";
+
+    if (isExplicitLogoutOrReauth && !pendingRedirect) {
+      clearPendingGoogleRedirect();
+      consumePendingRedirectDestination();
+      void signOutFirebaseUser().catch(() => {});
+      return;
+    }
 
     if (pendingRedirect) {
       authStartedAtRef.current = Date.now();

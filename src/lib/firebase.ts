@@ -44,9 +44,15 @@ export interface FirebaseClientConfig {
  * Never reads or persists configuration secrets in localStorage.
  */
 export function getActiveFirebaseConfig(): FirebaseClientConfig {
+  const envAuthDomain = (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim();
+  const browserHost =
+    typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  const resolvedAuthDomain =
+    browserHost === "clinic.noorulqamar.com" ? "clinic.noorulqamar.com" : envAuthDomain;
+
   return {
     apiKey: (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "").trim(),
-    authDomain: (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim(),
+    authDomain: resolvedAuthDomain,
     projectId: (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "").trim(),
     storageBucket: (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "").trim(),
     messagingSenderId: (process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "").trim(),
@@ -423,6 +429,7 @@ export async function resolveGoogleRedirectSession(): Promise<{
 
   redirectResultPromise = (async () => {
     try {
+      const wasPendingRedirect = hasPendingGoogleRedirect();
       const authInstance = getFirebaseAuth();
       await ensureFirebaseAuthPersistence(authInstance);
       const result = await withAuthTimeout(
@@ -431,7 +438,9 @@ export async function resolveGoogleRedirectSession(): Promise<{
         "Google redirect verification timed out. Please try again."
       );
       clearPendingGoogleRedirect();
-      return { user: result?.user || authInstance.currentUser || null };
+      return {
+        user: result?.user || (wasPendingRedirect ? authInstance.currentUser : null),
+      };
     } catch (err: any) {
       clearPendingGoogleRedirect();
       const code = err?.code ? String(err.code) : undefined;

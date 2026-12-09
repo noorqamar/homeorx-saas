@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getCurrentDoctor } from "@/app/actions/auth";
-import { signOutFirebaseUser } from "@/lib/firebase";
+import {
+  signOutFirebaseUser,
+  clearPendingGoogleRedirect,
+  consumePendingRedirectDestination,
+} from "@/lib/firebase";
 
 export function Topbar({
   onMenuClick,
@@ -91,9 +95,17 @@ export function Topbar({
     if (isLoggingOut) return;
     if (confirm("Are you sure you want to log out of HomeoRx?")) {
       setIsLoggingOut(true);
-      void signOutFirebaseUser().catch(() => {});
-      await fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
-      router.replace("/login");
+      clearPendingGoogleRedirect();
+      consumePendingRedirectDestination();
+      await Promise.all([
+        signOutFirebaseUser().catch(() => {}),
+        fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+        }).catch(() => {}),
+      ]);
+      window.location.replace("/login?loggedOut=1");
     }
   };
 

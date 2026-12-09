@@ -81,6 +81,7 @@ import {
   FlaskConical,
   Leaf,
   MapPin,
+  Mail,
 } from "lucide-react";
 
 // Helper to cleanly parse bilingual data into Line 1 (English) and Line 2 (Urdu)
@@ -374,16 +375,50 @@ export function PrescriptionRenderer({
             >
               {clinicTheme.tagline}
             </p>
-            {clinicTheme.timings && (
+            {(clinicTheme.timings || clinicTheme.email || clinicTheme.address) && (
               <div
                 className={
                   fixedA4
-                    ? "flex items-center justify-start gap-1 text-[9px] text-emerald-900 font-semibold pt-0.5"
-                    : "flex items-center justify-center sm:justify-start gap-1 text-[8.5px] sm:text-[9px] text-emerald-900 font-semibold pt-0.5 print:justify-start print:text-[9px]"
+                    ? "space-y-0.5 pt-0.5 text-[8.5px] text-slate-700 font-medium"
+                    : "space-y-0.5 pt-0.5 text-[8px] sm:text-[8.5px] text-slate-700 font-medium print:text-[8.5px]"
                 }
               >
-                <Clock className="h-3 w-3 text-emerald-700 shrink-0" />
-                <span>{clinicTheme.timings}</span>
+                {clinicTheme.timings && (
+                  <div
+                    className={
+                      fixedA4
+                        ? "flex items-start justify-start gap-1 text-emerald-900 font-semibold"
+                        : "flex items-start justify-center sm:justify-start gap-1 text-emerald-900 font-semibold print:justify-start"
+                    }
+                  >
+                    <Clock className="h-3 w-3 text-emerald-700 shrink-0 mt-0.5" />
+                    <span className="break-words min-w-0">{clinicTheme.timings}</span>
+                  </div>
+                )}
+                {clinicTheme.email && (
+                  <div
+                    className={
+                      fixedA4
+                        ? "flex items-start justify-start gap-1"
+                        : "flex items-start justify-center sm:justify-start gap-1 print:justify-start"
+                    }
+                  >
+                    <Mail className="h-2.5 w-2.5 text-slate-600 shrink-0 mt-0.5" />
+                    <span className="break-all min-w-0">{clinicTheme.email}</span>
+                  </div>
+                )}
+                {clinicTheme.address && (
+                  <div
+                    className={
+                      fixedA4
+                        ? "flex items-start justify-start gap-1"
+                        : "flex items-start justify-center sm:justify-start gap-1 print:justify-start"
+                    }
+                  >
+                    <MapPin className="h-2.5 w-2.5 text-slate-600 shrink-0 mt-0.5" />
+                    <span className="break-words min-w-0">{clinicTheme.address}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

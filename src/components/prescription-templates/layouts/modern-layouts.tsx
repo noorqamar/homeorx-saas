@@ -109,11 +109,27 @@ export function ElegantGreenLayout({
                       >
                         {clinicTheme.tagline}
                       </p>
-                      {clinicTheme.timings && (
-                        <p className="text-[9px] text-emerald-200 flex items-center gap-1 mt-1">
-                          <Clock className="h-2.5 w-2.5 shrink-0" />
-                          <span>{clinicTheme.timings}</span>
-                        </p>
+                      {(clinicTheme.timings || clinicTheme.email || clinicTheme.address) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[8.5px] text-emerald-100 mt-1">
+                          {clinicTheme.timings && (
+                            <span className="inline-flex items-center gap-1 font-medium text-emerald-200 min-w-0">
+                              <Clock className="h-2.5 w-2.5 shrink-0" />
+                              <span className="break-words">{clinicTheme.timings}</span>
+                            </span>
+                          )}
+                          {clinicTheme.email && (
+                            <span className="inline-flex items-center gap-1 min-w-0">
+                              <Mail className="h-2.5 w-2.5 shrink-0" />
+                              <span className="break-all">{clinicTheme.email}</span>
+                            </span>
+                          )}
+                          {clinicTheme.address && (
+                            <span className="inline-flex items-center gap-1 min-w-0">
+                              <MapPin className="h-2.5 w-2.5 shrink-0" />
+                              <span className="break-words">{clinicTheme.address}</span>
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -540,10 +556,27 @@ export function ModernPurpleLayout({
                     >
                       {clinicTheme.tagline}
                     </p>
-                    {clinicTheme.timings && (
-                      <p className="text-[8.5px] text-violet-700 font-semibold mt-0.5 flex items-center gap-1">
-                        <Clock className="h-2.5 w-2.5" /> {clinicTheme.timings}
-                      </p>
+                    {(clinicTheme.timings || clinicTheme.email || clinicTheme.address) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[8.5px] text-slate-600 mt-0.5">
+                        {clinicTheme.timings && (
+                          <span className="inline-flex items-center gap-1 text-violet-700 font-semibold min-w-0">
+                            <Clock className="h-2.5 w-2.5 shrink-0" />
+                            <span className="break-words">{clinicTheme.timings}</span>
+                          </span>
+                        )}
+                        {clinicTheme.email && (
+                          <span className="inline-flex items-center gap-1 min-w-0">
+                            <Mail className="h-2.5 w-2.5 text-violet-600 shrink-0" />
+                            <span className="break-all">{clinicTheme.email}</span>
+                          </span>
+                        )}
+                        {clinicTheme.address && (
+                          <span className="inline-flex items-center gap-1 min-w-0">
+                            <MapPin className="h-2.5 w-2.5 text-violet-600 shrink-0" />
+                            <span className="break-words">{clinicTheme.address}</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -917,8 +950,15 @@ export function LuxuryGoldLayout({
                       </p>
                     )}
                     {clinicTheme.email && (
-                      <p className="flex items-center gap-1">
-                        <Mail className="h-3 w-3 text-amber-800 shrink-0" /> {clinicTheme.email}
+                      <p className="flex items-start gap-1">
+                        <Mail className="h-3 w-3 text-amber-800 shrink-0 mt-0.5" />{" "}
+                        <span className="break-all min-w-0">{clinicTheme.email}</span>
+                      </p>
+                    )}
+                    {clinicTheme.address && (
+                      <p className="flex items-start gap-1">
+                        <MapPin className="h-3 w-3 text-amber-800 shrink-0 mt-0.5" />{" "}
+                        <span className="break-words min-w-0">{clinicTheme.address}</span>
                       </p>
                     )}
                   </div>
@@ -1335,10 +1375,27 @@ export function MinimalBwLayout({
                     >
                       {clinicTheme.tagline}
                     </p>
-                    {clinicTheme.timings && (
-                      <p className="text-[8.5px] text-slate-700 mt-0.5">
-                        Timings: {clinicTheme.timings}
-                      </p>
+                    {(clinicTheme.timings || clinicTheme.email || clinicTheme.address) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[8.5px] text-slate-700 mt-0.5">
+                        {clinicTheme.timings && (
+                          <span className="inline-flex items-center gap-1 min-w-0">
+                            <Clock className="h-2.5 w-2.5 shrink-0" />
+                            <span className="break-words">{clinicTheme.timings}</span>
+                          </span>
+                        )}
+                        {clinicTheme.email && (
+                          <span className="inline-flex items-center gap-1 min-w-0">
+                            <Mail className="h-2.5 w-2.5 shrink-0" />
+                            <span className="break-all">{clinicTheme.email}</span>
+                          </span>
+                        )}
+                        {clinicTheme.address && (
+                          <span className="inline-flex items-center gap-1 min-w-0">
+                            <MapPin className="h-2.5 w-2.5 shrink-0" />
+                            <span className="break-words">{clinicTheme.address}</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

@@ -81,6 +81,7 @@ jobs:
           APP_DIR="/home/noorulqamar/homeorx-saas"
           export PATH="/opt/alt/alt-nodejs22/root/usr/bin:$PATH"
           mkdir -p "$APP_DIR/tmp"
+          rm -rf "$APP_DIR/.next/server/route-cache"
           tar -xzf /home/noorulqamar/homeorx-deploy.tar.gz -C "$APP_DIR"
           rm -f /home/noorulqamar/homeorx-deploy.tar.gz
           chmod 750 "$APP_DIR/scripts/hostlico-pg-backup.sh"
