@@ -29,6 +29,13 @@ if (fs.existsSync(envPath)) {
   }
 }
 
+if (!process.env.TOKIO_WORKER_THREADS) {
+  process.env.TOKIO_WORKER_THREADS = "4";
+}
+if (!process.env.UV_THREADPOOL_SIZE) {
+  process.env.UV_THREADPOOL_SIZE = "2";
+}
+
 if (!process.env.HOSTNAME || process.env.HOSTNAME.includes(".")) {
   process.env.HOSTNAME = "127.0.0.1";
 }

@@ -819,6 +819,7 @@ export function PrescriptionFormClient({
 
   const handleCreateInlinePatient = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingNewPatient) return;
     setNewPatientError(null);
 
     if (!newPatientName.trim() || newPatientName.trim().length < 2) {
@@ -1602,181 +1603,6 @@ export function PrescriptionFormClient({
                 )}
               </div>
             )}
-
-            {/* Inline New Patient Registration Modal */}
-            {showNewPatientModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-                  <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-5 py-3.5 text-white flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <UserPlus className="h-4 w-4 text-emerald-400" />
-                      <h3 className="text-sm font-bold">Add New Patient</h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={closeNewPatientForm}
-                      className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
-                      aria-label="Close new patient form"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleCreateInlinePatient} className="p-5 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Full Name <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newPatientName}
-                          onChange={(e) => setNewPatientName(e.target.value)}
-                          placeholder="e.g. Muhammad Ali"
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                          required
-                          autoFocus
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Mobile Number <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="tel"
-                          value={newPatientPhone}
-                          onChange={(e) => {
-                            setNewPatientPhone(e.target.value);
-                            setNewPatientError(null);
-                          }}
-                          placeholder="e.g. 0300-1234567"
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Age (Years) <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={130}
-                          value={newPatientAge}
-                          onChange={(e) => setNewPatientAge(e.target.value)}
-                          placeholder="e.g. 34"
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                          required
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                          Gender <span className="text-rose-500">*</span>
-                        </label>
-                        <div className="grid grid-cols-2 gap-2">
-                          {(["Male", "Female"] as const).map((g) => (
-                            <button
-                              key={g}
-                              type="button"
-                              onClick={() => setNewPatientGender(g)}
-                              className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${
-                                newPatientGender === g
-                                  ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                              }`}
-                            >
-                              {g}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                          Address <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={newPatientAddress}
-                          onChange={(e) => setNewPatientAddress(e.target.value)}
-                          placeholder="Street, sector, or city..."
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                          Email <span className="font-normal text-slate-400">(Optional)</span>
-                        </label>
-                        <input
-                          type="email"
-                          value={newPatientEmail}
-                          onChange={(e) => setNewPatientEmail(e.target.value)}
-                          placeholder="patient@example.com"
-                          className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {duplicatePatientMatch && (
-                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2 text-xs">
-                        <div className="flex items-start gap-2 text-amber-900">
-                          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold">Existing Patient Found with This Mobile Number</p>
-                            <p className="text-[11px] text-amber-800 mt-0.5">
-                              <strong>{duplicatePatientMatch.name}</strong> ({duplicatePatientMatch.patientNumber}) •{" "}
-                              {duplicatePatientMatch.gender}, {duplicatePatientMatch.age ?? "—"} yrs •{" "}
-                              {duplicatePatientMatch.phone || duplicatePatientMatch.whatsapp}
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => handleSelectExistingDuplicate(duplicatePatientMatch)}
-                          className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-8"
-                        >
-                          <Check className="h-3.5 w-3.5 mr-1.5" />
-                          Select Existing Patient
-                        </Button>
-                      </div>
-                    )}
-
-                    {newPatientError && !duplicatePatientMatch && (
-                      <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 shrink-0" />
-                        <span>{newPatientError}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={closeNewPatientForm}
-                        disabled={isSavingNewPatient}
-                        className="text-xs"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isSavingNewPatient}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4"
-                      >
-                        {isSavingNewPatient ? "Saving..." : "Save & Select Patient"}
-                      </Button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -2434,6 +2260,181 @@ export function PrescriptionFormClient({
           </div>
         </div>
       </form>
+
+      {/* Inline New Patient Registration Modal (outside prescription <form> to avoid nested forms) */}
+      {showNewPatientModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-emerald-400" />
+                <h3 className="text-sm font-bold">Add New Patient</h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeNewPatientForm}
+                className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+                aria-label="Close new patient form"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateInlinePatient} className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Full Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={newPatientName}
+                    onChange={(e) => setNewPatientName(e.target.value)}
+                    placeholder="e.g. Muhammad Ali"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Mobile Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={newPatientPhone}
+                    onChange={(e) => {
+                      setNewPatientPhone(e.target.value);
+                      setNewPatientError(null);
+                    }}
+                    placeholder="e.g. 0300-1234567"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Age (Years) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={130}
+                    value={newPatientAge}
+                    onChange={(e) => setNewPatientAge(e.target.value)}
+                    placeholder="e.g. 34"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    required
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    Gender <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Male", "Female"] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setNewPatientGender(g)}
+                        className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${
+                          newPatientGender === g
+                            ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                            : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Address <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={newPatientAddress}
+                    onChange={(e) => setNewPatientAddress(e.target.value)}
+                    placeholder="Street, sector, or city..."
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Email <span className="font-normal text-slate-400">(Optional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={newPatientEmail}
+                    onChange={(e) => setNewPatientEmail(e.target.value)}
+                    placeholder="patient@example.com"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {duplicatePatientMatch && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2 text-xs">
+                  <div className="flex items-start gap-2 text-amber-900">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Existing Patient Found with This Mobile Number</p>
+                      <p className="text-[11px] text-amber-800 mt-0.5">
+                        <strong>{duplicatePatientMatch.name}</strong> ({duplicatePatientMatch.patientNumber}) •{" "}
+                        {duplicatePatientMatch.gender}, {duplicatePatientMatch.age ?? "—"} yrs •{" "}
+                        {duplicatePatientMatch.phone || duplicatePatientMatch.whatsapp}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleSelectExistingDuplicate(duplicatePatientMatch)}
+                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-8"
+                  >
+                    <Check className="h-3.5 w-3.5 mr-1.5" />
+                    Select Existing Patient
+                  </Button>
+                </div>
+              )}
+
+              {newPatientError && !duplicatePatientMatch && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{newPatientError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={closeNewPatientForm}
+                  disabled={isSavingNewPatient}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSavingNewPatient}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4"
+                >
+                  {isSavingNewPatient ? "Saving..." : "Save & Select Patient"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Live Prescription Preview Modal */}
       {showPreviewModal && (
