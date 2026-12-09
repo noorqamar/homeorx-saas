@@ -147,13 +147,18 @@ async function verifyEdgeSessionToken(
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const host = (
+  const rawHostHeader = (
     request.headers.get("x-forwarded-host") ||
     request.headers.get("host") ||
     ""
   )
-    .split(":")[0]
-    .toLowerCase();
+    .split(",")[0]
+    .trim();
+  const host = rawHostHeader.split(":")[0].toLowerCase();
+  const isLocalHost = host === "localhost" || host === "127.0.0.1" || host === "";
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto = forwardedProto || (isLocalHost ? "http" : "https");
+  const publicOrigin = !isLocalHost && rawHostHeader ? `${proto}://${rawHostHeader}` : request.nextUrl.origin;
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
@@ -258,12 +263,12 @@ export async function middleware(request: NextRequest) {
   // Redirect already cryptographically verified users away from login/register
   // unless server-side verification requested re-authentication (e.g. stale tokenVersion / pre-MFA token).
   if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid && !isReauth) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.redirect(new URL("/dashboard", publicOrigin));
   }
 
   // Strictly block protected clinical & admin workspaces when no valid cryptographic session exists
   if (isProtected && !sessionCheck.valid) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL("/login", publicOrigin);
     loginUrl.searchParams.set("callbackUrl", pathname);
     const res = NextResponse.redirect(loginUrl);
     if (sessionCookie) {
@@ -277,7 +282,7 @@ export async function middleware(request: NextRequest) {
     (pathname === "/admin" || pathname.startsWith("/admin/")) &&
     sessionCheck.role !== "SUPER_ADMIN"
   ) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.redirect(new URL("/dashboard", publicOrigin));
   }
 
   const response = NextResponse.next();
