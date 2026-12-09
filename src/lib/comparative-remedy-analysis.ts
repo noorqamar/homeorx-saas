@@ -73,6 +73,10 @@ export interface EvidenceBreakdownRow {
 export interface RankedRemedyCandidate {
   rank: number;
   remedyName: string;
+  canonicalMedicineId?: string | null;
+  storedRemedyName?: string;
+  nameIncomplete?: boolean;
+  nameReviewNote?: string | null;
   correspondenceScore: number;
   matchedSymptoms: string[];
   unmatchedSymptoms: string[];
@@ -705,5 +709,124 @@ export function rankComparativeRemedyEvidence(
     selectedRelievingFactors: uniqueRel.map((f) => f.name),
     deduplicationStats,
     rankedRemedies: scored.slice(0, 20),
+  };
+}
+
+export interface CanonicalMedicineRecord {
+  id: string;
+  name: string;
+  latinName?: string | null;
+  synonyms?: string | null;
+  abbreviation?: string | null;
+}
+
+function normalizeNameForLookup(val?: string | null): string {
+  return (val || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * Resolves each ranked remedy strictly against the authoritative Medicine Database
+ * without guessing, expanding abbreviations, or merging distinct species.
+ * - Exact match on name, latinName, or exact synonym -> canonical Medicine.name
+ * - Unique unambiguous full-word prefix (e.g. "Symphytum" -> "Symphytum Officinale" when only 1 exists) -> canonical Medicine.name
+ * - Multiple matches (e.g. "Phytolacca" when both decandra & berry exist) or abbreviations/unmatched -> keeps stored name and flags nameIncomplete=true
+ */
+export function resolveCanonicalRemedyNames(
+  analysis: ComparativeAnalysisOutput,
+  medicines: readonly CanonicalMedicineRecord[]
+): ComparativeAnalysisOutput {
+  if (!analysis.rankedRemedies.length || medicines.length === 0) {
+    return analysis;
+  }
+
+  const exactMap = new Map<string, CanonicalMedicineRecord>();
+  const catalogEntries = medicines.map((m) => ({
+    med: m,
+    normName: normalizeNameForLookup(m.name),
+    normLatin: normalizeNameForLookup(m.latinName),
+  }));
+
+  for (const entry of catalogEntries) {
+    if (entry.normName && !exactMap.has(entry.normName)) {
+      exactMap.set(entry.normName, entry.med);
+    }
+    if (entry.normLatin && !exactMap.has(entry.normLatin)) {
+      exactMap.set(entry.normLatin, entry.med);
+    }
+    if (entry.med.synonyms) {
+      const synTokens = entry.med.synonyms.split(/[,;|]+/);
+      for (const tok of synTokens) {
+        const normSyn = normalizeNameForLookup(tok);
+        if (normSyn && !exactMap.has(normSyn)) {
+          exactMap.set(normSyn, entry.med);
+        }
+      }
+    }
+  }
+
+  const resolvedRemedies = analysis.rankedRemedies.map((candidate) => {
+    const rawStored = candidate.remedyName.trim().replace(/\s+/g, " ");
+    const normRaw = rawStored.toLowerCase();
+
+    // 1. Exact authoritative match (preserves distinct species like Phytolacca decandra vs Phytolacca berry)
+    const exact = exactMap.get(normRaw);
+    if (exact) {
+      return {
+        ...candidate,
+        remedyName: exact.name,
+        canonicalMedicineId: exact.id,
+        storedRemedyName: rawStored,
+        nameIncomplete: false,
+        nameReviewNote: null,
+      };
+    }
+
+    // Never guess or auto-expand abbreviations (e.g. "Phyt.", "Puls.")
+    const looksAbbreviated = rawStored.endsWith(".") || rawStored.length < 4;
+    if (!looksAbbreviated) {
+      const prefix = `${normRaw} `;
+      const prefixMatches = catalogEntries.filter(
+        (e) => e.normName.startsWith(prefix) || e.normLatin.startsWith(prefix)
+      );
+
+      if (prefixMatches.length === 1) {
+        const uniqueMatch = prefixMatches[0].med;
+        return {
+          ...candidate,
+          remedyName: uniqueMatch.name,
+          canonicalMedicineId: uniqueMatch.id,
+          storedRemedyName: rawStored,
+          nameIncomplete: false,
+          nameReviewNote: null,
+        };
+      }
+
+      if (prefixMatches.length > 1) {
+        const candidatesList = prefixMatches.slice(0, 3).map((m) => m.med.name).join(" / ");
+        return {
+          ...candidate,
+          remedyName: rawStored,
+          canonicalMedicineId: null,
+          storedRemedyName: rawStored,
+          nameIncomplete: true,
+          nameReviewNote: `Ambiguous short name — matches multiple medicines (${candidatesList}). Verify full name before prescribing.`,
+        };
+      }
+    }
+
+    return {
+      ...candidate,
+      remedyName: rawStored,
+      canonicalMedicineId: null,
+      storedRemedyName: rawStored,
+      nameIncomplete: true,
+      nameReviewNote:
+        "Incomplete or unlinked remedy name — verify full canonical name in Medicine Database.",
+    };
+  });
+
+  return {
+    ...analysis,
+    rankedRemedies: resolvedRemedies,
   };
 }

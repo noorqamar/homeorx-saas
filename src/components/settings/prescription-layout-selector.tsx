@@ -27,6 +27,7 @@ interface PreviewBrandingInput {
   subClinicName?: string | null;
   tagline?: string | null;
   address?: string | null;
+  email?: string | null;
   phone?: string | null;
   timings?: string | null;
   logo?: string | null;

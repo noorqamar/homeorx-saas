@@ -8,6 +8,7 @@ import {
   deduplicateModalityFactors,
   evaluateTextAgainstModalityFactor,
   rankComparativeRemedyEvidence,
+  resolveCanonicalRemedyNames,
   type ComparativeAnalysisOutput,
   type RawEvidenceRecord,
   type SelectedModalityFactorInput,
@@ -436,10 +437,23 @@ export async function runComparativeRemedyAnalysisAction(input: {
     }
   }
 
-  const analysis = rankComparativeRemedyEvidence(cleanSymptoms, evidenceRecords, {
+  const rawAnalysis = rankComparativeRemedyEvidence(cleanSymptoms, evidenceRecords, {
     aggravatingFactors: uniqueAgg,
     relievingFactors: uniqueRel,
   });
+
+  const activeMedicines = await db.medicine.findMany({
+    where: { active: true },
+    select: {
+      id: true,
+      name: true,
+      latinName: true,
+      synonyms: true,
+      abbreviation: true,
+    },
+  });
+
+  const analysis = resolveCanonicalRemedyNames(rawAnalysis, activeMedicines);
 
   const savedSession = await db.remedyComparisonSession.create({
     data: {

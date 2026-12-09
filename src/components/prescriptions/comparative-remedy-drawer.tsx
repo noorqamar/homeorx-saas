@@ -251,7 +251,20 @@ export function ComparativeRemedyDrawer({
                           <th className="p-3 font-bold text-slate-700">Feature</th>
                           {topThree.map((r) => (
                             <th key={r.remedyName} className="p-3 font-bold text-indigo-900">
-                              Rank {r.rank} — {r.remedyName}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>
+                                  Rank {r.rank} — {r.remedyName}
+                                </span>
+                                {r.nameIncomplete && (
+                                  <Badge
+                                    variant="warning"
+                                    className="text-[9px] px-1.5 py-0"
+                                    title={r.nameReviewNote || "Verify full medicine name"}
+                                  >
+                                    Verify Name
+                                  </Badge>
+                                )}
+                              </div>
                             </th>
                           ))}
                         </tr>
@@ -376,6 +389,15 @@ export function ComparativeRemedyDrawer({
                                 <span className="text-sm font-bold text-slate-900">
                                   {r.remedyName}
                                 </span>
+                                {r.nameIncomplete && (
+                                  <Badge
+                                    variant="warning"
+                                    className="text-[10px]"
+                                    title={r.nameReviewNote || "Verify full medicine name"}
+                                  >
+                                    Verify Full Name
+                                  </Badge>
+                                )}
                                 <span className="text-xs font-extrabold text-emerald-700">
                                   {r.correspondenceScore}% match
                                 </span>
@@ -427,6 +449,12 @@ export function ComparativeRemedyDrawer({
 
                         {isExp && (
                           <div className="bg-slate-50 border-t border-slate-100 px-4 py-3 space-y-3">
+                            {r.nameIncomplete && r.nameReviewNote && (
+                              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-center gap-2">
+                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                <span>{r.nameReviewNote}</span>
+                              </div>
+                            )}
                             {/* Structured Evidence Breakdown Table */}
                             {r.evidenceBreakdown && r.evidenceBreakdown.length > 0 && (
                               <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">

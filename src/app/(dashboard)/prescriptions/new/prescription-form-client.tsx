@@ -1234,6 +1234,7 @@ export function PrescriptionFormClient({
       clinicName: clinicBranding?.clinicName || "Homeopathy Clinic",
       tagline: clinicBranding?.tagline || "Gentle. Natural. Effective.",
       phone: clinicBranding?.phone || "",
+      email: clinicBranding?.email || "",
       address: clinicBranding?.address || "",
       timings: clinicBranding?.timings || "",
       logo: clinicBranding?.logo || "",
