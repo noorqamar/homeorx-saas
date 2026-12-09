@@ -33,6 +33,13 @@ import {
   runBrowserImageOcr,
   runBrowserScannedPdfOcr,
 } from "@/lib/clinical-pdf-ocr";
+import {
+  classifyMicrophoneError,
+  getSpeechRecognitionConstructor,
+  queryMicrophonePermission,
+  verifyAndReleaseMicrophone,
+  type ClassifiedMicError,
+} from "@/lib/microphone-permission";
 
 export interface UploadedIntakeDocument {
   id: string;
@@ -134,13 +141,17 @@ export function ClinicalCaseIntake({
   onApplyToAssessment,
 }: ClinicalCaseIntakeProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const manualNotesRef = useRef<HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const isPausedRef = useRef(false);
   const isCancelledRef = useRef(false);
+  const isStartingMicRef = useRef(false);
 
   const [recordingState, setRecordingState] = useState<"IDLE" | "RECORDING" | "PAUSED">("IDLE");
+  const [isCheckingMic, setIsCheckingMic] = useState(false);
   const [interimSpeech, setInterimSpeech] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
+  const [micPermissionModal, setMicPermissionModal] = useState<ClassifiedMicError | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showConsolidated, setShowConsolidated] = useState(false);
@@ -156,16 +167,27 @@ export function ClinicalCaseIntake({
   const valueRef = useRef(value);
   valueRef.current = value;
 
+  function cleanupRecognition(mode: "stop" | "abort" = "abort") {
+    const existing = recognitionRef.current;
+    if (!existing) return;
+    recognitionRef.current = null;
+    try {
+      existing.onresult = null;
+      existing.onerror = null;
+      existing.onend = null;
+      if (mode === "stop") {
+        existing.stop();
+      } else {
+        existing.abort();
+      }
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // ignore
-        }
-        recognitionRef.current = null;
-      }
+      cleanupRecognition("abort");
     };
   }, []);
 
@@ -174,89 +196,113 @@ export function ClinicalCaseIntake({
   }
 
   function startSpeechRecognition() {
+    if (isStartingMicRef.current) return;
     setMicError(null);
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    const SpeechRec = getSpeechRecognitionConstructor();
     if (!SpeechRec) {
-      setMicError(
-        "Browser speech recognition is unavailable here. Please type clinical notes manually."
-      );
+      const classified = classifyMicrophoneError({
+        name: "NotSupportedError",
+        message: "SpeechRecognition API is not supported in this browser.",
+      });
+      setMicError(classified.message);
       return;
     }
 
     isPausedRef.current = false;
     isCancelledRef.current = false;
+    isStartingMicRef.current = true;
+    setIsCheckingMic(true);
 
     const createAndStart = async () => {
       try {
-        if (navigator.mediaDevices?.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach((t) => t.stop());
+        cleanupRecognition("abort");
+
+        const permState = await queryMicrophonePermission();
+        if (permState === "denied") {
+          const blocked = classifyMicrophoneError({ name: "NotAllowedError" });
+          setMicPermissionModal(blocked);
+          setMicError(blocked.message);
+          setRecordingState("IDLE");
+          return;
         }
-      } catch {
-        setMicError(
-          "Microphone permission denied or unavailable. Please allow microphone access or type notes manually."
-        );
-        setRecordingState("IDLE");
-        return;
-      }
 
-      const rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = valueRef.current.speechLang || "en-PK";
-
-      rec.onresult = (event: any) => {
-        if (isPausedRef.current || isCancelledRef.current) return;
-        let finalChunk = "";
-        let interimChunk = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const res = event.results[i];
-          const text = res[0]?.transcript || "";
-          if (res.isFinal) {
-            finalChunk += (finalChunk ? " " : "") + text.trim();
-          } else {
-            interimChunk += (interimChunk ? " " : "") + text.trim();
+        const micCheck = await verifyAndReleaseMicrophone();
+        if (!micCheck.ok) {
+          if (micCheck.error.isPermissionBlocked) {
+            setMicPermissionModal(micCheck.error);
           }
+          setMicError(micCheck.error.message);
+          setRecordingState("IDLE");
+          return;
         }
-        setInterimSpeech(interimChunk);
-        if (finalChunk) {
-          const existing = valueRef.current.voiceTranscript.trim();
-          const combined = existing ? `${existing} ${finalChunk}` : finalChunk;
-          updateState({ voiceTranscript: combined });
-        }
-      };
 
-      rec.onerror = (event: any) => {
-        if (isCancelledRef.current) return;
-        const code = event?.error || "speech_error";
-        if (code === "not-allowed" || code === "service-not-allowed") {
-          setMicError(
-            "Microphone permission denied. Please enable microphone access or enter clinical notes manually."
-          );
-        } else if (code !== "aborted") {
-          setMicError(
-            `Speech recognition error (${code}). You can retry or edit the transcript manually.`
-          );
-        }
-        setRecordingState("IDLE");
-        setInterimSpeech("");
-      };
+        setMicPermissionModal(null);
 
-      rec.onend = () => {
-        setInterimSpeech("");
-        if (!isPausedRef.current && !isCancelledRef.current) {
+        const rec = new SpeechRec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = valueRef.current.speechLang || "en-PK";
+
+        rec.onresult = (event: any) => {
+          if (isPausedRef.current || isCancelledRef.current) return;
+          let finalChunk = "";
+          let interimChunk = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const text = res[0]?.transcript || "";
+            if (res.isFinal) {
+              finalChunk += (finalChunk ? " " : "") + text.trim();
+            } else {
+              interimChunk += (interimChunk ? " " : "") + text.trim();
+            }
+          }
+          setInterimSpeech(interimChunk);
+          if (finalChunk) {
+            const existing = valueRef.current.voiceTranscript.trim();
+            const combined = existing ? `${existing} ${finalChunk}` : finalChunk;
+            updateState({ voiceTranscript: combined });
+          }
+        };
+
+        rec.onerror = (event: any) => {
+          if (isCancelledRef.current) return;
+          const code = event?.error || "speech_error";
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            const blocked = classifyMicrophoneError({ name: "NotAllowedError" });
+            setMicPermissionModal(blocked);
+            setMicError(blocked.message);
+          } else if (code !== "aborted") {
+            setMicError(
+              `Speech recognition error (${code}). You can retry or edit the transcript manually.`
+            );
+          }
+          setRecordingState("IDLE");
+          setInterimSpeech("");
+        };
+
+        rec.onend = () => {
+          setInterimSpeech("");
+          if (!isPausedRef.current && !isCancelledRef.current) {
+            setRecordingState("IDLE");
+          }
+        };
+
+        recognitionRef.current = rec;
+        try {
+          rec.start();
+          setRecordingState("RECORDING");
+        } catch (startErr) {
+          const classified = classifyMicrophoneError(startErr);
+          if (classified.isPermissionBlocked) {
+            setMicPermissionModal(classified);
+          }
+          setMicError(classified.message);
           setRecordingState("IDLE");
         }
-      };
-
-      recognitionRef.current = rec;
-      try {
-        rec.start();
-        setRecordingState("RECORDING");
-      } catch {
-        setMicError("Unable to start voice narration. Please retry or type manually.");
-        setRecordingState("IDLE");
+      } finally {
+        isStartingMicRef.current = false;
+        setIsCheckingMic(false);
       }
     };
 
@@ -267,13 +313,7 @@ export function ClinicalCaseIntake({
     isPausedRef.current = true;
     setRecordingState("PAUSED");
     setInterimSpeech("");
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-    }
+    cleanupRecognition("stop");
   }
 
   function handleResumeMic() {
@@ -285,14 +325,7 @@ export function ClinicalCaseIntake({
     isCancelledRef.current = false;
     setRecordingState("IDLE");
     setInterimSpeech("");
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
+    cleanupRecognition("stop");
   }
 
   function handleCancelMic() {
@@ -300,14 +333,7 @@ export function ClinicalCaseIntake({
     isCancelledRef.current = true;
     setRecordingState("IDLE");
     setInterimSpeech("");
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    }
+    cleanupRecognition("abort");
   }
 
   async function runBrowserOcr(file: File, docId: string) {
@@ -731,6 +757,7 @@ export function ClinicalCaseIntake({
 
         {/* Manual Case Textarea + Action Row */}
         <textarea
+          ref={manualNotesRef}
           rows={2}
           value={value.manualNotes}
           onChange={(e) => updateState({ manualNotes: e.target.value })}
@@ -766,12 +793,22 @@ export function ClinicalCaseIntake({
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={isCheckingMic}
                 onClick={startSpeechRecognition}
                 className="h-8 px-2.5 text-xs font-semibold border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
                 title="Start doctor voice narration"
               >
-                <Mic className="h-3.5 w-3.5 mr-1 text-rose-600" />
-                Narrate Case
+                {isCheckingMic ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin text-rose-600" />
+                    Checking Mic...
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-3.5 w-3.5 mr-1 text-rose-600" />
+                    Narrate Case
+                  </>
+                )}
               </Button>
             ) : (
               <Button
@@ -809,6 +846,97 @@ export function ClinicalCaseIntake({
           </Button>
         </div>
       </div>
+
+      {/* Microphone Access Required Guidance Modal */}
+      {micPermissionModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mic-permission-modal-title"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <MicOff className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4
+                    id="mic-permission-modal-title"
+                    className="text-sm font-bold text-slate-900"
+                  >
+                    {micPermissionModal.title}
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    HomeoRX needs microphone access to convert your spoken clinical observations into editable text.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMicPermissionModal(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+                aria-label="Close microphone guidance dialog"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">How to enable microphone access:</p>
+              <ul className="space-y-1.5 list-disc pl-4">
+                <li>
+                  <strong>Chrome / Edge:</strong> Click the site settings icon beside the address bar → <strong>Site settings</strong> → <strong>Microphone</strong> → <strong>Allow</strong>.
+                </li>
+                <li>
+                  <strong>Windows Privacy:</strong> Open <strong>Windows Privacy &amp; Security → Microphone</strong> and ensure microphone access for apps/browsers is enabled.
+                </li>
+                <li>
+                  After changing browser permissions, you may need to reload this page before retrying.
+                </li>
+              </ul>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setMicPermissionModal(null)}
+                className="text-xs"
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setMicPermissionModal(null);
+                  setTimeout(() => manualNotesRef.current?.focus(), 0);
+                }}
+                className="text-xs"
+              >
+                Continue with Manual Notes
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setMicPermissionModal(null);
+                  startSpeechRecognition();
+                }}
+                className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                Try Again
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Errors / Document Warnings */}
       {micError && (

@@ -23,7 +23,7 @@ const securityHeaders = [
   },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(self), browsing-topics=()",
+    value: "camera=(), microphone=(self), geolocation=(self), browsing-topics=()",
   },
   {
     key: "Cross-Origin-Opener-Policy",

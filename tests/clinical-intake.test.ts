@@ -10,6 +10,11 @@ import {
   extractStructuredClinicalCase,
   type ClinicalLibrarySnapshot,
 } from "../src/lib/clinical-case-intake";
+import {
+  classifyMicrophoneError,
+  queryMicrophonePermission,
+  verifyAndReleaseMicrophone,
+} from "../src/lib/microphone-permission";
 
 const MOCK_LIBRARY: ClinicalLibrarySnapshot = {
   chiefComplaints: [
@@ -402,6 +407,93 @@ async function runTests() {
 
     // Tenant isolation on patient lookup in analyze/route.ts
     assert.match(analyzeSrc, /tenantId:\s*session\.tenantId/, "analyze/route.ts must scope patient lookup by session.tenantId");
+  });
+
+  // 4. Microphone permission & lifecycle tests
+  await check("MIC-1: classifyMicrophoneError handles all 8 required browser/hardware errors", () => {
+    const expected: Array<[string, boolean]> = [
+      ["NotAllowedError", true],
+      ["PermissionDeniedError", true],
+      ["NotFoundError", false],
+      ["DevicesNotFoundError", false],
+      ["NotReadableError", false],
+      ["NotSupportedError", false],
+      ["SecurityError", true],
+      ["AbortError", false],
+    ];
+    for (const [name, isBlocked] of expected) {
+      const classified = classifyMicrophoneError({ name });
+      assert.equal(classified.code, name);
+      assert.equal(classified.isPermissionBlocked, isBlocked);
+      assert.ok(classified.message.length > 10);
+    }
+  });
+
+  await check("MIC-2: queryMicrophonePermission returns state cleanly and falls back when unsupported", async () => {
+    assert.equal(await queryMicrophonePermission({}), "unsupported");
+    assert.equal(
+      await queryMicrophonePermission({
+        permissions: { query: async () => ({ state: "granted" }) },
+      }),
+      "granted"
+    );
+    assert.equal(
+      await queryMicrophonePermission({
+        permissions: { query: async () => ({ state: "prompt" }) },
+      }),
+      "prompt"
+    );
+    assert.equal(
+      await queryMicrophonePermission({
+        permissions: { query: async () => ({ state: "denied" }) },
+      }),
+      "denied"
+    );
+    assert.equal(
+      await queryMicrophonePermission({
+        permissions: {
+          query: async () => {
+            throw new Error("not supported");
+          },
+        },
+      }),
+      "unsupported"
+    );
+  });
+
+  await check("MIC-3: verifyAndReleaseMicrophone stops temporary MediaStream tracks cleanly", async () => {
+    let stopped = false;
+    const res = await verifyAndReleaseMicrophone({
+      mediaDevices: {
+        getUserMedia: async () => ({
+          getAudioTracks: () => [{ stop: () => { stopped = true; } }],
+          getTracks: () => [{ stop: () => { stopped = true; } }],
+        }),
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(stopped, true);
+  });
+
+  await check("MIC-4: next.config.ts allows microphone=(self) instead of blocking with microphone=()", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const nextConfigSrc = fs.readFileSync(path.resolve(process.cwd(), "next.config.ts"), "utf8");
+    assert.match(nextConfigSrc, /Permissions-Policy[\s\S]*microphone=\(self\)/);
+    assert.doesNotMatch(nextConfigSrc, /microphone=\(\)/);
+  });
+
+  await check("MIC-5: clinical-case-intake.tsx never auto-starts microphone on mount", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const uiSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/prescriptions/clinical-case-intake.tsx"),
+      "utf8"
+    );
+    assert.doesNotMatch(uiSrc, /useEffect\(\s*\(\)\s*=>\s*\{[^}]*startSpeechRecognition/);
+    assert.match(uiSrc, /Microphone Access Required/);
+    assert.match(uiSrc, /Continue with Manual Notes/);
+    assert.match(uiSrc, /Try Again/);
   });
 
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);

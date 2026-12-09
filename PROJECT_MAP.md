@@ -75,4 +75,5 @@
 | `src/app/api/clinical-intake/extract-document/route.ts` | Document Extraction API | Authenticated, rate-limited, origin-checked document upload & extraction endpoint |
 | `src/app/api/clinical-intake/analyze/route.ts` | Clinical Case Analysis API | Authenticated, tenant-scoped clinical intake extraction & master-library matching endpoint |
 | `src/components/prescriptions/clinical-case-intake.tsx` | Doctor Clinical Case Intake UI | ChatGPT-style intake composer (`+` upload, voice mic with Pause/Resume/Stop/Cancel, 8-category editable review) |
+| `src/lib/microphone-permission.ts` | Microphone Permission & Lifecycle Helper | Checks `Permissions` API, verifies/releases `MediaStream` tracks, and classifies Web Speech / hardware errors |
 | `.github/workflows/deploy-hostlico.yml` | Hostlico CI/CD Workflow | Builds Next.js standalone bundle on GitHub Actions, packages assets, deploys via SSH, runs `prisma migrate deploy`, and verifies `/api/health` |
