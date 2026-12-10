@@ -46,12 +46,14 @@ export interface FirebaseClientConfig {
 export function getActiveFirebaseConfig(): FirebaseClientConfig {
   const envAuthDomain = (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim();
   const projectId = (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "").trim();
-  const browserHost =
-    typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  // Use Firebase's native authDomain (*.firebaseapp.com) rather than proxying /__/auth/handler
+  // through the app domain, so Google OAuth callbacks and /__/auth/iframe postMessage work reliably.
   const resolvedAuthDomain =
-    browserHost === "clinic.noorulqamar.com"
-      ? "clinic.noorulqamar.com"
-      : envAuthDomain || (projectId ? `${projectId}.firebaseapp.com` : "");
+    envAuthDomain && envAuthDomain !== "clinic.noorulqamar.com"
+      ? envAuthDomain
+      : projectId
+        ? `${projectId}.firebaseapp.com`
+        : envAuthDomain;
 
   return {
     apiKey: (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "").trim(),
@@ -279,26 +281,19 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
-export function createCoopSafePopupProxy(win: Window): Window {
-  let explicitlyClosed = false;
+export function createCoopSafePopupProxy(win: Window, graceMs = 2500): Window {
+  const openedAt = Date.now();
   try {
     return new Proxy(win, {
       get(target, prop) {
         if (prop === "closed") {
-          // Chromium's COOP: same-origin on accounts.google.com severs WindowProxy for the
-          // entire OAuth consent duration, causing win.closed to read true immediately and
-          // triggering Firebase's false auth/popup-closed-by-user cancellation.
-          return explicitlyClosed;
-        }
-        if (prop === "close") {
-          return () => {
-            explicitlyClosed = true;
-            try {
-              target.close();
-            } catch {
-              // Ignore COOP cross-origin close restrictions
-            }
-          };
+          // Chromium's COOP: same-origin on accounts.google.com severs WindowProxy,
+          // causing win.closed to read true immediately while the popup is still open.
+          // Suppress only during the initial graceMs window so real closes are still detected.
+          if (Date.now() - openedAt < graceMs) {
+            return false;
+          }
+          return Reflect.get(target, prop, target);
         }
         const value = Reflect.get(target, prop, target);
         if (typeof value === "function") {

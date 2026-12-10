@@ -175,19 +175,10 @@ async function main() {
     assert.ok(!notAllowedMsg.includes("auth/"));
   });
 
-  await runTest("11. COOP-safe popup proxy tracks explicit close() & reuses dynamic upstream nonce", () => {
-    let closedCalled = false;
-    const mockWin = {
-      closed: true,
-      close() {
-        closedCalled = true;
-      },
-    } as unknown as Window;
-    const proxyWin = createCoopSafePopupProxy(mockWin);
-    assert.equal(proxyWin.closed, false);
-    proxyWin.close();
-    assert.equal(closedCalled, true);
-    assert.equal(proxyWin.closed, true);
+  await runTest("11. COOP-safe popup proxy expires after grace window & reuses dynamic upstream nonce", () => {
+    const mockClosedWin = { closed: true } as unknown as Window;
+    const expiredProxy = createCoopSafePopupProxy(mockClosedWin, 0);
+    assert.equal(expiredProxy.closed, true);
 
     const dynamicNonceHtml = `<!DOCTYPE html><html><head><script nonce="dyn-nonce-xyz">fireauth.oauthhelper.widget.initialize();</script></head><body></body></html>`;
     const injectedDynamic = injectOAuthPopupLifecycleScript(dynamicNonceHtml);
