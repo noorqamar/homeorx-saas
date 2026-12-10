@@ -9,6 +9,7 @@ import {
 import {
   detectLanguage,
   extractStructuredClinicalCase,
+  matchRepertoryRubricsForItem,
   type ClinicalLibrarySnapshot,
 } from "../src/lib/clinical-case-intake";
 import {
@@ -901,6 +902,135 @@ async function runTests() {
     assert.ok(intakeUi.includes("translated-clinical-case-english"));
     assert.ok(formClient.includes("isPositiveApproved"));
     assert.ok(formClient.includes("handleApplyClinicalIntake"));
+  });
+
+  await check("EXT-25: Required Urdu sample case translates to Clinical English & extracts all 5 findings", () => {
+    const urduSample =
+      "ایک مریض ہے جس کا گلا ٹھنڈی ہوا لگنے سے خراب ہو جاتا ہے۔ ٹھنڈا پانی پینے سے درد بڑھ جاتا ہے اور گرم پانی پینے سے آرام آتا ہے۔ گلے میں خراش بھی محسوس ہوتی ہے۔";
+    const result = extractStructuredClinicalCase(
+      { voiceTranscript: urduSample },
+      {
+        ...MOCK_LIBRARY,
+        repertoryRubrics: [
+          {
+            id: "rep-throat-irr",
+            section: "THROAT",
+            rubric: "Throat irritation",
+            source: "Kent Repertory",
+            relatedMedicines: "Belladonna, Hepar sulph",
+          },
+          {
+            id: "rep-cold-air",
+            section: "GENERALITIES",
+            rubric: "Cold air agg",
+            source: "Boericke",
+            relatedMedicines: "Aconitum napellus, Hepar sulph",
+          },
+        ],
+      }
+    );
+
+    assert.equal(result.originalText, urduSample);
+    assert.equal(result.languageDetected, "urdu");
+    assert.ok(
+      /sore throat/i.test(result.normalizedEnglish) &&
+        /cold air/i.test(result.normalizedEnglish) &&
+        /cold water/i.test(result.normalizedEnglish) &&
+        /warm water/i.test(result.normalizedEnglish) &&
+        /irritation in the throat/i.test(result.normalizedEnglish),
+      `Unexpected Urdu translation: ${result.normalizedEnglish}`
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /sore throat/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /irritation in the throat/i.test(s.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold air/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold water/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /warm water/i.test(r.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.every((a) => Boolean(a.linkedToSymptom)),
+      true
+    );
+  });
+
+  await check("EXT-26: Repertory matching classifies EXACT, STRONG_SEMANTIC, and NO_MATCH without fabrication", () => {
+    const lib = {
+      ...MOCK_LIBRARY,
+      repertoryRubrics: [
+        {
+          id: "rep-exact",
+          section: "THROAT",
+          rubric: "Sore throat",
+          source: "Kent Repertory",
+          relatedMedicines: "Belladonna, Mercurius",
+        },
+        {
+          id: "rep-unrelated",
+          section: "EXTREMITIES",
+          rubric: "Knee pain while walking",
+          source: "Kent Repertory",
+          relatedMedicines: "Bryonia",
+        },
+      ],
+      knowledgeEntries: [
+        {
+          id: "ke-1",
+          categoryName: "Throat",
+          title: "Throat pain on swallowing",
+          symptom: "Pain on swallowing",
+          originalText: "Sharp pain in throat on swallowing.",
+          sourcePage: 42,
+          sourceTitle: "Quick Prescriber",
+          remedies: ["Belladonna", "Lachesis"],
+        },
+      ],
+    };
+
+    const exactMatch = matchRepertoryRubricsForItem(
+      { text: "Sore throat", normalizedText: "Sore throat", anatomicalLocation: "Throat" },
+      lib
+    );
+    assert.equal(exactMatch.status, "EXACT");
+    assert.equal(exactMatch.matches[0]?.rubricId, "rep-exact");
+
+    const keMatch = matchRepertoryRubricsForItem(
+      { text: "Pain on swallowing", normalizedText: "Pain on swallowing", anatomicalLocation: "Throat" },
+      lib
+    );
+    assert.equal(keMatch.status, "EXACT");
+    assert.equal(keMatch.matches[0]?.pageNumber, 42);
+    assert.equal(keMatch.matches[0]?.sourceBook, "Quick Prescriber");
+
+    const noMatch = matchRepertoryRubricsForItem(
+      { text: "Zygomatic numbness", normalizedText: "Zygomatic numbness" },
+      lib
+    );
+    assert.equal(noMatch.status, "NO_MATCH");
+    assert.equal(noMatch.matches.length, 0);
+  });
+
+  await check("EXT-27: Doctor approval & repertory review controls present in clinical-case-intake.tsx", () => {
+    const intakeUi = fs.readFileSync(
+      path.join(process.cwd(), "src", "components", "prescriptions", "clinical-case-intake.tsx"),
+      "utf8"
+    );
+    assert.ok(intakeUi.includes("Apply Approved Findings to Clinical Assessment"));
+    assert.ok(intakeUi.includes("Approve All Proposed"));
+    assert.ok(intakeUi.includes("No reliable repertory match found."));
+    assert.ok(intakeUi.includes("Accept Rubric"));
   });
 
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);

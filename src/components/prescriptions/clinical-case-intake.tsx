@@ -621,6 +621,59 @@ export function ClinicalCaseIntake({
     updateState({ extraction: next });
   }
 
+  function toggleItemApproval(cat: IntakeCategoryKey, id: string) {
+    if (!value.extraction) return;
+    const next: StructuredCaseExtraction = {
+      ...value.extraction,
+      categories: {
+        ...value.extraction.categories,
+        [cat]: value.extraction.categories[cat].map((item) => {
+          if (item.id !== id) return item;
+          const nextApproved = !item.approved;
+          return {
+            ...item,
+            approved: nextApproved,
+            status: nextApproved ? "APPROVED" : "REJECTED",
+          };
+        }),
+      },
+    };
+    updateState({ extraction: next });
+  }
+
+  function approveAllProposed() {
+    if (!value.extraction) return;
+    const updatedCategories = { ...value.extraction.categories };
+    for (const key of Object.keys(updatedCategories) as IntakeCategoryKey[]) {
+      updatedCategories[key] = updatedCategories[key].map((item) => {
+        if (item.polarity === "ABSENT" || item.polarity === "DENIED") {
+          return { ...item, approved: false, status: "REJECTED" };
+        }
+        return { ...item, approved: true, status: "APPROVED" };
+      });
+    }
+    updateState({
+      extraction: {
+        ...value.extraction,
+        categories: updatedCategories,
+      },
+    });
+  }
+
+  function selectItemRubric(cat: IntakeCategoryKey, id: string, rubricId: string | null) {
+    if (!value.extraction) return;
+    const next: StructuredCaseExtraction = {
+      ...value.extraction,
+      categories: {
+        ...value.extraction.categories,
+        [cat]: value.extraction.categories[cat].map((item) =>
+          item.id === id ? { ...item, acceptedRubricId: rubricId } : item
+        ),
+      },
+    };
+    updateState({ extraction: next });
+  }
+
   function saveEditedItem() {
     if (!value.extraction || !editingItem) return;
     const trimmed = editingItem.text.trim();
@@ -1175,6 +1228,21 @@ export function ClinicalCaseIntake({
             </div>
           </div>
 
+          {/* Guided Workflow Progress */}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700">
+            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">1. Original Case</span>
+            <span>→</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">2. Clinical English</span>
+            <span>→</span>
+            <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">3. Findings &amp; Repertory</span>
+            <span>→</span>
+            <span className={`px-2 py-0.5 rounded ${appliedBanner ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>
+              4. Apply Approved
+            </span>
+            <span>→</span>
+            <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-600">5. Compare Remedies</span>
+          </div>
+
           {/* 3. Structured Clinical Review (8 Categories) */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 pt-1">
             <div>
@@ -1183,10 +1251,19 @@ export function ClinicalCaseIntake({
                 3. Structured Clinical Review (8 Categories · {totalExtractedCount} items)
               </h4>
               <p className="text-[11px] text-slate-500">
-                Review, edit, reclassify, remove, or add items before applying to assessment &amp; comparing remedies
+                Review, approve/reject, edit, match repertory rubrics, and apply approved findings
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={approveAllProposed}
+                className="h-7 text-[11px]"
+              >
+                <Check className="h-3 w-3 mr-1" /> Approve All Proposed
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1206,7 +1283,7 @@ export function ClinicalCaseIntake({
                 }}
                 className="h-7 text-[11px] font-bold"
               >
-                <Check className="h-3 w-3 mr-1" /> Apply to Assessment
+                <Check className="h-3 w-3 mr-1" /> Apply Approved Findings to Clinical Assessment
               </Button>
               <Button
                 type="button"
@@ -1434,7 +1511,110 @@ export function ClinicalCaseIntake({
                                         {item.historicalTag}
                                       </span>
                                     )}
+                                    {item.linkedToSymptom && (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-sky-50 text-sky-800 border border-sky-200">
+                                        Linked: {item.linkedToSymptom}
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleItemApproval(cat.key, item.id)}
+                                      className={`text-[9px] font-bold px-1.5 py-0 rounded border ${
+                                        item.approved
+                                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                          : "bg-slate-100 text-slate-600 border-slate-300"
+                                      }`}
+                                      aria-label={`${item.approved ? "Reject" : "Approve"} ${item.text}`}
+                                    >
+                                      {item.approved ? "Approved" : "Rejected / Unapproved"}
+                                    </button>
                                   </div>
+                                  {cat.key !== "medicalHistory" && (
+                                    <div className="mt-1.5 rounded bg-slate-50 border border-slate-200/80 px-2 py-1 text-[10px] space-y-1">
+                                      {item.repertoryMatches && item.repertoryMatches.length > 0 ? (
+                                        (() => {
+                                          const activeRubric =
+                                            item.repertoryMatches!.find(
+                                              (m) => m.rubricId === item.acceptedRubricId
+                                            ) || item.repertoryMatches![0];
+                                          const isAccepted = Boolean(item.acceptedRubricId);
+                                          return (
+                                            <>
+                                              <div className="flex flex-wrap items-center justify-between gap-1">
+                                                <span className="font-semibold text-slate-800">
+                                                  Repertory: {activeRubric.chapter} → {activeRubric.rubricTitle}
+                                                </span>
+                                                <span
+                                                  className={`px-1.5 py-0 rounded text-[9px] font-bold ${
+                                                    activeRubric.classification === "EXACT"
+                                                      ? "bg-emerald-100 text-emerald-800"
+                                                      : activeRubric.classification === "STRONG_SEMANTIC"
+                                                        ? "bg-indigo-100 text-indigo-800"
+                                                        : "bg-amber-100 text-amber-800"
+                                                  }`}
+                                                >
+                                                  {activeRubric.classification === "EXACT"
+                                                    ? "Exact Match"
+                                                    : activeRubric.classification === "STRONG_SEMANTIC"
+                                                      ? "Strong Semantic Match"
+                                                      : "Possible Match"}
+                                                </span>
+                                              </div>
+                                              <div className="text-slate-500 flex flex-wrap items-center gap-2">
+                                                <span>
+                                                  Source: {activeRubric.sourceBook}
+                                                  {activeRubric.pageNumber ? ` p.${activeRubric.pageNumber}` : ""}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    selectItemRubric(
+                                                      cat.key,
+                                                      item.id,
+                                                      isAccepted ? null : activeRubric.rubricId
+                                                    )
+                                                  }
+                                                  className={`px-1.5 py-0 rounded border font-semibold ${
+                                                    isAccepted
+                                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                      : "bg-white text-slate-600 border-slate-300"
+                                                  }`}
+                                                >
+                                                  {isAccepted ? "Rubric Accepted" : "Accept Rubric"}
+                                                </button>
+                                              </div>
+                                              {item.repertoryMatches!.length > 1 && (
+                                                <select
+                                                  value={item.acceptedRubricId || ""}
+                                                  onChange={(e) =>
+                                                    selectItemRubric(
+                                                      cat.key,
+                                                      item.id,
+                                                      e.target.value || null
+                                                    )
+                                                  }
+                                                  aria-label={`Select repertory rubric for ${item.text}`}
+                                                  className="w-full text-[10px] bg-white border border-slate-200 rounded px-1.5 py-0.5 text-slate-700"
+                                                >
+                                                  <option value="">-- No rubric selected --</option>
+                                                  {item.repertoryMatches!.map((m) => (
+                                                    <option key={m.rubricId} value={m.rubricId}>
+                                                      {m.chapter} → {m.rubricTitle} ({m.sourceBook}
+                                                      {m.pageNumber ? ` p.${m.pageNumber}` : ""})
+                                                    </option>
+                                                  ))}
+                                                </select>
+                                              )}
+                                            </>
+                                          );
+                                        })()
+                                      ) : (
+                                        <span className="text-slate-500">
+                                          No reliable repertory match found.
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button

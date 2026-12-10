@@ -117,42 +117,88 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const [chiefComplaints, clinicalSymptoms, aggravatingFactors, relievingFactors] =
-      await Promise.all([
-        db.chiefComplaint.findMany({
-          where: { tenantId: null, isActive: true },
-          select: {
-            id: true,
-            name: true,
-            urduName: true,
-            synonyms: true,
-            urduAliases: true,
-            transliteration: true,
-            normalizedSearchTerms: true,
+    const [
+      chiefComplaints,
+      clinicalSymptoms,
+      aggravatingFactors,
+      relievingFactors,
+      repertoryRubrics,
+      rawKnowledgeEntries,
+    ] = await Promise.all([
+      db.chiefComplaint.findMany({
+        where: { tenantId: null, isActive: true },
+        select: {
+          id: true,
+          name: true,
+          urduName: true,
+          synonyms: true,
+          urduAliases: true,
+          transliteration: true,
+          normalizedSearchTerms: true,
+        },
+      }),
+      db.clinicalSymptom.findMany({
+        where: { tenantId: null, isActive: true },
+        select: {
+          id: true,
+          englishName: true,
+          urduName: true,
+          category: true,
+          englishAliases: true,
+          urduAliases: true,
+          transliteration: true,
+          normalizedSearchTerms: true,
+        },
+      }),
+      db.aggravatingFactor.findMany({
+        where: { active: true },
+        select: { id: true, name: true },
+      }),
+      db.relievingFactor.findMany({
+        where: { active: true },
+        select: { id: true, name: true },
+      }),
+      db.repertoryRubric.findMany({
+        where: { active: true },
+        select: {
+          id: true,
+          section: true,
+          rubric: true,
+          source: true,
+          relatedMedicines: true,
+        },
+        take: 2500,
+      }),
+      db.knowledgeEntry.findMany({
+        where: { source: { status: "PUBLISHED" } },
+        select: {
+          id: true,
+          categoryName: true,
+          subcategory: true,
+          title: true,
+          symptom: true,
+          originalText: true,
+          sourcePage: true,
+          source: { select: { title: true } },
+          remedies: {
+            select: { remedy: { select: { originalName: true } } },
           },
-        }),
-        db.clinicalSymptom.findMany({
-          where: { tenantId: null, isActive: true },
-          select: {
-            id: true,
-            englishName: true,
-            urduName: true,
-            category: true,
-            englishAliases: true,
-            urduAliases: true,
-            transliteration: true,
-            normalizedSearchTerms: true,
-          },
-        }),
-        db.aggravatingFactor.findMany({
-          where: { active: true },
-          select: { id: true, name: true },
-        }),
-        db.relievingFactor.findMany({
-          where: { active: true },
-          select: { id: true, name: true },
-        }),
-      ]);
+        },
+        take: 1500,
+      }),
+    ]);
+
+    const knowledgeEntries = rawKnowledgeEntries.map((e) => ({
+      id: e.id,
+      categoryName: e.categoryName,
+      subcategory: e.subcategory,
+      title: e.title,
+      symptom: e.symptom,
+      originalText: e.originalText,
+      sourcePage: e.sourcePage,
+      sourceTitle: e.source?.title || null,
+      remedies: e.remedies.map((r) => r.remedy.originalName),
+    }));
 
     const extraction = await analyzeClinicalCaseWithOptionalLlm(
       {
@@ -166,6 +212,8 @@ export async function POST(request: NextRequest) {
         clinicalSymptoms,
         aggravatingFactors,
         relievingFactors,
+        repertoryRubrics,
+        knowledgeEntries,
       }
     );
 

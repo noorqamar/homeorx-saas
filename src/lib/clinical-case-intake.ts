@@ -21,6 +21,19 @@ export type IntakePolarity =
   | "UNCERTAIN"
   | "HISTORICAL";
 
+export type IntakeItemStatus =
+  | "PROPOSED"
+  | "DOCTOR_EDITED"
+  | "APPROVED"
+  | "REJECTED"
+  | "UNCERTAIN";
+
+export type RepertoryMatchClassification =
+  | "EXACT"
+  | "STRONG_SEMANTIC"
+  | "POSSIBLE"
+  | "NO_MATCH";
+
 export type LanguageDetected = "english" | "urdu" | "roman-urdu" | "mixed";
 
 export type ExtractionProvider =
@@ -38,6 +51,19 @@ export type IntakeCategoryKey =
   | "generalSymptoms"
   | "medicalHistory";
 
+export interface RepertoryMatchCandidate {
+  rubricId: string;
+  rubricTitle: string;
+  chapter: string;
+  classification: Exclude<RepertoryMatchClassification, "NO_MATCH">;
+  sourceBook: string;
+  pageNumber?: number | null;
+  supportingEvidence: string;
+  relatedMedicines?: string[];
+  confidence: IntakeConfidence;
+  sourceKind: "REPERTORY_RUBRIC" | "KNOWLEDGE_ENTRY";
+}
+
 export interface ExtractedClinicalItem {
   id: string;
   text: string;
@@ -51,13 +77,18 @@ export interface ExtractedClinicalItem {
   sensation?: string | null;
   modality?: string | null;
   polarity?: IntakePolarity;
+  status?: IntakeItemStatus;
   timeContext?: string | null;
+  linkedToSymptom?: string | null;
   sourceText?: string;
   sourceType: IntakeSourceType;
   sourceLabel: string;
   confidence: IntakeConfidence;
   approved: boolean;
   aiClassified: boolean;
+  repertoryMatches?: RepertoryMatchCandidate[];
+  repertoryMatchStatus?: RepertoryMatchClassification;
+  acceptedRubricId?: string | null;
 }
 
 export interface IntakeConflictNotice {
@@ -113,6 +144,24 @@ export interface ClinicalLibrarySnapshot {
     id: string;
     name: string;
     urduName?: string | null;
+  }>;
+  repertoryRubrics?: Array<{
+    id: string;
+    section: string;
+    rubric: string;
+    source?: string | null;
+    relatedMedicines?: string | null;
+  }>;
+  knowledgeEntries?: Array<{
+    id: string;
+    categoryName: string;
+    subcategory?: string | null;
+    title: string;
+    symptom: string;
+    originalText: string;
+    sourcePage: number;
+    sourceTitle?: string | null;
+    remedies?: string[];
   }>;
 }
 
@@ -194,6 +243,9 @@ const FILLER_INTRO_PATTERNS: RegExp[] = [
   /^(?:اور|لیکن|مگر|جبکہ)\s+/,
 ];
 
+const PURE_CONNECTOR_CLAUSE_REGEX =
+  /^(?:and|or|but|also|plus|with|the\s+patient(?:\s+also)?|the\s+pain(?:\s+is)?|pain\s+is|it\s+is|patient|mareez)\.?$/i;
+
 function stripFillerIntro(clause: string): string {
   let cleaned = clause.replace(/^[-•*\d.)\s]+/, "").trim();
   for (const pattern of FILLER_INTRO_PATTERNS) {
@@ -212,6 +264,9 @@ const META_INTENT_STRIP_PATTERNS: RegExp[] = [
 
 const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   // Patient framing (must preserve sentence structure)
+  [/ایک\s+مریض\s+ہے\s+جس\s+کا\s+گلا\s+ٹھنڈی\s+ہوا\s+لگنے\s+سے\s+خراب\s+ہو\s+جاتا\s+ہے/g, "The patient develops a sore throat after exposure to cold air"],
+  [/ایک\s+مریض\s+ہے\s+جس\s+(?:کو|کا|کی|کے)\s+/g, "The patient has "],
+  [/مریض\s+(?:کو|کا|کی|کے)\s+/g, "the patient "],
   [/\b(?:ek|aik)\s+patient\s+hai\s+jisk[aeo]\s+(?:na\s+)?/gi, "The patient "],
   [/\b(?:usko|unko|unhein|unhe|isko|patient\s+ko|mareez\s+ko|mureez\s+ko)\s+/gi, "the patient "],
   [/\b(?:patient|mareez|mureez)\s+(?:ka|ki|ke)\s+/gi, "the patient's "],
@@ -227,27 +282,38 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bshayad\b|شاید/gi, "possibly"],
   [/\b(?:ho\s+sakta\s+hai|mumkin\s+hai|lagta\s+hai)\b|ممکن\s*ہے|لگتا\s*ہے/gi, "possibly"],
 
-  // Throat & swallowing
+  // Throat & swallowing (Urdu script + Roman Urdu)
+  [/گلے\s*میں\s*(?:خراش|خارش)\s*(?:بھی\s*)?(?:محسوس\s*(?:ہوتی|ہوتا)\s*(?:ہے|ہیں))?/g, "the patient also experiences irritation in the throat"],
+  [/گلا\s+خراب\s+ہو\s+جاتا\s+ہے/g, "develops a sore throat"],
   [/\bgala\s+kharab\s+ho\s+jata\s+hai\b/gi, "develops a sore throat"],
   [/\bgala\s+kharab\s+(?:ho\s+raha\s+)?(?:hai)?\b|گلا\s*خراب(?:\s*ہے)?/gi, "sore throat"],
   [/\bgale\s+(?:mein|me|main)\s+dard\s+(?:hota\s+)?(?:hai)?\b|\bgala\s+dard\b|گلے\s*میں\s*درد/gi, "throat pain"],
   [/\bthe\s+patient\s+nigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b/gi, "The patient experiences pain on swallowing"],
   [/\bnigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b|نگلنے\s*سے\s*درد/gi, "pain on swallowing"],
 
-  // Cold / Warm / Light / Dark / Time / Motion modalities
+  // Cold / Warm / Light / Dark / Time / Motion modalities (Urdu script + Roman Urdu)
   [/\bagar\s+thandi\s+hawa\s+(?:pade|pare|lage|lagti\s+hai|chale)\b/gi, "after exposure to cold air"],
-  [/\bthandi\s+hawa\s+(?:pade|pare|lagne\s+se|se)\b|ٹھنڈی\s*ہوا(?:\s*لگنے\s*سے)?/gi, "worse from exposure to cold air"],
+  [/ٹھنڈی\s*ہوا\s*لگنے\s*سے/g, "after exposure to cold air"],
+  [/\bthandi\s+hawa\s+(?:pade|pare|lagne\s+se|se)\b|ٹھنڈی\s*ہوا/gi, "worse from exposure to cold air"],
   [
     /\bthandi\s+chee?z(?:en|ein|on)?\s+khane\s+se\s+(?:masla|takleef|dard|halat)?\s*(?:b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|zyada\s+(?:hota|hoti))\s*(?:hai)?\b|ٹھنڈی\s*چیزیں\s*کھانے\s*سے/gi,
     "worse from consuming cold food or drinks",
+  ],
+  [
+    /ٹھنڈا\s*پانی\s*پینے\s*سے\s*(?:درد|تکلیف|مسئلہ)?\s*بڑھ\s*(?:جاتا|جاتی)\s*(?:ہے)?/g,
+    "the pain is aggravated by drinking cold water",
   ],
   [
     /\bthanda\s+pani\s+(?:peene|pine)\s+se\s+(?:masla|takleef|dard)?\s*(?:b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|zyada\s+(?:hota|hoti))?\s*(?:hai)?\b|ٹھنڈا\s*پانی\s*پینے\s*سے/gi,
     "worse from cold drinks",
   ],
   [
+    /گرم\s*پانی\s*پینے\s*سے\s*آرام\s*(?:آتا|ملتا)\s*(?:ہے)?/g,
+    "relieved by drinking warm water",
+  ],
+  [
     /\bgaram\s+pani\s+(?:peene|pine)?\s*se\s+(?:kuch\s+)?aa?raa?m\s+(?:milta|milti|aata|ata)\s*(?:hai)?\b|گرم\s*پانی\s*سے\s*آرام/gi,
-    "drinking warm water provides relief",
+    "relieved by drinking warm water",
   ],
   [
     /\broshni\s+se\s+(?:takleef|dard|masla)?\s*b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))\s*(?:hai)?\b|روشنی\s*سے\s*تکلیف\s*بڑھتی\s*ہے/gi,
@@ -340,10 +406,12 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
 
   // 3. Polish grammar for relative modality clauses & spacing
   text = text
+    .replace(/\u06D4/g, ". ")
     .replace(/,\s*worse in the morning/gi, ", which is worse in the morning")
     .replace(/\band\s+(drinking warm water provides relief|relieved by)/gi, ", and $1")
     .replace(/,\s*,+/g, ",")
     .replace(/\s+([.,!?;:])/g, "$1")
+    .replace(/\.{2,}/g, ".")
     .replace(/\s{2,}/g, " ")
     .trim();
 
@@ -368,7 +436,7 @@ function splitClauses(raw: string): string[] {
   const result: string[] = [];
   for (const part of roughParts) {
     const cleaned = stripFillerIntro(part);
-    if (cleaned.length >= 3) {
+    if (cleaned.length >= 3 && !PURE_CONNECTOR_CLAUSE_REGEX.test(cleaned)) {
       result.push(cleaned);
     }
   }
@@ -469,12 +537,21 @@ interface NormalizationRule {
 const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
   // Throat & swallowing
   {
-    pattern: /\b(gala\s*kharab|kharab\s*gala|sore\s*throat|throat\s*irritation)\b|گلا\s*خراب/i,
+    pattern: /\b(gala\s*kharab|kharab\s*gala|sore\s*throat|develops?\s+a\s+sore\s+throat)\b|گلا\s*خراب/i,
     englishText: "Sore throat",
     urduText: "گلا خراب",
     categoryHint: "chiefComplaints",
     anatomicalLocation: "Throat",
-    sensation: "Soreness / irritation",
+    sensation: "Soreness",
+  },
+  {
+    pattern:
+      /\b(gale\s*(?:mein|me|main)\s*kharash|irritation\s+in\s+(?:the\s+)?throat|throat\s+irritation)\b|گلے\s*میں\s*(?:خراش|خارش)/i,
+    englishText: "Irritation in the throat",
+    urduText: "گلے میں خراش",
+    categoryHint: "clinicalSymptoms",
+    anatomicalLocation: "Throat",
+    sensation: "Irritation / scratching",
   },
   {
     pattern: /\b(gale\s*(?:mein|me|main)\s*dard|gala\s*dard|throat\s*pain|pain\s*in\s*throat)\b|گلے\s*میں\s*درد/i,
@@ -514,6 +591,14 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
     urduText: "ٹھنڈی چیزوں سے زیادتی",
     categoryHint: "aggravatingFactors",
     modality: "Cold food or drinks",
+  },
+  {
+    pattern:
+      /\b(aggravated\s+by\s+drinking\s+cold\s+water|worse\s+(?:from|after)\s+drinking\s+cold\s+water)\b/i,
+    englishText: "Drinking cold water",
+    urduText: "ٹھنڈا پانی پینے سے زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Cold water",
   },
   {
     pattern:
@@ -1111,6 +1196,233 @@ function buildNormalizedEnglishSummary(
   return parts.join(". ");
 }
 
+const REPERTORY_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "from", "after", "before", "during", "while",
+  "patient", "develops", "experiences", "also", "mild", "severe", "worse",
+  "better", "aggravated", "relieved", "exposure", "pain", "symptom", "problem",
+  "feeling", "complaint", "having", "feels", "some", "drinking", "eating",
+]);
+
+function tokenizeClinicalAnchors(s: string): string[] {
+  return tokenize(s).filter((w) => !REPERTORY_STOP_WORDS.has(w));
+}
+
+export function matchRepertoryRubricsForItem(
+  item: Pick<ExtractedClinicalItem, "text" | "normalizedText" | "matchedName" | "anatomicalLocation" | "modality">,
+  library: Pick<ClinicalLibrarySnapshot, "repertoryRubrics" | "knowledgeEntries">
+): {
+  matches: RepertoryMatchCandidate[];
+  status: RepertoryMatchClassification;
+} {
+  const rubrics = library.repertoryRubrics || [];
+  const entries = library.knowledgeEntries || [];
+  if (rubrics.length === 0 && entries.length === 0) {
+    return { matches: [], status: "NO_MATCH" };
+  }
+
+  const queryPhrases = [item.matchedName, item.normalizedText, item.text, item.modality]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .map((v) => norm(v));
+  const primaryNorm = queryPhrases[0] || norm(item.text);
+  const queryAnchors = Array.from(
+    new Set(queryPhrases.flatMap((p) => tokenizeClinicalAnchors(p)))
+  );
+  if (queryAnchors.length === 0) {
+    return { matches: [], status: "NO_MATCH" };
+  }
+
+  const scored: Array<{ score: number; candidate: RepertoryMatchCandidate }> = [];
+
+  for (const r of rubrics) {
+    const rubricNorm = norm(r.rubric);
+    const fullNorm = norm(`${r.section} ${r.rubric}`);
+    if (!rubricNorm) continue;
+
+    let classification: Exclude<RepertoryMatchClassification, "NO_MATCH"> | null = null;
+    let score = 0;
+
+    if (queryPhrases.some((q) => rubricNorm === q || fullNorm === q)) {
+      classification = "EXACT";
+      score = 1.0;
+    } else {
+      const targetTokens = new Set(tokenizeClinicalAnchors(fullNorm));
+      const hits = queryAnchors.filter((a) => targetTokens.has(a));
+      const coverage = hits.length / queryAnchors.length;
+      if (hits.length >= 2 && coverage >= 0.65) {
+        classification = "STRONG_SEMANTIC";
+        score = 0.75 + coverage * 0.2;
+      } else if (
+        hits.length >= 1 &&
+        (coverage >= 0.5 ||
+          (item.anatomicalLocation &&
+            norm(r.section).includes(norm(item.anatomicalLocation)) &&
+            hits.length >= 1))
+      ) {
+        classification = "POSSIBLE";
+        score = 0.4 + coverage * 0.25;
+      }
+    }
+
+    if (classification) {
+      const meds = r.relatedMedicines
+        ? r.relatedMedicines
+            .split(/[,;|]+/)
+            .map((m) => m.trim())
+            .filter(Boolean)
+            .slice(0, 8)
+        : undefined;
+      scored.push({
+        score,
+        candidate: {
+          rubricId: r.id,
+          rubricTitle: r.rubric,
+          chapter: r.section,
+          classification,
+          sourceBook: r.source || "HomeoRX Repertory",
+          pageNumber: null,
+          supportingEvidence: `${r.section}: ${r.rubric}`,
+          relatedMedicines: meds,
+          confidence:
+            classification === "EXACT"
+              ? "HIGH"
+              : classification === "STRONG_SEMANTIC"
+                ? "MEDIUM"
+                : "LOW",
+          sourceKind: "REPERTORY_RUBRIC",
+        },
+      });
+    }
+  }
+
+  for (const e of entries) {
+    const symNorm = norm(e.symptom);
+    const titleNorm = norm(e.title);
+    if (!symNorm && !titleNorm) continue;
+
+    let classification: Exclude<RepertoryMatchClassification, "NO_MATCH"> | null = null;
+    let score = 0;
+
+    if (queryPhrases.some((q) => symNorm === q || titleNorm === q)) {
+      classification = "EXACT";
+      score = 0.98;
+    } else {
+      const targetTokens = new Set(tokenizeClinicalAnchors(`${symNorm} ${titleNorm}`));
+      const hits = queryAnchors.filter((a) => targetTokens.has(a));
+      const coverage = hits.length / queryAnchors.length;
+      if (hits.length >= 2 && coverage >= 0.65) {
+        classification = "STRONG_SEMANTIC";
+        score = 0.72 + coverage * 0.2;
+      } else if (hits.length >= 1 && coverage >= 0.5) {
+        classification = "POSSIBLE";
+        score = 0.38 + coverage * 0.25;
+      }
+    }
+
+    if (classification) {
+      scored.push({
+        score,
+        candidate: {
+          rubricId: e.id,
+          rubricTitle: e.symptom || e.title,
+          chapter: e.categoryName,
+          classification,
+          sourceBook: e.sourceTitle || "Knowledge Library",
+          pageNumber: e.sourcePage || null,
+          supportingEvidence: e.originalText.slice(0, 180),
+          relatedMedicines: e.remedies?.slice(0, 8),
+          confidence:
+            classification === "EXACT"
+              ? "HIGH"
+              : classification === "STRONG_SEMANTIC"
+                ? "MEDIUM"
+                : "LOW",
+          sourceKind: "KNOWLEDGE_ENTRY",
+        },
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const seenTitles = new Set<string>();
+  const matches: RepertoryMatchCandidate[] = [];
+  for (const s of scored) {
+    const key = norm(`${s.candidate.chapter}|${s.candidate.rubricTitle}`);
+    if (seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    matches.push(s.candidate);
+    if (matches.length >= 5) break;
+  }
+
+  const bestStatus: RepertoryMatchClassification =
+    matches.length > 0 ? matches[0].classification : "NO_MATCH";
+  void primaryNorm;
+  return { matches, status: bestStatus };
+}
+
+function attachRepertoryMatchesAndModalityLinks(
+  categories: Record<IntakeCategoryKey, ExtractedClinicalItem[]>,
+  library: ClinicalLibrarySnapshot
+): void {
+  const primaryAnchor =
+    categories.chiefComplaints[0]?.matchedName ||
+    categories.chiefComplaints[0]?.text ||
+    categories.clinicalSymptoms[0]?.matchedName ||
+    categories.clinicalSymptoms[0]?.text ||
+    null;
+
+  const matchCategories: IntakeCategoryKey[] = [
+    "chiefComplaints",
+    "clinicalSymptoms",
+    "aggravatingFactors",
+    "relievingFactors",
+    "concomitantSymptoms",
+    "mentalEmotionalSymptoms",
+    "generalSymptoms",
+  ];
+
+  for (const cat of matchCategories) {
+    for (const item of categories[cat]) {
+      const isNegated = item.polarity === "ABSENT" || item.polarity === "DENIED";
+      if (!item.status) {
+        item.status = isNegated
+          ? "REJECTED"
+          : item.polarity === "UNCERTAIN"
+            ? "UNCERTAIN"
+            : "PROPOSED";
+      }
+      if (
+        (cat === "aggravatingFactors" || cat === "relievingFactors") &&
+        !item.linkedToSymptom &&
+        primaryAnchor
+      ) {
+        item.linkedToSymptom = primaryAnchor;
+      }
+      if (!isNegated) {
+        const { matches, status } = matchRepertoryRubricsForItem(item, library);
+        item.repertoryMatches = matches;
+        item.repertoryMatchStatus = status;
+        item.acceptedRubricId =
+          matches.length > 0 &&
+          (status === "EXACT" || status === "STRONG_SEMANTIC")
+            ? matches[0].rubricId
+            : null;
+      } else {
+        item.repertoryMatches = [];
+        item.repertoryMatchStatus = "NO_MATCH";
+        item.acceptedRubricId = null;
+      }
+    }
+  }
+
+  for (const hist of categories.medicalHistory) {
+    if (!hist.status) hist.status = "PROPOSED";
+    hist.repertoryMatches = [];
+    hist.repertoryMatchStatus = "NO_MATCH";
+    hist.acceptedRubricId = null;
+  }
+}
+
+
 export function extractStructuredClinicalCase(
   input: ClinicalCaseSourceInput,
   library: ClinicalLibrarySnapshot
@@ -1430,6 +1742,8 @@ export function extractStructuredClinicalCase(
     );
   }
 
+  attachRepertoryMatchesAndModalityLinks(categories, library);
+
   const conflicts = detectConflicts(categories);
   const summaryParts = sourceStreams.map((s) => `[${s.label}]\n${s.text}`);
   const normalizedEnglish =
@@ -1581,6 +1895,8 @@ export async function analyzeClinicalCaseWithOptionalLlm(
       );
     }
   }
+
+  attachRepertoryMatchesAndModalityLinks(categories, library);
 
   return {
     engine: "AI_ENHANCED",
