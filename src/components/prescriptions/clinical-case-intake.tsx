@@ -1585,6 +1585,27 @@ export function ClinicalCaseIntake({
                                         Linked: {item.linkedToSymptom}
                                       </span>
                                     )}
+                                    {item.matchedName ? (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                                        Library: {item.matchedName}
+                                        {item.libraryCategory ? ` (${item.libraryCategory})` : ""}
+                                      </span>
+                                    ) : (
+                                      (cat.key === "chiefComplaints" ||
+                                        cat.key === "clinicalSymptoms" ||
+                                        cat.key === "aggravatingFactors" ||
+                                        cat.key === "relievingFactors") && (
+                                        <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                          Unmatched Candidate
+                                        </span>
+                                      )
+                                    )}
+                                    {item.timeModality && (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-purple-50 text-purple-800 border border-purple-200">
+                                        Time: {item.timeModality.period} (
+                                        {item.timeModality.direction === "AGGRAVATION" ? "Worse" : "Better"})
+                                      </span>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => toggleItemApproval(cat.key, item.id)}

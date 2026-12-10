@@ -152,11 +152,11 @@ export async function POST(request: NextRequest) {
       }),
       db.aggravatingFactor.findMany({
         where: { active: true },
-        select: { id: true, name: true },
+        select: { id: true, name: true, category: true },
       }),
       db.relievingFactor.findMany({
         where: { active: true },
-        select: { id: true, name: true },
+        select: { id: true, name: true, category: true },
       }),
       db.repertoryRubric.findMany({
         where: { active: true },

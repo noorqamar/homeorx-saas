@@ -1110,6 +1110,101 @@ async function runTests() {
     }
   });
 
+  await check("EXT-29: Speech-artifact Roman Urdu translates cleanly & matches Cold weather while preserving unmatched Sour food", () => {
+    const raw =
+      "Patient at cold weather can there usko jo hai na woh start ho jata hai aur Iske alava jo hai vah Khatta chijen khane se uska Gala kharab ho jata hai.";
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      aggravatingFactors: [
+        ...MOCK_LIBRARY.aggravatingFactors,
+        { id: "agg-cw", name: "Cold weather", category: "Temperature and Weather" },
+      ],
+    };
+    const res = extractStructuredClinicalCase({ voiceTranscript: raw }, lib);
+    assert.equal(res.originalText, raw);
+    assert.equal(
+      /\b(jo hai|usko|woh|vah|khatta|chijen|gala kharab|can there)\b/i.test(res.normalizedEnglish),
+      false,
+      `Found untranslated Roman Urdu in normalizedEnglish: "${res.normalizedEnglish}"`
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-cw" && a.matchedName === "Cold weather"),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => /sour food/i.test(a.text) && !a.matchedId),
+      true
+    );
+  });
+
+  await check("EXT-30: Time modalities preserve Morning improvement vs Evening/Night aggravation direction", () => {
+    const raw = "Shaam ko takleef zyada ho jati hai. Subah dard kam hota hai aur raat ko barh jata hai.";
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      aggravatingFactors: [
+        { id: "agg-morn", name: "Morning", category: "Time and Periodicity" },
+        { id: "agg-eve", name: "Evening", category: "Time and Periodicity" },
+        { id: "agg-night", name: "Night", category: "Time and Periodicity" },
+      ],
+      relievingFactors: [...MOCK_LIBRARY.relievingFactors],
+    };
+    const res = extractStructuredClinicalCase({ voiceTranscript: raw }, lib);
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-eve" && a.timeModality?.direction === "AGGRAVATION"),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-night" && a.timeModality?.direction === "AGGRAVATION"),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-morn"),
+      false,
+      "Morning improvement must NEVER be reversed into Morning aggravation"
+    );
+    assert.equal(
+      res.categories.relievingFactors.some((r) => /morning improvement/i.test(r.text) && r.timeModality?.direction === "AMELIORATION"),
+      true
+    );
+  });
+
+  await check("EXT-31: Semantic modality matching maps drinking cold/warm water, dark room, and menstruation to DB records", () => {
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      aggravatingFactors: [
+        { id: "agg-cold-drinks", name: "Cold drinks", category: "Food and Digestion" },
+        { id: "agg-mens", name: "During menstruation", category: "Other Modalities" },
+      ],
+      relievingFactors: [
+        { id: "rel-warm-drinks", name: "Warm drinks", category: "Food and Drinks" },
+        { id: "rel-dark", name: "Darkness", category: "Environmental and Other" },
+      ],
+    };
+    const res = extractStructuredClinicalCase(
+      {
+        voiceTranscript:
+          "Sore throat aggravated by drinking cold water, worse during menstruation, relieved by drinking warm water and resting in a dark room.",
+      },
+      lib
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-cold-drinks"),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-mens"),
+      true
+    );
+    assert.equal(
+      res.categories.relievingFactors.some((r) => r.matchedId === "rel-warm-drinks"),
+      true
+    );
+    assert.equal(
+      res.categories.relievingFactors.some((r) => r.matchedId === "rel-dark"),
+      true
+    );
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 

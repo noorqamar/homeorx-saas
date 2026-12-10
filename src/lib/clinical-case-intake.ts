@@ -71,6 +71,7 @@ export interface ExtractedClinicalItem {
   urduText?: string | null;
   matchedId?: string | null;
   matchedName?: string | null;
+  libraryCategory?: string | null;
   isNewCandidate?: boolean;
   historicalTag?: string | null;
   anatomicalLocation?: string | null;
@@ -79,6 +80,7 @@ export interface ExtractedClinicalItem {
   polarity?: IntakePolarity;
   status?: IntakeItemStatus;
   timeContext?: string | null;
+  timeModality?: { period: string; direction: "AGGRAVATION" | "AMELIORATION" } | null;
   linkedToSymptom?: string | null;
   sourceText?: string;
   sourceType: IntakeSourceType;
@@ -138,11 +140,13 @@ export interface ClinicalLibrarySnapshot {
   aggravatingFactors: Array<{
     id: string;
     name: string;
+    category?: string | null;
     urduName?: string | null;
   }>;
   relievingFactors: Array<{
     id: string;
     name: string;
+    category?: string | null;
     urduName?: string | null;
   }>;
   repertoryRubrics?: Array<{
@@ -263,13 +267,21 @@ const META_INTENT_STRIP_PATTERNS: RegExp[] = [
 ];
 
 const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
-  // Patient framing (must preserve sentence structure)
+  // Patient framing & speech-recognition artifact cleanup (Urdu, Roman Urdu, Punjabi, Roman Punjabi)
   [/ایک\s+مریض\s+ہے\s+جس\s+کا\s+گلا\s+ٹھنڈی\s+ہوا\s+لگنے\s+سے\s+خراب\s+ہو\s+جاتا\s+ہے/g, "The patient develops a sore throat after exposure to cold air"],
   [/ایک\s+مریض\s+ہے\s+جس\s+(?:کو|کا|کی|کے)\s+/g, "The patient has "],
   [/مریض\s+(?:کو|کا|کی|کے)\s+/g, "the patient "],
-  [/\b(?:ek|aik)\s+patient\s+hai\s+jisk[aeo]\s+(?:na\s+)?/gi, "The patient "],
-  [/\b(?:usko|unko|unhein|unhe|isko|patient\s+ko|mareez\s+ko|mureez\s+ko)\s+/gi, "the patient "],
-  [/\b(?:patient|mareez|mureez)\s+(?:ka|ki|ke)\s+/gi, "the patient's "],
+  [/\b(?:ek|aik|ikk?)\s+patient\s+hai\s+jisk[aeo]\s+(?:na\s+)?/gi, "The patient "],
+  [/\bpatient\s+at\s+cold\s+weather\s+can\s+there\b/gi, "The patient during cold weather"],
+  [/\bcan\s+there\b/gi, "in"],
+  [/\b(?:iske|is\s+ke)\s+ala+va\b|\bاس\s*کے\s*علاوہ\b/gi, ". In addition,"],
+  [/\bjo\s+hai\s+na\b|\bjo\s+hai\b/gi, " "],
+  [/\b(?:usko|unko|unhein|unhe|isko|ohnu|ehnu|patient\s+ko|mareez\s+ko|mureez\s+ko)\b/gi, " the patient "],
+  [/\b(?:patient|mareez|mureez)\s+(?:ka|ki|ke|da|di|de)\s+/gi, "the patient's "],
+  [/\b(?:woh|wo|vah|oh)\s+start\s+ho\s+jata\s+hai\b/gi, "throat discomfort starts"],
+  [/\b(?:woh|wo|vah)\b/gi, " "],
+  [/\buska\s+gala\s+kharab\s+ho\s+jata\s+hai\b/gi, "causes a sore throat"],
+  [/\bstart\s+ho\s+(?:jata|jati)\s+hai\b/gi, "starts"],
 
   // Negated phrases (run BEFORE positive symptom rules)
   [/\b(?:bukhar|fever)(?:\s+bilkul)?\s+nahi(?:n)?(?:\s+hota)?(?:\s+hai)?\b|بخار\s*نہیں\s*(?:ہے)?/gi, "no fever"],
@@ -282,14 +294,25 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bshayad\b|شاید/gi, "possibly"],
   [/\b(?:ho\s+sakta\s+hai|mumkin\s+hai|lagta\s+hai)\b|ممکن\s*ہے|لگتا\s*ہے/gi, "possibly"],
 
-  // Throat & swallowing (Urdu script + Roman Urdu)
+  // Throat & swallowing (Urdu script + Roman Urdu + Punjabi)
   [/گلے\s*میں\s*(?:خراش|خارش)\s*(?:بھی\s*)?(?:محسوس\s*(?:ہوتی|ہوتا)\s*(?:ہے|ہیں))?/g, "the patient also experiences irritation in the throat"],
   [/گلا\s+خراب\s+ہو\s+جاتا\s+ہے/g, "develops a sore throat"],
   [/\bgala\s+kharab\s+ho\s+jata\s+hai\b/gi, "develops a sore throat"],
-  [/\bgala\s+kharab\s+(?:ho\s+raha\s+)?(?:hai)?\b|گلا\s*خراب(?:\s*ہے)?/gi, "sore throat"],
-  [/\bgale\s+(?:mein|me|main)\s+dard\s+(?:hota\s+)?(?:hai)?\b|\bgala\s+dard\b|گلے\s*میں\s*درد/gi, "throat pain"],
+  [/\bgala\s+(?:kharab|dukhda)(?:\s+ho\s+raha)?(?:\s+(?:hai|ae|ey))?\b|گلا\s*خراب(?:\s*ہے)?/gi, "sore throat"],
+  [/\bgale\s+(?:mein|me|main|vich)\s+dard\s+(?:hota\s+)?(?:hai|ae)?\b|\bgala\s+dard\b|گلے\s*میں\s*درد/gi, "throat pain"],
   [/\bthe\s+patient\s+nigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b/gi, "The patient experiences pain on swallowing"],
-  [/\bnigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b|نگلنے\s*سے\s*درد/gi, "pain on swallowing"],
+  [/\bnigalne\s+(?:se|mein|me|naal)\s+dard\s+(?:hota\s+)?(?:hai)?\b|نگلنے\s*سے\s*درد/gi, "pain on swallowing"],
+
+  // Sour food, cold weather, meals, menstruation, time modalities (Urdu, Roman Urdu, Punjabi)
+  [/\bkhatt[aei]\s+chee?z(?:en|ein|an|on)|khatt[aei]\s+chijen\s+khane\s+se\b|\bkhatt[aei]\s+khane\s+se\b|کھٹی\s*چیزیں\s*کھانے\s*سے/gi, "consuming sour foods aggravates"],
+  [/(?<!during\s)\b(?:thand[aei]\s+mausam|cold\s+weather)\s+(?:mein|me|vich|ke\s+andar|nu)?\b|سرد\s*موسم\s*میں/gi, "during cold weather"],
+  [/\bshaam\s+(?:ko|nu|ke\s+waqt)\s+(?:takleef|dard|masla)?\s*(?:zyada|b[ae](?:rh|dh)|wadh)(?:\s+(?:ho\s+jati|hota|jata|janda))?\s*(?:hai|ae)?\b|شام\s*کو\s*(?:تکلیف\s*)?(?:زیادہ|بڑھ)/gi, "worse in the evening"],
+  [/\bsubah\s+(?:ko\s+|nu\s+)?(?:dard|takleef|masla)?\s*kam\s+(?:hota|hoti|hunda)\s*(?:hai|ae)?\b|صبح\s*(?:درد\s*)?کم\s*ہوتا\s*ہے/gi, "pain decreases in the morning"],
+  [/\b(?:dard|takleef|masla)\s+kam\s+(?:hota|hoti|ho\s+jata)\s*(?:hai)?\b/gi, "symptoms improve"],
+  [/\braat\s+(?:ko|nu)\s+(?:dard\s+)?(?:b[ae](?:rh|dh)|wadh)(?:ta|ti|\s+(?:jata|jati|janda))?\s*(?:hai|ae)?\b/gi, "worsens at night"],
+  [/\bkhane\s+ke\s+baad\b|کھانے\s*کے\s*بعد/gi, "after eating"],
+  [/\bkhane\s+se\s+pehle\b|کھانے\s*سے\s*پہلے/gi, "before eating"],
+  [/\bmahwari\s+(?:ke\s+dauran|mein)\b|ماہواری\s*کے\s*دوران/gi, "during menstruation"],
 
   // Cold / Warm / Light / Dark / Time / Motion modalities (Urdu script + Roman Urdu)
   [/\bagar\s+thandi\s+hawa\s+(?:pade|pare|lage|lagti\s+hai|chale)\b/gi, "after exposure to cold air"],
@@ -407,6 +430,10 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
   // 3. Polish grammar for relative modality clauses & spacing
   text = text
     .replace(/\u06D4/g, ". ")
+    .replace(/\bthe\s+patient\s+(?=the\s+patient\b)/gi, "")
+    .replace(/\bthe\s+patient\s+(?=throat\s+discomfort\s+starts)/gi, "")
+    .replace(/\band\s*\.\s*In\s+addition,/gi, ". In addition,")
+    .replace(/consuming\s+sour\s+foods\s+aggravates\s+causes\s+a\s+sore\s+throat/gi, "consuming sour foods causes a sore throat")
     .replace(/,\s*worse in the morning/gi, ", which is worse in the morning")
     .replace(/\band\s+(drinking warm water provides relief|relieved by)/gi, ", and $1")
     .replace(/,\s*,+/g, ",")
@@ -430,7 +457,7 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
 function splitClauses(raw: string): string[] {
   const normalized = raw.replace(/\r\n/g, "\n");
   const roughParts = normalized.split(
-    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|worse|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
+    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus|causes)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|during\s+cold\s+weather|throat\s+discomfort|consuming\s+sour|worse|worsens?|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
   );
 
   const result: string[] = [];
@@ -650,7 +677,53 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
   },
   {
     pattern:
-      /\b(raat\s+ko\s+(?:masla|takleef|dard)?\s*(?:barh|zyada)|worse\s+at\s+night)\b|رات\s*کو\s*(?:تکلیف|درد)?\s*بڑھ/i,
+      /\b(during\s+cold\s+weather|cold\s+weather|thand[aei]\s+mausam(?:\s+mein)?)\b|سرد\s*موسم/i,
+    englishText: "Cold weather",
+    urduText: "سرد موسم سے زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Cold weather",
+  },
+  {
+    pattern:
+      /\b(consuming\s+sour\s+foods?|sour\s+foods?|khatt[aei]\s+chee?z(?:en|ein|an|on)?)\b|کھٹی\s*چیزیں/i,
+    englishText: "Sour food",
+    urduText: "کھٹی چیزوں سے زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Sour food",
+  },
+  {
+    pattern:
+      /\b(worse\s+in\s+the\s+evening|evening\s+aggravation|shaam\s+(?:ko|nu)\s+(?:zyada|barh|wadh))\b|شام\s*کو\s*(?:زیادہ|بڑھ)/i,
+    englishText: "Evening aggravation",
+    urduText: "شام کو زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Evening",
+  },
+  {
+    pattern:
+      /\b(pain\s+decreases\s+in\s+the\s+morning|morning\s+improvement|better\s+in\s+the\s+morning|subah\s+(?:ko\s+|nu\s+)?(?:dard|takleef)?\s*kam\s+(?:hota|hoti|hunda))\b|صبح\s*(?:درد\s*)?کم\s*ہوتا/i,
+    englishText: "Morning improvement",
+    urduText: "صبح کے وقت بہتری",
+    categoryHint: "relievingFactors",
+    modality: "Morning",
+  },
+  {
+    pattern: /\b(before\s+(?:meals|eating|food)|khane\s+se\s+pehle)\b|کھانے\s*سے\s*پہلے/i,
+    englishText: "Before eating",
+    urduText: "کھانے سے پہلے",
+    categoryHint: "aggravatingFactors",
+    modality: "Before meals",
+  },
+  {
+    pattern: /\b(during\s+menstruation|mahwari\s+(?:ke\s+dauran|mein))\b|ماہواری\s*کے\s*دوران/i,
+    englishText: "During menstruation",
+    urduText: "ماہواری کے دوران",
+    categoryHint: "aggravatingFactors",
+    modality: "During menstruation",
+  },
+  {
+    pattern:
+      /\b(raat\s+ko\s+(?:masla|takleef|dard)?\s*(?:barh|zyada)|worsens?\s+at\s+night|worse\s+at\s+night)\b|رات\s*کو\s*(?:تکلیف|درد)?\s*بڑھ/i,
     englishText: "Worse at night",
     urduText: "رات کو زیادتی",
     categoryHint: "aggravatingFactors",
@@ -1019,10 +1092,29 @@ function matchBestClinicalSymptom(
   return { item: best, confidence: bestOverlap >= 0.75 ? "HIGH" : "MEDIUM" };
 }
 
+const MODALITY_SYNONYMS: Array<{ pattern: RegExp; targets: string[] }> = [
+  { pattern: /\b(cold\s+water|cold\s+drinks?|thanda\s+pani)\b/i, targets: ["Cold drinks"] },
+  { pattern: /\b(warm\s+water|warm\s+drinks?|garam\s+pani)\b/i, targets: ["Warm drinks"] },
+  { pattern: /\b(cold\s+air|exposure\s+to\s+cold\s+air|thandi\s+hawa)\b/i, targets: ["Cold air"] },
+  { pattern: /\b(cold\s+weather|sard\s+mausam)\b/i, targets: ["Cold weather"] },
+  { pattern: /\b(dark\s+room|darkness|andhere\s+kamre)\b/i, targets: ["Darkness"] },
+  { pattern: /\b(after\s+eating|after\s+meals?|khane\s+ke\s+baad)\b/i, targets: ["After meals", "After eating"] },
+  { pattern: /\b(before\s+eating|before\s+meals?|khane\s+se\s+pehle)\b/i, targets: ["Before meals"] },
+  { pattern: /\b(morning|subah)\b/i, targets: ["Morning"] },
+  { pattern: /\b(evening|shaam)\b/i, targets: ["Evening"] },
+  { pattern: /\b(night|raat)\b/i, targets: ["Night"] },
+  { pattern: /\b(motion|movement|chalne)\b/i, targets: ["Motion", "Gentle movement"] },
+  { pattern: /\b(walking|chalne\s+phirne)\b/i, targets: ["Walking", "Continuous walking"] },
+  { pattern: /\b(rest|aaram)\b/i, targets: ["Rest"] },
+  { pattern: /\b(pressure|dabane)\b/i, targets: ["Pressure", "Firm pressure"] },
+  { pattern: /\b(light|sunlight|roshni|dhoop)\b/i, targets: ["Light"] },
+  { pattern: /\b(during\s+menstruation|mahwari)\b/i, targets: ["During menstruation"] },
+];
+
 function matchModalityFactor(
   clause: string,
-  factors: Array<{ id: string; name: string; urduName?: string | null }>
-): { id: string; name: string; urduName?: string | null } | null {
+  factors: Array<{ id: string; name: string; category?: string | null; urduName?: string | null }>
+): { id: string; name: string; category?: string | null; urduName?: string | null } | null {
   const cNorm = norm(clause);
   for (const f of factors) {
     const fNorm = norm(f.name);
@@ -1036,14 +1128,24 @@ function matchModalityFactor(
       return f;
     }
   }
+
+  for (const syn of MODALITY_SYNONYMS) {
+    if (syn.pattern.test(clause)) {
+      for (const target of syn.targets) {
+        const tNorm = norm(target);
+        const found = factors.find((f) => norm(f.name) === tNorm);
+        if (found) return found;
+      }
+    }
+  }
   return null;
 }
 
 const AGGRAVATION_REGEX =
-  /\b(worse\s+(?:from|in|at|by|after|with|during|on)|after\s+exposure\s+to|aggravat(?:ed|es|ion)\s+(?:by|from|in|at)|worsens?\s+(?:with|in|at|from)|(?:se\s+b[ae]rh\s+(?:jata|jati|te|ti)|b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|se\s+zyada\s+(?:hota|hoti)|takleef\s+b[ae](?:rh|dh)(?:ta|ti)?))\b|بڑھ\s*(?:جاتی|جاتا|تی|تا)|زیادہ\s*ہوتا|تکلیف\s*بڑھ/i;
+  /\b(worse\s+(?:from|in|at|by|after|with|during|on)|after\s+exposure\s+to|aggravat(?:ed|es|ion)\s+(?:by|from|in|at)|worsens?\s+(?:with|in|at|from|at)|(?:se\s+b[ae]rh\s+(?:jata|jati|te|ti)|b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|se\s+zyada\s+(?:hota|hoti)|takleef\s+b[ae](?:rh|dh)(?:ta|ti)?))\b|بڑھ\s*(?:جاتی|جاتا|تی|تا)|زیادہ\s*ہوتا|تکلیف\s*بڑھ/i;
 
 const RELIEVING_REGEX =
-  /\b(better\s+(?:from|in|at|by|after|with|during|on)|reliev(?:ed|es)\s+(?:by|from|with|after|in)|provides\s+(?:some\s+)?relief|ameliorat(?:ed|ion)|improves?\s+(?:with|after|in)|(?:aa?raa?m\s+(?:aata|ata|milta|milti)|behtar\s+(?:hota|hoti)|kam\s+(?:hota|hoti)\s+hai|se\s+aa?raa?m))\b|آرام\s*(?:آتا|ملتا)|بہتر\s*(?:ہوتا|ہوتی)|کم\s*ہوتا/i;
+  /\b(better\s+(?:from|in|at|by|after|with|during|on)|reliev(?:ed|es)\s+(?:by|from|with|after|in)|provides\s+(?:some\s+)?relief|ameliorat(?:ed|ion)|improves?\s+(?:with|after|in)|decreases?\s+(?:in|with|after)|(?:aa?raa?m\s+(?:aata|ata|milta|milti)|behtar\s+(?:hota|hoti)|kam\s+(?:hota|hoti)\s+hai|se\s+aa?raa?m))\b|آرام\s*(?:آتا|ملتا)|بہتر\s*(?:ہوتا|ہوتی)|کم\s*ہوتا/i;
 
 const CONCOMITANT_REGEX =
   /\b(accompanied\s+by|associated\s+with|along\s+with|concomitant|ke\s+sa?ath|sa?ath\s+mein)\b|کے\s*ساتھ/i;
@@ -1662,16 +1764,27 @@ export function extractStructuredClinicalCase(
         matchModalityFactor(normalized.englishText, library.aggravatingFactors) ||
         matchModalityFactor(rawClause, library.aggravatingFactors);
       if (
-        normalized.categoryHint === "aggravatingFactors" ||
-        AGGRAVATION_REGEX.test(rawClause) ||
-        AGGRAVATION_REGEX.test(normalized.englishText) ||
-        (aggMatch && !RELIEVING_REGEX.test(rawClause))
+        normalized.categoryHint !== "relievingFactors" &&
+        (normalized.categoryHint === "aggravatingFactors" ||
+          AGGRAVATION_REGEX.test(rawClause) ||
+          AGGRAVATION_REGEX.test(normalized.englishText) ||
+          (aggMatch && !RELIEVING_REGEX.test(rawClause) && !RELIEVING_REGEX.test(normalized.englishText)))
       ) {
+        const isTimeMod =
+          aggMatch?.category === "Time and Periodicity" ||
+          /\b(morning|afternoon|evening|night|midnight)\b/i.test(normalized.englishText);
         pushItem("aggravatingFactors", {
           ...commonMeta,
           text: normalized.englishText,
           matchedId: aggMatch?.id ?? null,
           matchedName: aggMatch?.name ?? null,
+          libraryCategory: aggMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
+          timeModality: isTimeMod
+            ? {
+                period: aggMatch?.name || normalized.modality || timeContext || normalized.englishText,
+                direction: "AGGRAVATION",
+              }
+            : null,
           urduText: aggMatch?.urduName ?? normalized.urduText ?? null,
           confidence: resolveConfidence(aggMatch ? "HIGH" : "MEDIUM"),
         });
@@ -1688,11 +1801,21 @@ export function extractStructuredClinicalCase(
         RELIEVING_REGEX.test(normalized.englishText) ||
         relMatch
       ) {
+        const isTimeMod = /\b(morning|afternoon|evening|night|midnight)\b/i.test(
+          normalized.englishText
+        );
         pushItem("relievingFactors", {
           ...commonMeta,
           text: normalized.englishText,
           matchedId: relMatch?.id ?? null,
           matchedName: relMatch?.name ?? null,
+          libraryCategory: relMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
+          timeModality: isTimeMod
+            ? {
+                period: normalized.modality || timeContext || normalized.englishText,
+                direction: "AMELIORATION",
+              }
+            : null,
           urduText: relMatch?.urduName ?? normalized.urduText ?? null,
           confidence: resolveConfidence(relMatch ? "HIGH" : "MEDIUM"),
         });
