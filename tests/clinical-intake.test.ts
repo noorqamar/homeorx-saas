@@ -803,6 +803,106 @@ async function runTests() {
     }
   });
 
+  await check("EXT-21: Screenshot regression case (Gala kharab + Thandi Hawa Pade) translates & separates cleanly", () => {
+    const raw =
+      "Ek patient Hai Jiska na Gala kharab ho jata hai agar Thandi Hawa Pade to uske liye homeopathic medicine suggest karni hai";
+    const result = extractStructuredClinicalCase({ voiceTranscript: raw }, MOCK_LIBRARY);
+
+    assert.equal(result.originalText, raw);
+    assert.ok(
+      /sore throat/i.test(result.normalizedEnglish) && /cold air/i.test(result.normalizedEnglish),
+      `Expected fluent Clinical English translation, got: "${result.normalizedEnglish}"`
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /sore throat/i.test(c.text)),
+      true,
+      `Expected Sore throat in chiefComplaints, got: ${JSON.stringify(result.categories.chiefComplaints)}`
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold air/i.test(a.text)),
+      true,
+      `Expected cold air in aggravatingFactors, got: ${JSON.stringify(result.categories.aggravatingFactors)}`
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /suggest karni hai|ek patient/i.test(s.text)),
+      false,
+      "Must NOT dump raw Roman Urdu paragraph into clinicalSymptoms"
+    );
+  });
+
+  await check("EXT-22: Multi-clause Roman Urdu throat + swallowing + warm water relief segments into 4 categories", () => {
+    const raw =
+      "Ek patient hai jiska gala kharab ho jata hai agar thandi hawa pade. Usko nigalne se dard hota hai aur garam pani peene se kuch araam milta hai.";
+    const result = extractStructuredClinicalCase({ voiceTranscript: raw }, MOCK_LIBRARY);
+
+    assert.ok(
+      /sore throat/i.test(result.normalizedEnglish) &&
+        /swallowing/i.test(result.normalizedEnglish) &&
+        /warm water/i.test(result.normalizedEnglish),
+      `Expected complete Clinical English translation, got: "${result.normalizedEnglish}"`
+    );
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /sore throat/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.clinicalSymptoms.some((s) => /pain on swallowing/i.test(s.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /cold air/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /warm water/i.test(r.text)),
+      true
+    );
+  });
+
+  await check("EXT-23: Headache + morning + light aggravation + dark room relief without invented symptoms", () => {
+    const raw =
+      "Patient ko headache hota hai, subah zyada hota hai, roshni se takleef barhti hai aur andhere kamre mein araam milta hai.";
+    const result = extractStructuredClinicalCase({ voiceTranscript: raw }, MOCK_LIBRARY);
+
+    assert.equal(
+      result.categories.chiefComplaints.some((c) => /headache/i.test(c.text)),
+      true
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /morning/i.test(a.text)),
+      true,
+      `Expected morning aggravation, got: ${JSON.stringify(result.categories.aggravatingFactors)}`
+    );
+    assert.equal(
+      result.categories.aggravatingFactors.some((a) => /light/i.test(a.text)),
+      true,
+      `Expected exposure to light aggravation, got: ${JSON.stringify(result.categories.aggravatingFactors)}`
+    );
+    assert.equal(
+      result.categories.relievingFactors.some((r) => /dark room/i.test(r.text)),
+      true,
+      `Expected dark room relief, got: ${JSON.stringify(result.categories.relievingFactors)}`
+    );
+    assert.equal(result.categories.mentalEmotionalSymptoms.length, 0);
+    assert.equal(result.categories.generalSymptoms.length, 0);
+  });
+
+  await check("EXT-24: Editable Translated Clinical Case (English) UI & idempotent assessment transfer", () => {
+    const intakeUi = fs.readFileSync(
+      path.join(process.cwd(), "src", "components", "prescriptions", "clinical-case-intake.tsx"),
+      "utf8"
+    );
+    const formClient = fs.readFileSync(
+      path.join(process.cwd(), "src", "app", "(dashboard)", "prescriptions", "new", "prescription-form-client.tsx"),
+      "utf8"
+    );
+    assert.ok(intakeUi.includes("Translated Clinical Case (English)"));
+    assert.ok(intakeUi.includes("Re-extract from Edited English"));
+    assert.ok(intakeUi.includes("translated-clinical-case-english"));
+    assert.ok(formClient.includes("isPositiveApproved"));
+    assert.ok(formClient.includes("handleApplyClinicalIntake"));
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 
