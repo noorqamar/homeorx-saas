@@ -629,8 +629,9 @@ export function PrescriptionFormClient({
     openCompareAfter: boolean
   ) => {
     const { categories } = extraction;
-    const isPositiveApproved = (item: { approved?: boolean; polarity?: string }) =>
+    const isPositiveApproved = (item: { approved?: boolean; polarity?: string; status?: string }) =>
       item.approved !== false &&
+      item.status !== "REJECTED" &&
       item.polarity !== "ABSENT" &&
       item.polarity !== "DENIED";
 

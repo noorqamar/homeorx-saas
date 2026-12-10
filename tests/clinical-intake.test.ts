@@ -1033,6 +1033,83 @@ async function runTests() {
     assert.ok(intakeUi.includes("Accept Rubric"));
   });
 
+  await check("EXT-28: Rejects cross-organ false positives (Breast/Joints/Common cold/Warm room cough)", () => {
+    const urduSample =
+      "ایک مریض ہے جس کا گلا ٹھنڈی ہوا لگنے سے خراب ہو جاتا ہے۔ ٹھنڈا پانی پینے سے درد بڑھ جاتا ہے اور گرم پانی پینے سے آرام آتا ہے۔ گلے میں خراش بھی محسوس ہوتی ہے۔";
+    const noisyLib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      repertoryRubrics: [
+        {
+          id: "bad-breast",
+          section: "Post Partum",
+          rubric: "Breast, sore and hard with fever",
+          source: "Quick Prescriber",
+        },
+        {
+          id: "bad-joints",
+          section: "Extremities",
+          rubric: "Pain - Joints, worse cold damp weather",
+          source: "Kent",
+        },
+        {
+          id: "bad-nose",
+          section: "Nose",
+          rubric: "Common cold",
+          source: "Quick Prescriber",
+        },
+        {
+          id: "bad-cough",
+          section: "Respiratory",
+          rubric: "Cough - Dry, hacking on entering warm room",
+          source: "Kent",
+        },
+        {
+          id: "good-throat",
+          section: "Throat",
+          rubric: "Swollen, burning sensation (throat)",
+          source: "Quick Prescriber",
+        },
+      ],
+      knowledgeEntries: [],
+    };
+
+    const result = extractStructuredClinicalCase({ voiceTranscript: urduSample }, noisyLib);
+
+    const soreThroat = result.categories.chiefComplaints[0];
+    assert.ok(soreThroat);
+    assert.equal(
+      (soreThroat.repertoryMatches || []).some((m) => m.rubricId === "bad-breast"),
+      false,
+      "Breast rubric must NEVER match Sore Throat"
+    );
+    assert.equal(
+      (soreThroat.repertoryMatches || []).some((m) => m.rubricId === "good-throat"),
+      true,
+      "Throat rubric should be candidate for Sore Throat"
+    );
+
+    for (const agg of result.categories.aggravatingFactors) {
+      assert.equal(
+        (agg.repertoryMatches || []).some(
+          (m) => m.rubricId === "bad-joints" || m.rubricId === "bad-nose"
+        ),
+        false,
+        `Unrelated joint/nose rubric must NEVER match ${agg.text}`
+      );
+      assert.equal(agg.acceptedRubricId, null);
+    }
+
+    for (const rel of result.categories.relievingFactors) {
+      assert.equal(
+        (rel.repertoryMatches || []).some((m) => m.rubricId === "bad-cough"),
+        false,
+        "Aggravating warm-room cough rubric must NEVER match warm-water relief"
+      );
+      assert.equal(rel.repertoryMatchStatus, "NO_MATCH");
+      assert.equal(rel.acceptedRubricId, null);
+    }
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 

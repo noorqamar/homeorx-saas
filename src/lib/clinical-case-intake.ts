@@ -1201,15 +1201,59 @@ const REPERTORY_STOP_WORDS = new Set([
   "patient", "develops", "experiences", "also", "mild", "severe", "worse",
   "better", "aggravated", "relieved", "exposure", "pain", "symptom", "problem",
   "feeling", "complaint", "having", "feels", "some", "drinking", "eating",
+  "due", "into", "entering", "upon", "when", "then",
 ]);
+
+// Single generic modifiers/words that MUST NEVER trigger a match on their own
+const NON_SUFFICIENT_SINGLE_TOKEN = new Set([
+  "sore", "cold", "warm", "hot", "heat", "hard", "dry", "wet", "room",
+  "air", "wind", "water", "drinks", "food", "weather", "damp", "common",
+  "continued", "sudden", "high", "low", "chronic", "acute", "general",
+  "swollen", "burning", "sensation", "affection", "irritation",
+]);
+
+const ANATOMICAL_GROUPS: Array<{
+  key: string;
+  terms: RegExp;
+}> = [
+  { key: "throat", terms: /\b(throat|pharynx|tonsil|tonsils|swallow|swallowing|gala|gale|larynx)\b/i },
+  { key: "breast_postpartum", terms: /\b(breast|mammary|lactation|post\s*partum|mastitis|nipple)\b/i },
+  { key: "extremities_joints", terms: /\b(extremities|joint|joints|knee|knees|ankle|wrist|elbow|shoulder|hip|finger|toe|limb|limbs|rheumat)\b/i },
+  { key: "nose", terms: /\b(nose|nasal|coryza|nostril|sinus|sneez|common\s+cold)\b/i },
+  { key: "respiratory", terms: /\b(respiratory|cough|bronch|asthma|lung|lungs|wheez|sputum|expectoration|dyspnea)\b/i },
+  { key: "head", terms: /\b(head|headache|temple|temples|forehead|occiput|vertex|migraine)\b/i },
+  { key: "abdomen_stomach", terms: /\b(stomach|abdomen|abdominal|gastric|epigastri|bowel|colon|diarrhea|constipation)\b/i },
+  { key: "eye", terms: /\b(eye|eyes|vision|ocular|eyelid|conjunctiv)\b/i },
+  { key: "ear", terms: /\b(ear|ears|otitis|hearing|tinnitus)\b/i },
+  { key: "skin", terms: /\b(skin|rash|eruption|eczema|urticaria|itching|pruritus)\b/i },
+  { key: "urinary", terms: /\b(urinary|urine|bladder|kidney|urethra|micturition)\b/i },
+  { key: "female", terms: /\b(uterus|ovary|menses|menstrual|vaginal|leucorrhea)\b/i },
+];
+
+function detectAnatomicalGroups(text: string): Set<string> {
+  const groups = new Set<string>();
+  for (const g of ANATOMICAL_GROUPS) {
+    if (g.terms.test(text)) {
+      groups.add(g.key);
+    }
+  }
+  return groups;
+}
+
+const AGG_DIRECTION_REGEX = /\b(agg|aggravat|worse|worsens?|due\s+to|on\s+entering)\b/i;
+const REL_DIRECTION_REGEX = /\b(amel|ameliorat|better|relieved|relief)\b/i;
 
 function tokenizeClinicalAnchors(s: string): string[] {
   return tokenize(s).filter((w) => !REPERTORY_STOP_WORDS.has(w));
 }
 
 export function matchRepertoryRubricsForItem(
-  item: Pick<ExtractedClinicalItem, "text" | "normalizedText" | "matchedName" | "anatomicalLocation" | "modality">,
-  library: Pick<ClinicalLibrarySnapshot, "repertoryRubrics" | "knowledgeEntries">
+  item: Pick<
+    ExtractedClinicalItem,
+    "text" | "normalizedText" | "matchedName" | "anatomicalLocation" | "modality" | "linkedToSymptom"
+  >,
+  library: Pick<ClinicalLibrarySnapshot, "repertoryRubrics" | "knowledgeEntries">,
+  category?: IntakeCategoryKey
 ): {
   matches: RepertoryMatchCandidate[];
   status: RepertoryMatchClassification;
@@ -1223,7 +1267,6 @@ export function matchRepertoryRubricsForItem(
   const queryPhrases = [item.matchedName, item.normalizedText, item.text, item.modality]
     .filter((v): v is string => Boolean(v && v.trim()))
     .map((v) => norm(v));
-  const primaryNorm = queryPhrases[0] || norm(item.text);
   const queryAnchors = Array.from(
     new Set(queryPhrases.flatMap((p) => tokenizeClinicalAnchors(p)))
   );
@@ -1231,115 +1274,166 @@ export function matchRepertoryRubricsForItem(
     return { matches: [], status: "NO_MATCH" };
   }
 
+  const itemContextText = [
+    item.anatomicalLocation,
+    item.linkedToSymptom,
+    item.text,
+    item.normalizedText,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const itemGroups = detectAnatomicalGroups(itemContextText);
+  const isAggModality = category === "aggravatingFactors";
+  const isRelModality = category === "relievingFactors";
+
+  const evaluateCandidate = (
+    targetChapter: string,
+    targetTitle: string,
+    targetExtra = ""
+  ): { classification: Exclude<RepertoryMatchClassification, "NO_MATCH">; score: number } | null => {
+    const chapterNorm = norm(targetChapter);
+    const titleNorm = norm(targetTitle);
+    const fullNorm = norm(`${targetChapter} ${targetTitle}`);
+    if (!titleNorm) return null;
+
+    // 1. Strict anatomical compatibility guard:
+    // If the item has a known anatomical focus (e.g. "throat"), reject rubrics belonging
+    // to a different specific organ/chapter (e.g. breast/postpartum, extremities/joints, nose, respiratory).
+    const targetGroups = detectAnatomicalGroups(`${targetChapter} ${targetTitle}`);
+    const isGeneralChapter = /\b(generalities|general|modalities|fever)\b/i.test(chapterNorm);
+    if (itemGroups.size > 0 && targetGroups.size > 0) {
+      const sharesGroup = Array.from(targetGroups).some((g) => itemGroups.has(g));
+      if (!sharesGroup && !isGeneralChapter) {
+        return null;
+      }
+      // Even in Generalities/Fever, reject if targetTitle explicitly names a conflicting organ
+      if (!sharesGroup && isGeneralChapter) {
+        const targetTitleGroups = detectAnatomicalGroups(targetTitle);
+        if (targetTitleGroups.size > 0) {
+          return null;
+        }
+      }
+    }
+
+    // 2. Modality direction guard: never match a relief to an aggravation rubric or vice versa
+    const targetDirectionText = `${targetTitle} ${targetExtra}`;
+    if (isAggModality && REL_DIRECTION_REGEX.test(targetDirectionText) && !AGG_DIRECTION_REGEX.test(targetDirectionText)) {
+      return null;
+    }
+    if (isRelModality && AGG_DIRECTION_REGEX.test(targetDirectionText) && !REL_DIRECTION_REGEX.test(targetDirectionText)) {
+      return null;
+    }
+    // Never match "Common cold" (nasal coryza) to cold air/water modalities
+    if ((isAggModality || isRelModality) && /\bcommon\s+cold\b/i.test(targetTitle)) {
+      return null;
+    }
+
+    // 3. Exact phrase match
+    if (queryPhrases.some((q) => titleNorm === q || fullNorm === q)) {
+      return { classification: "EXACT", score: 1.0 };
+    }
+
+    // 4. Semantic anchor overlap with non-sufficient-single-token guard
+    const targetTokens = new Set(tokenizeClinicalAnchors(fullNorm));
+    const hits = queryAnchors.filter((a) => targetTokens.has(a));
+    if (hits.length === 0) return null;
+
+    const coverage = hits.length / queryAnchors.length;
+    const hasSpecificHit = hits.some((h) => !NON_SUFFICIENT_SINGLE_TOKEN.has(h));
+    const sharesAnatomicalChapter =
+      itemGroups.size > 0 && Array.from(targetGroups).some((g) => itemGroups.has(g));
+
+    // For modalities (cold air, cold water, warm water), require >= 2 modality tokens OR exact modality in compatible chapter
+    if (isAggModality || isRelModality) {
+      if (hits.length >= 2 && coverage >= 0.65 && (sharesAnatomicalChapter || isGeneralChapter)) {
+        return { classification: "STRONG_SEMANTIC", score: 0.78 + coverage * 0.15 };
+      }
+      if (hits.length >= 2 && (sharesAnatomicalChapter || isGeneralChapter)) {
+        return { classification: "POSSIBLE", score: 0.48 + coverage * 0.15 };
+      }
+      return null;
+    }
+
+    if (hits.length >= 2 && coverage >= 0.65) {
+      const bonus = sharesAnatomicalChapter ? 0.08 : 0;
+      return { classification: "STRONG_SEMANTIC", score: 0.75 + coverage * 0.17 + bonus };
+    }
+
+    // Single-token match is ONLY allowed if the matched token is a high-specificity clinical term
+    // (NOT a generic modifier like "sore", "cold", "warm") AND chapter is compatible
+    if (
+      hits.length === 1 &&
+      hasSpecificHit &&
+      (sharesAnatomicalChapter || (targetGroups.size === 0 && coverage >= 0.5))
+    ) {
+      return {
+        classification: "POSSIBLE",
+        score: 0.42 + (sharesAnatomicalChapter ? 0.15 : 0) + coverage * 0.15,
+      };
+    }
+
+    return null;
+  };
+
   const scored: Array<{ score: number; candidate: RepertoryMatchCandidate }> = [];
 
   for (const r of rubrics) {
-    const rubricNorm = norm(r.rubric);
-    const fullNorm = norm(`${r.section} ${r.rubric}`);
-    if (!rubricNorm) continue;
+    const res = evaluateCandidate(r.section, r.rubric);
+    if (!res) continue;
 
-    let classification: Exclude<RepertoryMatchClassification, "NO_MATCH"> | null = null;
-    let score = 0;
-
-    if (queryPhrases.some((q) => rubricNorm === q || fullNorm === q)) {
-      classification = "EXACT";
-      score = 1.0;
-    } else {
-      const targetTokens = new Set(tokenizeClinicalAnchors(fullNorm));
-      const hits = queryAnchors.filter((a) => targetTokens.has(a));
-      const coverage = hits.length / queryAnchors.length;
-      if (hits.length >= 2 && coverage >= 0.65) {
-        classification = "STRONG_SEMANTIC";
-        score = 0.75 + coverage * 0.2;
-      } else if (
-        hits.length >= 1 &&
-        (coverage >= 0.5 ||
-          (item.anatomicalLocation &&
-            norm(r.section).includes(norm(item.anatomicalLocation)) &&
-            hits.length >= 1))
-      ) {
-        classification = "POSSIBLE";
-        score = 0.4 + coverage * 0.25;
-      }
-    }
-
-    if (classification) {
-      const meds = r.relatedMedicines
-        ? r.relatedMedicines
-            .split(/[,;|]+/)
-            .map((m) => m.trim())
-            .filter(Boolean)
-            .slice(0, 8)
-        : undefined;
-      scored.push({
-        score,
-        candidate: {
-          rubricId: r.id,
-          rubricTitle: r.rubric,
-          chapter: r.section,
-          classification,
-          sourceBook: r.source || "HomeoRX Repertory",
-          pageNumber: null,
-          supportingEvidence: `${r.section}: ${r.rubric}`,
-          relatedMedicines: meds,
-          confidence:
-            classification === "EXACT"
-              ? "HIGH"
-              : classification === "STRONG_SEMANTIC"
-                ? "MEDIUM"
-                : "LOW",
-          sourceKind: "REPERTORY_RUBRIC",
-        },
-      });
-    }
+    const meds = r.relatedMedicines
+      ? r.relatedMedicines
+          .split(/[,;|]+/)
+          .map((m) => m.trim())
+          .filter(Boolean)
+          .slice(0, 8)
+      : undefined;
+    scored.push({
+      score: res.score,
+      candidate: {
+        rubricId: r.id,
+        rubricTitle: r.rubric,
+        chapter: r.section,
+        classification: res.classification,
+        sourceBook: r.source || "HomeoRX Repertory",
+        pageNumber: null,
+        supportingEvidence: `${r.section}: ${r.rubric}`,
+        relatedMedicines: meds,
+        confidence:
+          res.classification === "EXACT"
+            ? "HIGH"
+            : res.classification === "STRONG_SEMANTIC"
+              ? "MEDIUM"
+              : "LOW",
+        sourceKind: "REPERTORY_RUBRIC",
+      },
+    });
   }
 
   for (const e of entries) {
-    const symNorm = norm(e.symptom);
-    const titleNorm = norm(e.title);
-    if (!symNorm && !titleNorm) continue;
+    const res = evaluateCandidate(e.categoryName, e.symptom || e.title, e.originalText);
+    if (!res) continue;
 
-    let classification: Exclude<RepertoryMatchClassification, "NO_MATCH"> | null = null;
-    let score = 0;
-
-    if (queryPhrases.some((q) => symNorm === q || titleNorm === q)) {
-      classification = "EXACT";
-      score = 0.98;
-    } else {
-      const targetTokens = new Set(tokenizeClinicalAnchors(`${symNorm} ${titleNorm}`));
-      const hits = queryAnchors.filter((a) => targetTokens.has(a));
-      const coverage = hits.length / queryAnchors.length;
-      if (hits.length >= 2 && coverage >= 0.65) {
-        classification = "STRONG_SEMANTIC";
-        score = 0.72 + coverage * 0.2;
-      } else if (hits.length >= 1 && coverage >= 0.5) {
-        classification = "POSSIBLE";
-        score = 0.38 + coverage * 0.25;
-      }
-    }
-
-    if (classification) {
-      scored.push({
-        score,
-        candidate: {
-          rubricId: e.id,
-          rubricTitle: e.symptom || e.title,
-          chapter: e.categoryName,
-          classification,
-          sourceBook: e.sourceTitle || "Knowledge Library",
-          pageNumber: e.sourcePage || null,
-          supportingEvidence: e.originalText.slice(0, 180),
-          relatedMedicines: e.remedies?.slice(0, 8),
-          confidence:
-            classification === "EXACT"
-              ? "HIGH"
-              : classification === "STRONG_SEMANTIC"
-                ? "MEDIUM"
-                : "LOW",
-          sourceKind: "KNOWLEDGE_ENTRY",
-        },
-      });
-    }
+    scored.push({
+      score: res.score - 0.02,
+      candidate: {
+        rubricId: e.id,
+        rubricTitle: e.symptom || e.title,
+        chapter: e.categoryName,
+        classification: res.classification,
+        sourceBook: e.sourceTitle || "Knowledge Library",
+        pageNumber: e.sourcePage || null,
+        supportingEvidence: e.originalText.slice(0, 180),
+        relatedMedicines: e.remedies?.slice(0, 8),
+        confidence:
+          res.classification === "EXACT"
+            ? "HIGH"
+            : res.classification === "STRONG_SEMANTIC"
+              ? "MEDIUM"
+              : "LOW",
+        sourceKind: "KNOWLEDGE_ENTRY",
+      },
+    });
   }
 
   scored.sort((a, b) => b.score - a.score);
@@ -1355,7 +1449,6 @@ export function matchRepertoryRubricsForItem(
 
   const bestStatus: RepertoryMatchClassification =
     matches.length > 0 ? matches[0].classification : "NO_MATCH";
-  void primaryNorm;
   return { matches, status: bestStatus };
 }
 
@@ -1398,7 +1491,7 @@ function attachRepertoryMatchesAndModalityLinks(
         item.linkedToSymptom = primaryAnchor;
       }
       if (!isNegated) {
-        const { matches, status } = matchRepertoryRubricsForItem(item, library);
+        const { matches, status } = matchRepertoryRubricsForItem(item, library, cat);
         item.repertoryMatches = matches;
         item.repertoryMatchStatus = status;
         item.acceptedRubricId =
