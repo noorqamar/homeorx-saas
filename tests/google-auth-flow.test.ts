@@ -157,6 +157,34 @@ async function main() {
     broadcastOAuthPopupLifecycle("AUTH_COMPLETE");
   });
 
+  await runTest("10. Distinct cancellation, redirect-cancel, internal-error & operation-not-allowed mappings", () => {
+    assert.equal(isAuthCancelledErrorCode("auth/redirect-cancelled-by-user"), true);
+    const userCancelMsg = formatFirebaseAuthError({ code: "auth/user-cancelled" });
+    const popupClosedMsg = formatFirebaseAuthError({ code: "auth/popup-closed-by-user" });
+    const supersededMsg = formatFirebaseAuthError({ code: "auth/cancelled-popup-request" });
+    assert.notEqual(popupClosedMsg, supersededMsg);
+    assert.ok(userCancelMsg.toLowerCase().includes("cancelled"));
+    assert.ok(popupClosedMsg.toLowerCase().includes("cancelled"));
+
+    const internalMsg = formatFirebaseAuthError({ code: "auth/internal-error" });
+    assert.ok(internalMsg.toLowerCase().includes("configuration") || internalMsg.toLowerCase().includes("server"));
+    assert.ok(!internalMsg.includes("auth/"));
+
+    const notAllowedMsg = formatFirebaseAuthError({ code: "auth/operation-not-allowed" });
+    assert.ok(notAllowedMsg.toLowerCase().includes("enabled"));
+    assert.ok(!notAllowedMsg.includes("auth/"));
+  });
+
+  await runTest("11. COOP-safe popup proxy expires after grace window & reuses dynamic upstream nonce", () => {
+    const mockClosedWin = { closed: true } as unknown as Window;
+    const expiredProxy = createCoopSafePopupProxy(mockClosedWin, 0);
+    assert.equal(expiredProxy.closed, true);
+
+    const dynamicNonceHtml = `<!DOCTYPE html><html><head><script nonce="dyn-nonce-xyz">fireauth.oauthhelper.widget.initialize();</script></head><body></body></html>`;
+    const injectedDynamic = injectOAuthPopupLifecycleScript(dynamicNonceHtml);
+    assert.ok(injectedDynamic.includes('nonce="dyn-nonce-xyz"'));
+  });
+
   console.log(`\n🎉 All ${passed} Google Auth Flow & Reliability tests passed!`);
 }
 

@@ -216,9 +216,16 @@ export function formatFirebaseAuthError(
 
   switch (code) {
     case "auth/user-cancelled":
-    case "auth/popup-closed-by-user":
-    case "auth/cancelled-popup-request":
+    case "auth/redirect-cancelled-by-user":
       return "Google sign-in was cancelled. Please try again when ready.";
+    case "auth/popup-closed-by-user":
+      return "The Google sign-in window was closed before completing sign-in (cancelled). Please try again.";
+    case "auth/cancelled-popup-request":
+      return "A previous Google sign-in window was superseded or closed. Please click Sign in with Google again.";
+    case "auth/internal-error":
+      return "Google sign-in encountered a configuration or server error. Please verify your connection and try again.";
+    case "auth/operation-not-allowed":
+      return "Google sign-in is not currently enabled for this Firebase project. Please contact support.";
     case "auth/popup-blocked":
       return "Popup was blocked by your browser. Switching to redirect sign-in or please allow popups.";
     case "auth/timeout":
@@ -269,15 +276,19 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
-export function createCoopSafePopupProxy(win: Window): Window {
+export function createCoopSafePopupProxy(win: Window, graceMs = 2500): Window {
+  const openedAt = Date.now();
   try {
     return new Proxy(win, {
       get(target, prop) {
         if (prop === "closed") {
           // Chromium's COOP: same-origin on accounts.google.com severs WindowProxy,
-          // causing win.closed to read true immediately while the popup is still open
-          // and triggering Firebase's false 8s auth/popup-closed-by-user cancellation.
-          return false;
+          // causing win.closed to read true immediately while the popup is still open.
+          // Suppress only during the initial graceMs window so real closes are still detected.
+          if (Date.now() - openedAt < graceMs) {
+            return false;
+          }
+          return Reflect.get(target, prop, target);
         }
         const value = Reflect.get(target, prop, target);
         if (typeof value === "function") {
@@ -345,10 +356,14 @@ export async function signInWithGoogleSmart(
   }
 
   try {
-    const popupPromise = signInWithPopup(authInstance, googleProvider);
-    // Restore window.open immediately after signInWithPopup synchronously opens the popup
-    if (canHookWindowOpen && originalWindowOpen) {
-      window.open = originalWindowOpen;
+    let popupPromise: ReturnType<typeof signInWithPopup>;
+    try {
+      popupPromise = signInWithPopup(authInstance, googleProvider);
+    } finally {
+      // Always restore window.open immediately after signInWithPopup synchronously opens the popup
+      if (canHookWindowOpen && originalWindowOpen) {
+        window.open = originalWindowOpen;
+      }
     }
 
     const result = await popupPromise;
@@ -367,9 +382,6 @@ export async function signInWithGoogleSmart(
       },
     };
   } catch (err: any) {
-    if (canHookWindowOpen && originalWindowOpen) {
-      window.open = originalWindowOpen;
-    }
     closePopupWindowSafely(capturedPopup);
     broadcastOAuthPopupLifecycle("AUTH_ABORT");
 

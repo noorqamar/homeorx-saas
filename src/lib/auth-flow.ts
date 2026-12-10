@@ -119,6 +119,7 @@ export function isPopupFallbackErrorCode(code?: string): boolean {
 export function isAuthCancelledErrorCode(code?: string): boolean {
   return (
     code === "auth/user-cancelled" ||
+    code === "auth/redirect-cancelled-by-user" ||
     code === "auth/popup-closed-by-user" ||
     code === "auth/cancelled-popup-request"
   );
@@ -161,7 +162,10 @@ export function broadcastOAuthPopupLifecycle(
   }
 }
 
-const LIFECYCLE_CLOSE_SCRIPT = `<script nonce="firebase-auth-helper">
+function buildLifecycleCloseScript(nonce: string): string {
+  const safeNonce = nonce.replace(/[^a-zA-Z0-9+/_=-]/g, "");
+  const nonceAttr = safeNonce ? ` nonce="${safeNonce}"` : "";
+  return `<script${nonceAttr}>
 (function () {
   try {
     if (typeof BroadcastChannel !== "undefined") {
@@ -176,16 +180,24 @@ const LIFECYCLE_CLOSE_SCRIPT = `<script nonce="firebase-auth-helper">
   } catch (e) {}
 })();
 </script>`;
+}
 
-export function injectOAuthPopupLifecycleScript(html: string): string {
+export function injectOAuthPopupLifecycleScript(
+  html: string,
+  nonce = "firebase-auth-helper"
+): string {
   if (!html.includes("fireauth.oauthhelper.widget.initialize")) {
     return html;
   }
   if (html.includes("homeorx_oauth_lifecycle")) {
     return html;
   }
+  const upstreamNonce = html.match(/<script[^>]+nonce=["']([^"']+)["']/i)?.[1];
+  const effectiveNonce =
+    nonce !== "firebase-auth-helper" ? nonce : upstreamNonce || nonce;
+  const script = buildLifecycleCloseScript(effectiveNonce);
   if (html.includes("</body>")) {
-    return html.replace("</body>", `${LIFECYCLE_CLOSE_SCRIPT}\n</body>`);
+    return html.replace("</body>", `${script}\n</body>`);
   }
-  return `${html}\n${LIFECYCLE_CLOSE_SCRIPT}`;
+  return `${html}\n${script}`;
 }

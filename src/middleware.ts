@@ -192,6 +192,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Bypass rate-limiting and X-Frame-Options for Firebase Auth helper proxy routes
+  if (
+    pathname.startsWith("/__/auth/") ||
+    pathname.startsWith("/__/firebase/") ||
+    pathname.startsWith("/api/firebase-auth/")
+  ) {
+    return NextResponse.next();
+  }
+
   // 3. Rate Limiting on Sensitive Authentication & Bootstrap Endpoints
   const isAuthRoute =
     pathname === "/login" ||
@@ -263,13 +272,23 @@ export async function middleware(request: NextRequest) {
   // Redirect already cryptographically verified users away from login/register
   // unless server-side verification requested re-authentication (e.g. stale tokenVersion / pre-MFA token).
   if ((pathname === "/login" || pathname === "/register") && sessionCheck.valid && !isReauth) {
-    return NextResponse.redirect(new URL("/dashboard", publicOrigin));
+    const rawCallback = request.nextUrl.searchParams.get("callbackUrl");
+    const safeCallback =
+      rawCallback &&
+      rawCallback.startsWith("/") &&
+      !rawCallback.startsWith("//") &&
+      !rawCallback.startsWith("/login") &&
+      !rawCallback.startsWith("/register") &&
+      !rawCallback.startsWith("/api/")
+        ? rawCallback
+        : "/dashboard";
+    return NextResponse.redirect(new URL(safeCallback, publicOrigin));
   }
 
   // Strictly block protected clinical & admin workspaces when no valid cryptographic session exists
   if (isProtected && !sessionCheck.valid) {
     const loginUrl = new URL("/login", publicOrigin);
-    loginUrl.searchParams.set("callbackUrl", pathname);
+    loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
     const res = NextResponse.redirect(loginUrl);
     if (sessionCookie) {
       res.cookies.delete("homeorx_session_token");

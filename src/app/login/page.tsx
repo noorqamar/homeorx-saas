@@ -146,7 +146,18 @@ export default function LoginPage() {
       clearTimeout(timeoutId);
     }
 
-    const data = await res.json();
+    let data: any = {};
+    try {
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        data = await res.json();
+      } else {
+        const text = await res.text();
+        data = text && !res.ok ? { error: text.slice(0, 200) } : {};
+      }
+    } catch {
+      data = {};
+    }
 
     if (!res.ok) {
       broadcastOAuthPopupLifecycle("AUTH_ABORT");
@@ -290,13 +301,14 @@ export default function LoginPage() {
       const verData = await verRes.json();
       if (!verRes.ok) throw new Error(verData?.error || "Passkey verification failed.");
 
+      const savedDest = consumePendingRedirectDestination();
       const params = new URLSearchParams(window.location.search);
       const cb = params.get("callbackUrl");
-      const safeCallback =
-        cb && cb.startsWith("/") && !cb.startsWith("//") && !cb.startsWith("/login") && !cb.startsWith("/register") && !cb.startsWith("/api/")
-          ? cb
-          : null;
-      router.replace(safeCallback || verData.redirectTo || "/dashboard");
+      const destination = sanitizePostLoginPath(
+        savedDest || cb,
+        verData.redirectTo || "/dashboard"
+      );
+      router.replace(destination);
       router.refresh();
     } catch (err: any) {
       setError(err?.message || "Passkey verification failed. Try again or use your authenticator code.");
@@ -317,16 +329,28 @@ export default function LoginPage() {
           mode: mfaUseRecovery ? "recovery" : "totp",
         }),
       });
-      const data = await res.json();
+      let data: any = {};
+    try {
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        data = await res.json();
+      } else {
+        const text = await res.text();
+        data = text && !res.ok ? { error: text.slice(0, 200) } : {};
+      }
+    } catch {
+      data = {};
+    }
       if (!res.ok) throw new Error(data?.error || "Invalid verification code.");
 
+      const savedDest = consumePendingRedirectDestination();
       const params = new URLSearchParams(window.location.search);
       const cb = params.get("callbackUrl");
-      const safeCallback =
-        cb && cb.startsWith("/") && !cb.startsWith("//") && !cb.startsWith("/login") && !cb.startsWith("/register") && !cb.startsWith("/api/")
-          ? cb
-          : null;
-      router.replace(safeCallback || data.redirectTo || "/dashboard");
+      const destination = sanitizePostLoginPath(
+        savedDest || cb,
+        data.redirectTo || "/dashboard"
+      );
+      router.replace(destination);
       router.refresh();
     } catch (err: any) {
       setError(err?.message || "Verification failed.");
@@ -354,6 +378,7 @@ export default function LoginPage() {
     }
 
     if (pendingRedirect) {
+      authInFlightRef.current = true;
       authStartedAtRef.current = Date.now();
       setAuthMethod("google-redirect");
       setAuthStage("VERIFYING_ACCOUNT");
@@ -542,6 +567,8 @@ export default function LoginPage() {
         "Google account verification timed out. Please try again."
       );
       const tokenFetchMs = Date.now() - tokenStartedAt;
+      if (sessionExchangedRef.current) return;
+      sessionExchangedRef.current = true;
       const ok = await exchangeTokenForSession(
         idToken,
         "google-popup",
@@ -650,17 +677,12 @@ export default function LoginPage() {
         workspaceResolved: false,
         outcome: "error",
       });
-      if (
-        code === "auth/invalid-credential" ||
-        code === "auth/wrong-password" ||
-        code === "auth/user-not-found"
-      ) {
-        setError("Invalid email address or password.");
-      } else if (code === "auth/too-many-requests") {
-        setError("Too many failed attempts. Please try again later or reset your password.");
-      } else {
-        setError(err?.message || "Sign-in failed. Please verify your credentials.");
-      }
+      setError(
+        formatFirebaseAuthError(
+          err,
+          "Sign-in failed. Please verify your credentials."
+        )
+      );
     }
   };
 
