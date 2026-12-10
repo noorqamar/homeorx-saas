@@ -45,15 +45,20 @@ export interface FirebaseClientConfig {
  */
 export function getActiveFirebaseConfig(): FirebaseClientConfig {
   const envAuthDomain = (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim();
-  const browserHost =
-    typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  const projectId = (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "").trim();
+  // Use Firebase's native authDomain (*.firebaseapp.com) rather than proxying /__/auth/handler
+  // through the app domain, so Google OAuth callbacks and /__/auth/iframe postMessage work reliably.
   const resolvedAuthDomain =
-    browserHost === "clinic.noorulqamar.com" ? "clinic.noorulqamar.com" : envAuthDomain;
+    envAuthDomain && envAuthDomain !== "clinic.noorulqamar.com"
+      ? envAuthDomain
+      : projectId
+        ? `${projectId}.firebaseapp.com`
+        : envAuthDomain;
 
   return {
     apiKey: (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "").trim(),
     authDomain: resolvedAuthDomain,
-    projectId: (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "").trim(),
+    projectId,
     storageBucket: (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "").trim(),
     messagingSenderId: (process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "").trim(),
     appId: (process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "").trim(),
