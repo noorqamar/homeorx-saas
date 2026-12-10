@@ -153,7 +153,9 @@ export function ClinicalCaseIntake({
   const [isCheckingMic, setIsCheckingMic] = useState(false);
   const [interimSpeech, setInterimSpeech] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
+  const [micNetworkBlocked, setMicNetworkBlocked] = useState(false);
   const [micPermissionModal, setMicPermissionModal] = useState<ClassifiedMicError | null>(null);
+  const speechRetryCountRef = useRef(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isReextracting, setIsReextracting] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -200,9 +202,13 @@ export function ClinicalCaseIntake({
     onChange({ ...valueRef.current, ...patch });
   }
 
-  function startSpeechRecognition() {
+  function startSpeechRecognition(isRetry = false) {
     if (isStartingMicRef.current) return;
     setMicError(null);
+    if (!isRetry) {
+      speechRetryCountRef.current = 0;
+      setMicNetworkBlocked(false);
+    }
 
     const SpeechRec = getSpeechRecognitionConstructor();
     if (!SpeechRec) {
@@ -232,25 +238,31 @@ export function ClinicalCaseIntake({
           return;
         }
 
-        const micCheck = await verifyAndReleaseMicrophone();
-        if (!micCheck.ok) {
-          if (micCheck.error.isPermissionBlocked) {
-            setMicPermissionModal(micCheck.error);
+        if (permState !== "granted") {
+          const micCheck = await verifyAndReleaseMicrophone();
+          if (!micCheck.ok) {
+            if (micCheck.error.isPermissionBlocked) {
+              setMicPermissionModal(micCheck.error);
+            }
+            setMicError(micCheck.error.message);
+            setRecordingState("IDLE");
+            return;
           }
-          setMicError(micCheck.error.message);
-          setRecordingState("IDLE");
-          return;
+          // Brief pause so OS audio handle is cleanly released before SpeechRecognition opens it
+          await new Promise((r) => setTimeout(r, 120));
         }
 
         setMicPermissionModal(null);
 
         const rec = new SpeechRec();
-        rec.continuous = true;
+        rec.continuous = !isRetry;
         rec.interimResults = true;
         rec.lang = valueRef.current.speechLang || "en-PK";
 
         rec.onresult = (event: any) => {
           if (isPausedRef.current || isCancelledRef.current) return;
+          speechRetryCountRef.current = 0;
+          setMicNetworkBlocked(false);
           let finalChunk = "";
           let interimChunk = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -277,6 +289,22 @@ export function ClinicalCaseIntake({
             const blocked = classifyMicrophoneError({ name: "NotAllowedError" });
             setMicPermissionModal(blocked);
             setMicError(blocked.message);
+          } else if (code === "network") {
+            if (speechRetryCountRef.current < 1) {
+              speechRetryCountRef.current += 1;
+              setRecordingState("IDLE");
+              setInterimSpeech("");
+              setTimeout(() => {
+                if (!isCancelledRef.current) {
+                  startSpeechRecognition(true);
+                }
+              }, 300);
+              return;
+            }
+            setMicNetworkBlocked(true);
+            setMicError(
+              "Live cloud speech recognition is blocked in this browser (common in embedded browsers or restricted networks). Press Win + H inside the clinical box for Windows Voice Typing, type notes manually, or use Google Chrome / Microsoft Edge."
+            );
           } else if (code !== "aborted") {
             setMicError(
               `Speech recognition error (${code}). You can retry or edit the transcript manually.`
@@ -928,7 +956,7 @@ export function ClinicalCaseIntake({
                 size="sm"
                 variant="outline"
                 disabled={isCheckingMic}
-                onClick={startSpeechRecognition}
+                onClick={() => startSpeechRecognition(false)}
                 className="h-8 px-2.5 text-xs font-semibold border-slate-300 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300"
                 title="Start doctor voice narration"
               >
@@ -1083,9 +1111,50 @@ export function ClinicalCaseIntake({
 
       {/* Errors / Document Warnings */}
       {micError && (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-          <span>{micError}</span>
+        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-950 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>{micError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMicError(null);
+                setMicNetworkBlocked(false);
+              }}
+              className="text-amber-600 hover:text-amber-800 p-0.5"
+              aria-label="Dismiss microphone notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {micNetworkBlocked && (
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setMicError(null);
+                  setMicNetworkBlocked(false);
+                  manualNotesRef.current?.focus();
+                }}
+                className="h-7 text-[11px] bg-white border-amber-300 text-amber-900 hover:bg-amber-100"
+              >
+                Focus Box for Win + H Dictation / Typing
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => startSpeechRecognition(false)}
+                className="h-7 text-[11px] bg-white border-amber-300 text-amber-900 hover:bg-amber-100"
+              >
+                <RefreshCw className="h-3 w-3 mr-1" /> Retry Mic
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {analyzeError && (
