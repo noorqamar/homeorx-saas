@@ -155,6 +155,7 @@ export function ClinicalCaseIntake({
   const [micError, setMicError] = useState<string | null>(null);
   const [micPermissionModal, setMicPermissionModal] = useState<ClassifiedMicError | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isReextracting, setIsReextracting] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showConsolidated, setShowConsolidated] = useState(false);
   const [showOriginalNarration, setShowOriginalNarration] = useState(false);
@@ -554,6 +555,57 @@ export function ClinicalCaseIntake({
       setAnalyzeError("Network timeout while analyzing clinical case. Please retry.");
     } finally {
       setIsAnalyzing(false);
+    }
+  }
+
+  async function handleReextractFromEditedEnglish() {
+    if (isReextracting || isAnalyzing || !value.extraction) return;
+    setAnalyzeError(null);
+    setAppliedBanner(null);
+
+    const editedEnglish = value.extraction.normalizedEnglish.trim();
+    if (!editedEnglish) {
+      setAnalyzeError(
+        "Enter or edit the Translated Clinical Case (English) narrative before re-extracting."
+      );
+      return;
+    }
+
+    const preservedOriginalText = value.extraction.originalText;
+    setIsReextracting(true);
+    try {
+      const res = await fetch("/api/clinical-intake/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: patientId || null,
+          manualNotes: editedEnglish,
+          voiceTranscript: "",
+          documents: [],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.extraction) {
+        setAnalyzeError(
+          data?.error || "Re-extraction from edited English failed. Please retry."
+        );
+        return;
+      }
+      updateState({
+        extraction: {
+          ...data.extraction,
+          originalText: preservedOriginalText || data.extraction.originalText,
+        },
+      });
+      setAppliedBanner(
+        "Re-extracted structured clinical items from edited English narrative."
+      );
+    } catch {
+      setAnalyzeError(
+        "Network timeout while re-extracting from edited English. Please retry."
+      );
+    } finally {
+      setIsReextracting(false);
     }
   }
 
@@ -1048,12 +1100,15 @@ export function ClinicalCaseIntake({
             )}
           </div>
 
-          {/* 2. Normalized English Clinical Summary */}
-          <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2.5 space-y-1.5">
+          {/* 2. Translated Clinical Case (English) */}
+          <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-indigo-950">
-                2. Normalized English Clinical Summary
-              </span>
+              <label
+                htmlFor="translated-clinical-case-english"
+                className="text-[11px] font-bold text-indigo-950"
+              >
+                2. Translated Clinical Case (English)
+              </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800">
                   Language:{" "}
@@ -1074,9 +1129,50 @@ export function ClinicalCaseIntake({
                 </span>
               </div>
             </div>
-            <p className="text-xs text-slate-800 whitespace-pre-wrap break-words">
-              {value.extraction.normalizedEnglish || "No normalized English summary generated."}
-            </p>
+            <textarea
+              id="translated-clinical-case-english"
+              aria-label="Translated Clinical Case (English)"
+              rows={4}
+              value={value.extraction.normalizedEnglish}
+              onChange={(e) => {
+                if (!value.extraction) return;
+                onChange({
+                  ...value,
+                  extraction: {
+                    ...value.extraction,
+                    normalizedEnglish: e.target.value,
+                  },
+                });
+              }}
+              placeholder="Translated English clinical narrative..."
+              className="w-full rounded-md border border-indigo-200 bg-white px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-y"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-indigo-900/70">
+                Review or refine the English narrative, then re-extract structured items if edited.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isReextracting || isAnalyzing}
+                onClick={handleReextractFromEditedEnglish}
+                aria-label="Re-extract from Edited English"
+                className="h-7 border-indigo-200 bg-white text-xs font-semibold text-indigo-900 hover:bg-indigo-50"
+              >
+                {isReextracting ? (
+                  <>
+                    <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
+                    Re-extracting...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-3 w-3 mr-1.5" />
+                    Re-extract from Edited English
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
 
           {/* 3. Structured Clinical Review (8 Categories) */}

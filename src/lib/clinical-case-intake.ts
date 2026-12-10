@@ -189,7 +189,7 @@ const FILLER_INTRO_PATTERNS: RegExp[] = [
   /^[a-z\u0600-\u06ff\s.'-]{1,50}\bpatient\s+(?:hai|hain|he|hy)\s*$/i,
   /^(?:mareez|mureez|patient)\s+(?:ka\s+naam\s+[a-z\s.'-]+\s*)?(?:ko|ka|ki|ke|hai|hain)?\s*$/i,
   /^(?:patient|mareez|mureez)\s+(?:ko|ka|ki|ke)\s+/i,
-  /^(?:he|she|they|the\s+patient)\s+(?:has|have|is\s+having|complains?\s+of|presents?\s+with)\s+/i,
+  /^(?:he|she|they|the\s+patient)\s+(?:has\s+(?:a|an)?|have|is\s+having|develops\s+(?:a|an)?|experiences?|complains?\s+of|presents?\s+with)\s+/i,
   /^(?:jiska|jisko|jinke|unka|unki|unhe|usko|uska|iski|iska)\s+/i,
   /^(?:اور|لیکن|مگر|جبکہ)\s+/,
 ];
@@ -202,10 +202,167 @@ function stripFillerIntro(clause: string): string {
   return cleaned;
 }
 
+const META_INTENT_STRIP_PATTERNS: RegExp[] = [
+  /\b(?:to\s+)?(?:uske|iske|unke|is\s+ke|us\s+ke)\s+liye\s+(?:koi\s+)?(?:homeopathic\s+)?(?:medicine|dawa|dawai|remedy)\s+(?:suggest\s+(?:karni|karna|karein|karen|karo|kar\s+dein)|bata(?:yein|en|ye|dein)?)\s*(?:hai)?\b/gi,
+  /\b(?:please\s+)?(?:suggest|recommend)\s+(?:a\s+|some\s+)?(?:homeopathic\s+)?(?:medicine|remedy|dawa|dawai)\b/gi,
+  /\b(?:homeopathic\s+)?(?:medicine|dawa|dawai|remedy)\s+(?:suggest\s+(?:karni|karna|karein|karen|karo)|bata(?:yein|en|ye|dein)?)\s*(?:hai)?\b/gi,
+  /(?:اس\s*کے\s*لیے\s*)?(?:ہومیوپیتھک\s*)?(?:دوا|دوائی|میڈیسن)\s*(?:بتائیں|تجویز\s*کریں)/g,
+  /\b(?:to\s+)?(?:uske|iske|unke)\s+liye\s*$/gi,
+];
+
+const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
+  // Patient framing (must preserve sentence structure)
+  [/\b(?:ek|aik)\s+patient\s+hai\s+jisk[aeo]\s+(?:na\s+)?/gi, "The patient "],
+  [/\b(?:usko|unko|unhein|unhe|isko|patient\s+ko|mareez\s+ko|mureez\s+ko)\s+/gi, "the patient "],
+  [/\b(?:patient|mareez|mureez)\s+(?:ka|ki|ke)\s+/gi, "the patient's "],
+
+  // Negated phrases (run BEFORE positive symptom rules)
+  [/\b(?:bukhar|fever)(?:\s+bilkul)?\s+nahi(?:n)?(?:\s+hota)?(?:\s+hai)?\b|بخار\s*نہیں\s*(?:ہے)?/gi, "no fever"],
+  [/\b(?:pyas|piyas)(?:\s+bilkul)?\s+(?:kam|nahi(?:n)?)(?:\s+lagti)?(?:\s+hai)?\b|پیاس\s*(?:نہ\s*لگنا|کم\s*لگتی\s*ہے|نہیں)/gi, "thirstlessness"],
+  [/\b(?:bhook|bhuk)(?:\s+bilkul)?\s+(?:kam|nahi(?:n)?)(?:\s+lagti)?(?:\s+hai)?\b|بھوک\s*(?:نہ\s*لگنا|کم|نہیں)/gi, "loss of appetite"],
+  [/\b(?:neend|nind)\s+(?:nahi(?:n)?\s+aati|kharab\s+hai|kam\s+aati\s+hai)\b|نیند\s*نہ\s*آنا/gi, "disturbed sleep"],
+  [/\b([a-z]+)(?:\s+bilkul)?\s+nahi(?:n)?\s+(?:hota|hoti|hai|hain)\b/gi, "no $1"],
+
+  // Uncertainty markers
+  [/\bshayad\b|شاید/gi, "possibly"],
+  [/\b(?:ho\s+sakta\s+hai|mumkin\s+hai|lagta\s+hai)\b|ممکن\s*ہے|لگتا\s*ہے/gi, "possibly"],
+
+  // Throat & swallowing
+  [/\bgala\s+kharab\s+ho\s+jata\s+hai\b/gi, "develops a sore throat"],
+  [/\bgala\s+kharab\s+(?:ho\s+raha\s+)?(?:hai)?\b|گلا\s*خراب(?:\s*ہے)?/gi, "sore throat"],
+  [/\bgale\s+(?:mein|me|main)\s+dard\s+(?:hota\s+)?(?:hai)?\b|\bgala\s+dard\b|گلے\s*میں\s*درد/gi, "throat pain"],
+  [/\bthe\s+patient\s+nigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b/gi, "The patient experiences pain on swallowing"],
+  [/\bnigalne\s+(?:se|mein|me)\s+dard\s+(?:hota\s+)?(?:hai)?\b|نگلنے\s*سے\s*درد/gi, "pain on swallowing"],
+
+  // Cold / Warm / Light / Dark / Time / Motion modalities
+  [/\bagar\s+thandi\s+hawa\s+(?:pade|pare|lage|lagti\s+hai|chale)\b/gi, "after exposure to cold air"],
+  [/\bthandi\s+hawa\s+(?:pade|pare|lagne\s+se|se)\b|ٹھنڈی\s*ہوا(?:\s*لگنے\s*سے)?/gi, "worse from exposure to cold air"],
+  [
+    /\bthandi\s+chee?z(?:en|ein|on)?\s+khane\s+se\s+(?:masla|takleef|dard|halat)?\s*(?:b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|zyada\s+(?:hota|hoti))\s*(?:hai)?\b|ٹھنڈی\s*چیزیں\s*کھانے\s*سے/gi,
+    "worse from consuming cold food or drinks",
+  ],
+  [
+    /\bthanda\s+pani\s+(?:peene|pine)\s+se\s+(?:masla|takleef|dard)?\s*(?:b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|zyada\s+(?:hota|hoti))?\s*(?:hai)?\b|ٹھنڈا\s*پانی\s*پینے\s*سے/gi,
+    "worse from cold drinks",
+  ],
+  [
+    /\bgaram\s+pani\s+(?:peene|pine)?\s*se\s+(?:kuch\s+)?aa?raa?m\s+(?:milta|milti|aata|ata)\s*(?:hai)?\b|گرم\s*پانی\s*سے\s*آرام/gi,
+    "drinking warm water provides relief",
+  ],
+  [
+    /\broshni\s+se\s+(?:takleef|dard|masla)?\s*b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))\s*(?:hai)?\b|روشنی\s*سے\s*تکلیف\s*بڑھتی\s*ہے/gi,
+    "aggravated by exposure to light",
+  ],
+  [
+    /\bandhere\s+kamre\s+(?:mein|me|main)\s+aa?raa?m\s+(?:milta|milti|aata|ata)\s*(?:hai)?\b|اندھیرے\s*کمرے\s*میں\s*آرام\s*ملتا\s*ہے/gi,
+    "relieved by resting in a dark room",
+  ],
+  [
+    /\bdhoop\s+se\s+(?:takleef|dard|masla)?\s*b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))\s*(?:hai)?\b|دھوپ\s*سے\s*(?:تکلیف\s*)?بڑھ(?:\s*جاتی\s*ہے)?/gi,
+    "worse from sunlight",
+  ],
+  [
+    /\bsubah\s+(?:ko\s+|ke\s+waqt\s+)?(?:zyada\s+(?:hota|hoti)\s*(?:hai)?|(?:takleef|dard|masla)?\s*b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))\s*(?:hai)?)\b|صبح\s*(?:زیادہ|بڑھ)/gi,
+    "worse in the morning",
+  ],
+  [
+    /\braat\s+ko\s+dard\s+b[ae](?:rh|dh)(?:ta|ti)\s*(?:hai)?\b/gi,
+    "pain worse at night",
+  ],
+  [
+    /\braat\s+ko\s+(?:zyada\s+(?:hota|hoti)\s*(?:hai)?|(?:takleef|dard|masla)?\s*b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))\s*(?:hai)?)\b|رات\s*کو\s*(?:زیادہ|تکلیف\s*بڑھ)/gi,
+    "worse at night",
+  ],
+  [
+    /\bchalne\s+(?:phirne\s+)?se\s+(?:masla|takleef|dard)?\s*(?:b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|zyada)\s*(?:hai)?\b|چلنے\s*پھرنے\s*سے/gi,
+    "worse from motion / walking",
+  ],
+  [
+    /\b(?:aa?raa?m\s+(?:milta|milti|aata|ata)\s+hai\s+rest\s+se|rest\s+se\s+aa?raa?m\s+(?:milta|milti|aata|ata)\s*(?:hai)?|aa?raa?m\s+karne\s+se\s+aa?raa?m\s+(?:milta|aata)\s*(?:hai)?)\b|آرام\s*کرنے\s*سے\s*آرام/gi,
+    "relieved by rest",
+  ],
+  [
+    /\bdabane\s+se\s+(?:aa?raa?m|behtar)\s+(?:milta|hota)?\s*(?:hai)?\b|دبانے\s*سے\s*آرام/gi,
+    "relieved by pressure",
+  ],
+
+  // Core symptoms & generals
+  [/\bthe\s+patient\s+headache(?:\s+(?:hota|ho\s+raha))?(?:\s+hai)?\b/gi, "The patient has a headache"],
+  [/\b(?:sa?r|sir)(?:\s+(?:mein|me|main))?\s+dard(?:\s+hota)?(?:\s+hai)?\b|سر\s*(?:میں)?\s*درد/gi, "headache"],
+  [/\bbukhar(?:\s+(?:hota|hai))?\b|بخار/gi, "fever"],
+  [/\bkhushk\s+khansi(?:\s+hai)?\b|خشک\s*کھانسی/gi, "dry cough"],
+  [/\bbalgham\s+(?:wali|ke\s+sath)?\s*khansi(?:\s+hai)?\b|بلغم\s*والی\s*کھانسی/gi, "productive cough"],
+  [/\bkhansi(?:\s+(?:hota|hoti|hai))?\b|کھانسی/gi, "cough"],
+  [/\b(?:matli|jee\s+matlana)(?:\s+(?:hota|hoti|hai))?\b|متلی/gi, "nausea"],
+  [/\b(?:ulti|qay)(?:\s+(?:hoti|aati|hai))?\b|الٹی|قے/gi, "vomiting"],
+  [/\bp(?:ai|e)t(?:\s+(?:mein|me|main))?\s+dard(?:\s+hota)?(?:\s+hai)?\b|پیٹ\s*(?:میں)?\s*درد/gi, "abdominal pain"],
+  [/\bkamar(?:\s+(?:mein|me|main))?\s+dard(?:\s+hota)?(?:\s+hai)?\b|کمر\s*درد/gi, "back pain"],
+  [/\bjoron\s+(?:ka|mein)\s+dard(?:\s+hota)?(?:\s+hai)?\b|جوڑوں\s*کا\s*درد/gi, "joint pain"],
+  [/\bseene(?:\s+(?:mein|me|main))?\s+dard(?:\s+hota)?(?:\s+hai)?\b|سینے\s*میں\s*درد/gi, "chest pain"],
+  [/\bsaans\s+(?:phoolna|lene\s+mein\s+takleef)\b|سانس\s*پھولنا/gi, "shortness of breath"],
+  [/\b(?:zuka?am|naak\s+behna)\b|زکام|ناک\s*بہنا/gi, "runny nose"],
+  [/\bnaak\s+band\b|ناک\s*بند/gi, "nasal congestion"],
+  [/\bchakkar(?:\s+(?:aate\s+hain|aata\s+hai|hai))?\b|چکر(?:\s*آنا)?/gi, "dizziness"],
+  [/\bqabz(?:\s+hai)?\b|قبض/gi, "constipation"],
+  [/\bdast(?:\s+(?:hain|hai))?\b|اسہال|دست/gi, "diarrhea"],
+  [/\b(?:tezabiyat|seene\s+mein\s+jalan)\b|تیزابیت/gi, "acidity"],
+  [/\b(?:thakan|thakawat)(?:\s+(?:mehsoos\s+hoti\s+hai|hai))?\b|\bkamzori(?:\s+hai)?\b|کمزوری|تھکاوٹ/gi, "fatigue and weakness"],
+  [/\bpyas\s+(?:zyada|bohat)(?:\s+lagti\s+hai)?\b|زیادہ\s*پیاس/gi, "increased thirst"],
+  [/\bghabrahat(?:\s+(?:hoti\s+hai|hai))?\b|گھبراہٹ/gi, "anxiety"],
+  [/\bbe\s*chaini(?:\s+(?:hoti\s+hai|hai))?\b|بے\s*چینی/gi, "restlessness"],
+  [/\b(?:chirchirapan|chidchidapan)(?:\s+hai)?\b|چڑچڑاپن/gi, "irritability"],
+
+  // Connectors
+  [/\bke\s+sa?ath\b|کے\s*ساتھ/gi, "accompanied by"],
+  [/\baur\b|اور/gi, "and"],
+  [/\b(?:lekin|magar)\b|لیکن|مگر/gi, "but"],
+  [/\bbhi\s+hai\b|بھی\s*ہے/gi, ""],
+];
+
+/**
+ * Translate Roman Urdu, Urdu script, or mixed clinical narration into clean,
+ * fluent Clinical English BEFORE clause extraction, stripping non-clinical
+ * meta-intent phrases while preserving negations and uncertainty.
+ */
+export function translateClinicalNarrativeToEnglish(rawText: string): string {
+  let text = rawText.replace(/\r\n/g, "\n").trim();
+  if (!text) return "";
+
+  // 1. Strip non-clinical meta-intent phrases
+  for (const pattern of META_INTENT_STRIP_PATTERNS) {
+    text = text.replace(pattern, " ");
+  }
+
+  // 2. Apply longest-match-first clinical phrase translations
+  for (const [pattern, replacement] of NARRATIVE_TRANSLATION_RULES) {
+    text = text.replace(pattern, replacement);
+  }
+
+  // 3. Polish grammar for relative modality clauses & spacing
+  text = text
+    .replace(/,\s*worse in the morning/gi, ", which is worse in the morning")
+    .replace(/\band\s+(drinking warm water provides relief|relieved by)/gi, ", and $1")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s+([.,!?;:])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  // Capitalize first letter of each sentence
+  text = text.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix: string, ch: string) => {
+    return `${prefix}${ch.toUpperCase()}`;
+  });
+
+  if (text && !/[.!?]$/.test(text)) {
+    text = `${text}.`;
+  }
+
+  return text;
+}
+
 function splitClauses(raw: string): string[] {
   const normalized = raw.replace(/\r\n/g, "\n");
   const roughParts = normalized.split(
-    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|and|also|plus)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:worse|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
+    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|worse|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
   );
 
   const result: string[] = [];
@@ -341,10 +498,18 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
       modality: "Swallowing",
     },
   },
-  // Cold / warm modalities
+  // Cold / warm / light / dark modalities
   {
     pattern:
-      /\b(thandi\s+chee?z(?:en|ein|on)?\s+khane\s+se\s+(?:masla|takleef|dard|halat)?\s*(?:barh|zyada)|worse\s+(?:from|after)\s+(?:eating\s+|consuming\s+)?cold\s+(?:food|things|drinks))\b|ٹھنڈی\s*چیزیں\s*کھانے\s*سے/i,
+      /\b(thandi\s+hawa(?:\s+(?:pade|pare|lagne|se|chalne))?|after\s+exposure\s+to\s+cold\s+air|exposure\s+to\s+cold\s+air|worse\s+(?:from|after|by)\s+(?:exposure\s+to\s+)?cold\s+air)\b|ٹھنڈی\s*ہوا/i,
+    englishText: "Exposure to cold air",
+    urduText: "ٹھنڈی ہوا لگنے سے زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Cold air",
+  },
+  {
+    pattern:
+      /\b(thandi\s+chee?z(?:en|ein|on)?\s+khane\s+se\s+(?:masla|takleef|dard|halat)?\s*(?:barh|zyada)|worse\s+(?:from|after)\s+(?:eating\s+|consuming\s+)cold\s+(?:food|things|drinks)|worse\s+(?:from|after)\s+cold\s+(?:food|things))\b|ٹھنڈی\s*چیزیں\s*کھانے\s*سے/i,
     englishText: "Worse from consuming cold food or drinks",
     urduText: "ٹھنڈی چیزوں سے زیادتی",
     categoryHint: "aggravatingFactors",
@@ -360,11 +525,27 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
   },
   {
     pattern:
-      /\b(garam\s+pani\s+(?:peene|pine)?\s*se\s*(?:aaram|behtar|sukoon)|better\s+from\s+warm\s+(?:water|drinks))\b|گرم\s*پانی\s*سے\s*آرام/i,
-    englishText: "Better from warm drinks",
+      /\b(garam\s+pani\s+(?:peene|pine)?\s*se\s*(?:kuch\s+)?aa?raa?m\s+(?:milta|milti|aata|ata)|drinking\s+warm\s+water\s+provides\s+(?:some\s+)?relief|better\s+from\s+warm\s+(?:water|drinks))\b|گرم\s*پانی\s*سے\s*آرام/i,
+    englishText: "Drinking warm water",
     urduText: "گرم پانی سے آرام",
     categoryHint: "relievingFactors",
     modality: "Warm drinks",
+  },
+  {
+    pattern:
+      /\b(roshni\s+se\s+takleef\s+b[ae](?:rh|dh)(?:ta|ti)?|aggravated\s+by\s+exposure\s+to\s+light|worse\s+(?:from|in|by)\s+(?:exposure\s+to\s+)?light)\b|روشنی\s*سے\s*تکلیف/i,
+    englishText: "Exposure to light",
+    urduText: "روشنی سے زیادتی",
+    categoryHint: "aggravatingFactors",
+    modality: "Light",
+  },
+  {
+    pattern:
+      /\b(andhere\s+kamre\s+mein\s+aa?raa?m|relieved\s+by\s+resting\s+in\s+a\s+dark\s+room|resting\s+in\s+a\s+dark\s+room)\b|اندھیرے\s*کمرے\s*میں\s*آرام/i,
+    englishText: "Resting in a dark room",
+    urduText: "اندھیرے کمرے میں آرام",
+    categoryHint: "relievingFactors",
+    modality: "Dark room",
   },
   {
     pattern:
@@ -393,7 +574,7 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
   {
     pattern:
       /\b(subah\s+(?:ko\s+)?(?:masla|takleef|dard)?\s*(?:barh|zyada)|worse\s+in\s+the\s+morning)\b|صبح\s*(?:تکلیف|درد)?\s*بڑھ/i,
-    englishText: "Worse in the morning",
+    englishText: "Morning",
     urduText: "صبح کے وقت زیادتی",
     categoryHint: "aggravatingFactors",
     modality: "Morning",
@@ -774,10 +955,10 @@ function matchModalityFactor(
 }
 
 const AGGRAVATION_REGEX =
-  /\b(worse\s+(?:from|in|at|by|after|with|during|on)|aggravat(?:ed|es|ion)\s+(?:by|from|in|at)|worsens?\s+(?:with|in|at|from)|(?:se\s+b[ae]rh\s+(?:jata|jati|te|ti)|b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|se\s+zyada\s+(?:hota|hoti)|takleef\s+b[ae](?:rh|dh)))\b|بڑھ\s*(?:جاتی|جاتا|تی|تا)|زیادہ\s*ہوتا|تکلیف\s*بڑھ/i;
+  /\b(worse\s+(?:from|in|at|by|after|with|during|on)|after\s+exposure\s+to|aggravat(?:ed|es|ion)\s+(?:by|from|in|at)|worsens?\s+(?:with|in|at|from)|(?:se\s+b[ae]rh\s+(?:jata|jati|te|ti)|b[ae](?:rh|dh)(?:ta|ti|\s+(?:jata|jati))|se\s+zyada\s+(?:hota|hoti)|takleef\s+b[ae](?:rh|dh)(?:ta|ti)?))\b|بڑھ\s*(?:جاتی|جاتا|تی|تا)|زیادہ\s*ہوتا|تکلیف\s*بڑھ/i;
 
 const RELIEVING_REGEX =
-  /\b(better\s+(?:from|in|at|by|after|with|during|on)|reliev(?:ed|es)\s+(?:by|from|with|after|in)|ameliorat(?:ed|ion)|improves?\s+(?:with|after|in)|(?:aaram\s+(?:aata|ata|milta|milti)|behtar\s+(?:hota|hoti)|kam\s+(?:hota|hoti)\s+hai|se\s+aaram))\b|آرام\s*(?:آتا|ملتا)|بہتر\s*(?:ہوتا|ہوتی)|کم\s*ہوتا/i;
+  /\b(better\s+(?:from|in|at|by|after|with|during|on)|reliev(?:ed|es)\s+(?:by|from|with|after|in)|provides\s+(?:some\s+)?relief|ameliorat(?:ed|ion)|improves?\s+(?:with|after|in)|(?:aa?raa?m\s+(?:aata|ata|milta|milti)|behtar\s+(?:hota|hoti)|kam\s+(?:hota|hoti)\s+hai|se\s+aa?raa?m))\b|آرام\s*(?:آتا|ملتا)|بہتر\s*(?:ہوتا|ہوتی)|کم\s*ہوتا/i;
 
 const CONCOMITANT_REGEX =
   /\b(accompanied\s+by|associated\s+with|along\s+with|concomitant|ke\s+sa?ath|sa?ath\s+mein)\b|کے\s*ساتھ/i;
@@ -786,13 +967,13 @@ const MENTAL_EMOTIONAL_REGEX =
   /\b(anxiet(?:y|ies)|anxious|irritab(?:le|ility)|angry|anger|fear(?:ful)?|fright|sad(?:ness)?|depress(?:ed|ion)|weep(?:ing|s)|cry(?:ing)?|restless(?:ness)?|emotional|sensitive|grief|mood\s*swings|worry|ghabrahat|be\s*chaini|bechaini|chirchirapan|chidchidapan|khauf|uda?asi|gh?ussa|pareshani|tension)\b|گھبراہٹ|چڑچڑاپن|خوف|اداسی|بے\s*چینی|رونا|غصہ/i;
 
 const GENERAL_SYMPTOM_REGEX =
-  /\b(thirst(?:y|less)?|appetite|craving|desire\s+for|aversion\s+to|sleep|insomnia|sleepless|perspir(?:ation|ing)|sweat(?:ing|s)?|thermal|chilly|cold\s+sensitive|heat\s+sensitive|fatigue|weakness|exhaustion|energy\s+level|pyas|piyas|bhook|bhuk|neend|nind|thakan|thakawat|kamzori|paseena|pasina|(?:sardi|garmi)\s+lag(?:ti|ta))\b|پیاس|بھوک|نیند|پسینہ|سردی|گرمی|کمزوری|تھکاوٹ/i;
+  /\b(thirst(?:y|less(?:ness)?)?|appetite|craving|desire\s+for|aversion\s+to|sleep|insomnia|sleepless|perspir(?:ation|ing)|sweat(?:ing|s)?|thermal|chilly|cold\s+sensitive|heat\s+sensitive|fatigue|weakness|exhaustion|energy\s+level|pyas|piyas|bhook|bhuk|neend|nind|thakan|thakawat|kamzori|paseena|pasina|(?:sardi|garmi)\s+lag(?:ti|ta))\b|پیاس|بھوک|نیند|پسینہ|سردی|گرمی|کمزوری|تھکاوٹ/i;
 
 const HISTORY_CONTEXT_REGEX =
   /\b(history\s+of|past\s+history|previous(?:ly)?|diagnosed\s+with|known\s+case|k\/c\/o|taking\s+|current\s+medicin|allergic\s+to|allerg(?:y|ies)|lab|hba1c|cbc|tsh|ultrasound|x-ray|mri|ct\s+scan|biopsy|report|bp\s*[:=]?\s*\d|blood\s+pressure|diabetes|hypertension|thyroid|surgery|operated|purani\s+bimari|pehle\s+se|sugar\s+(?:hai|ki|ka|marz|patient)|dawai\s+(?:le|kha))\b|پرانی\s*بیماری|پہلے\s*سے|شوگر|بلڈ\s*پریشر|دوائی|الرجی|ٹیسٹ|رپورٹ/i;
 
 const COMPLAINT_HINT_REGEX =
-  /\b(headache|migraine|fever|cough|cold|flu|vomiting|nausea|diarrhea|constipation|acidity|gastritis|hair\s*fall|alopecia|pcos|joint\s*pain|arthritis|back\s*pain|sciatica|asthma|allergy|eczema|psoriasis|acne|insomnia|vertigo|dizziness|palpitation|pain|burning|itching|bleeding|discharge|swelling|throat|sore\s*throat|sa?r\s*dard|bukhar|khansi|zuka?am|ulti|qabz|kamar\s*dard|joron\s*ka\s*dard|chakkar|jalan|kharish|sujan|gala\s*kharab|baal\s*girna|p(?:ai|e)t\s*dard|dast)\b|سر\s*درد|بخار|کھانسی|الٹی|قے|قبض|بال\s*گرنا|جوڑوں\s*کا\s*درد|کمر\s*درد|چکر/i;
+  /\b(headache|migraine|fever|cough|cold|flu|vomiting|nausea|diarrhea|constipation|acidity|gastritis|hair\s*fall|alopecia|pcos|joint\s*pain|arthritis|back\s*pain|sciatica|asthma|allergy|eczema|psoriasis|acne|insomnia|vertigo|dizziness|palpitation|pain|burning|itching|bleeding|discharge|swelling|sore\s*throat|sa?r\s*dard|bukhar|khansi|zuka?am|ulti|qabz|kamar\s*dard|joron\s*ka\s*dard|chakkar|jalan|kharish|sujan|gala\s*kharab|baal\s*girna|p(?:ai|e)t\s*dard|dast)\b|سر\s*درد|بخار|کھانسی|الٹی|قے|قبض|بال\s*گرنا|جوڑوں\s*کا\s*درد|کمر\s*درد|چکر/i;
 
 function detectConflicts(
   categories: Record<IntakeCategoryKey, ExtractedClinicalItem[]>
@@ -979,8 +1160,19 @@ export function extractStructuredClinicalCase(
     }
   }
 
+  const translatedStreams: string[] = [];
+
   for (const stream of sourceStreams) {
-    const clauses = splitClauses(stream.text);
+    const streamTextForExtraction =
+      stream.type === "PATIENT_HISTORY"
+        ? stream.text
+        : translateClinicalNarrativeToEnglish(stream.text);
+
+    if (stream.type !== "PATIENT_HISTORY" && streamTextForExtraction) {
+      translatedStreams.push(streamTextForExtraction);
+    }
+
+    const clauses = splitClauses(streamTextForExtraction);
 
     for (const rawClause of clauses) {
       const timeContext = extractTimeContext(rawClause);
@@ -1168,6 +1360,21 @@ export function extractStructuredClinicalCase(
           isNewCandidate: false,
           confidence: resolveConfidence(ccMatch.confidence),
         });
+        if (
+          !symMatch &&
+          normalized.anatomicalLocation === "Head" &&
+          normalized.sensation === "Pain"
+        ) {
+          pushItem("clinicalSymptoms", {
+            ...commonMeta,
+            text: "Head pain",
+            normalizedText: "Head pain",
+            urduText: "سر میں درد",
+            matchedId: null,
+            matchedName: null,
+            confidence: resolveConfidence("HIGH"),
+          });
+        }
         if (!symMatch && normalized.categoryHint === "chiefComplaints") {
           continue;
         }
@@ -1188,7 +1395,9 @@ export function extractStructuredClinicalCase(
       if (
         !isNegated &&
         (normalized.categoryHint === "chiefComplaints" ||
-          (COMPLAINT_HINT_REGEX.test(rawClause) && rawClause.split(/\s+/).length <= 4)) &&
+          (!/\b(throat\s+pain|pain\s+on\s+swallowing)\b/i.test(normalized.englishText) &&
+            COMPLAINT_HINT_REGEX.test(rawClause) &&
+            rawClause.split(/\s+/).length <= 4)) &&
         !ccMatch
       ) {
         pushItem("chiefComplaints", {
@@ -1223,7 +1432,8 @@ export function extractStructuredClinicalCase(
 
   const conflicts = detectConflicts(categories);
   const summaryParts = sourceStreams.map((s) => `[${s.label}]\n${s.text}`);
-  const normalizedEnglish = buildNormalizedEnglishSummary(categories);
+  const normalizedEnglish =
+    translatedStreams.join(" ").trim() || buildNormalizedEnglishSummary(categories);
 
   return {
     engine: "HOMEORX_BILINGUAL_NLP",

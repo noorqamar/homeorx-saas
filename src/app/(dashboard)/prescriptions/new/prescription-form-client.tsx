@@ -649,14 +649,18 @@ export function PrescriptionFormClient({
         .map((s: string) => s.trim())
         .filter(Boolean);
       const seen = new Set(existingList.map((s: string) => s.toLowerCase()));
+      let changed = false;
       for (const cc of approvedChiefComplaints) {
-        const val = (cc.matchedName || cc.text).trim();
+        const val = (cc.matchedName || cc.normalizedText || cc.text).trim();
         if (val && !seen.has(val.toLowerCase())) {
           seen.add(val.toLowerCase());
           existingList.push(val);
+          changed = true;
         }
       }
-      setChiefComplaint(existingList.join(", "));
+      if (changed) {
+        setChiefComplaint(existingList.join(", "));
+      }
     }
 
     // 2. Clinical Symptoms + Concomitants + Mental/Emotional + Generals
@@ -673,13 +677,27 @@ export function PrescriptionFormClient({
         const existingNames = new Set(
           next.map((s) => s.englishName.trim().toLowerCase())
         );
+        const existingIds = new Set(next.map((s) => s.id));
         for (const { item, cat } of symptomSources) {
           const matched = item.matchedId
             ? librarySymptoms.find((lib) => lib.id === item.matchedId)
             : undefined;
-          const eng = (matched?.englishName || item.matchedName || item.text).trim();
-          if (!eng || existingNames.has(eng.toLowerCase())) continue;
+          const eng = (
+            matched?.englishName ||
+            item.matchedName ||
+            item.normalizedText ||
+            item.text
+          ).trim();
+          const candidateId = matched?.id || item.id;
+          if (
+            !eng ||
+            existingNames.has(eng.toLowerCase()) ||
+            existingIds.has(candidateId)
+          ) {
+            continue;
+          }
           existingNames.add(eng.toLowerCase());
+          existingIds.add(candidateId);
           if (matched) {
             next.push(matched);
           } else {
@@ -706,7 +724,12 @@ export function PrescriptionFormClient({
           const libMatch = f.matchedId
             ? aggLib.find((a) => a.id === f.matchedId)
             : undefined;
-          const factorName = (libMatch?.name || f.matchedName || f.text).trim();
+          const factorName = (
+            libMatch?.name ||
+            f.matchedName ||
+            f.normalizedText ||
+            f.text
+          ).trim();
           if (!factorName || existing.has(factorName.toLowerCase())) continue;
           existing.add(factorName.toLowerCase());
           next.push({
@@ -730,7 +753,12 @@ export function PrescriptionFormClient({
           const libMatch = f.matchedId
             ? relLib.find((r) => r.id === f.matchedId)
             : undefined;
-          const factorName = (libMatch?.name || f.matchedName || f.text).trim();
+          const factorName = (
+            libMatch?.name ||
+            f.matchedName ||
+            f.normalizedText ||
+            f.text
+          ).trim();
           if (!factorName || existing.has(factorName.toLowerCase())) continue;
           existing.add(factorName.toLowerCase());
           next.push({
@@ -746,9 +774,12 @@ export function PrescriptionFormClient({
 
     // 5. Medical History & Denied/Absent Clinical Context (never added as positive symptoms)
     const contextNotes: string[] = [];
-    if (categories.medicalHistory.length > 0) {
-      const historyBlock = categories.medicalHistory
-        .map((h) => `[${h.historicalTag || "History"}] ${h.text}`)
+    const approvedHistory = categories.medicalHistory.filter(
+      (h) => h.approved !== false
+    );
+    if (approvedHistory.length > 0) {
+      const historyBlock = approvedHistory
+        .map((h) => `[${h.historicalTag || "History"}] ${h.normalizedText || h.text}`)
         .join(" | ");
       if (historyBlock) contextNotes.push(historyBlock);
     }
@@ -758,7 +789,7 @@ export function PrescriptionFormClient({
       .filter((item) => item.polarity === "ABSENT" || item.polarity === "DENIED");
     if (deniedOrAbsentItems.length > 0) {
       const deniedBlock = deniedOrAbsentItems
-        .map((item) => `[Denied/Absent] ${item.text}`)
+        .map((item) => `[Denied/Absent] ${item.normalizedText || item.text}`)
         .join(" | ");
       if (deniedBlock) contextNotes.push(deniedBlock);
     }
