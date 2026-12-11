@@ -1052,6 +1052,13 @@ function normalizeClinicalClause(
   };
 }
 
+function containsWholePhrase(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) return false;
+  if (haystack === needle) return true;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(haystack);
+}
+
 function matchBestChiefComplaint(
   clause: string,
   library: ClinicalLibrarySnapshot["chiefComplaints"]
@@ -1078,7 +1085,7 @@ function matchBestChiefComplaint(
       if (cNorm === term) {
         return { item: cc, confidence: "HIGH" };
       }
-      if (cNorm.includes(term) || term.includes(cNorm)) {
+      if (containsWholePhrase(cNorm, term) || containsWholePhrase(term, cNorm)) {
         const score = term.length >= 5 ? 2 : 1;
         if (score > bestScore) {
           bestScore = score;

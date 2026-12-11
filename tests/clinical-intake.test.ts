@@ -1301,6 +1301,30 @@ async function runTests() {
     assert.equal(uiMod.resolveRecognitionLocale("hi-IN"), "hi-IN");
   });
 
+  await check("EXT-35: Whole-word chief complaint matching prevents 'Flu' from matching 'Acidity / Acid Reflux'", () => {
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      chiefComplaints: [
+        { id: "cc-acidity", name: "Acidity", synonyms: "acid reflux, heartburn", urduName: "تیزابیت" },
+        { id: "cc-flu", name: "Flu", synonyms: "influenza, coryza", urduName: "فلو" },
+      ],
+    };
+    const res = extractStructuredClinicalCase(
+      { voiceTranscript: "اچھا ایک مریض ہے جسے سرد موسم میں فلو شروع ہو جاتا ہے۔" },
+      lib
+    );
+    assert.equal(
+      res.categories.chiefComplaints.some((c) => c.matchedId === "cc-acidity"),
+      false,
+      "Flu must NEVER match Acidity via 'reflux' substring"
+    );
+    assert.equal(
+      res.categories.chiefComplaints.some((c) => c.matchedId === "cc-flu"),
+      true,
+      "Flu must match cc-flu"
+    );
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 
