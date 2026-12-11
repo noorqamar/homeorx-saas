@@ -1422,14 +1422,14 @@ export function ClinicalCaseIntake({
             );
           })()}
 
-          {/* 2. Translated Clinical Case (English) */}
+          {/* 2. Clinical Case Summary (Editable English Bullets) */}
           <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="translated-clinical-case-english"
                 className="text-[11px] font-bold text-indigo-950"
               >
-                2. Translated Clinical Case (English)
+                2. Clinical Case Summary (Editable English Bullets)
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800">
@@ -1453,9 +1453,9 @@ export function ClinicalCaseIntake({
             </div>
             <textarea
               id="translated-clinical-case-english"
-              aria-label="Translated Clinical Case (English)"
+              aria-label="Clinical Case Summary (Editable English Bullets)"
               dir="ltr"
-              rows={4}
+              rows={5}
               value={value.extraction.normalizedEnglish}
               onChange={(e) => {
                 if (!value.extraction) return;
@@ -1467,12 +1467,12 @@ export function ClinicalCaseIntake({
                   },
                 });
               }}
-              placeholder="Translated English clinical narrative..."
+              placeholder="Review or edit the Clinical English bullet points, then click Re-extract from Edited English to update structured findings."
               className="w-full rounded-md border border-indigo-200 bg-white px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 resize-y"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-indigo-900/70">
-                Review or refine the English narrative, then re-extract structured items if edited.
+                Review or edit the Clinical English bullet points, then click Re-extract from Edited English to update structured findings.
               </span>
               <Button
                 type="button"
@@ -1597,7 +1597,14 @@ export function ClinicalCaseIntake({
           )}
 
           {value.extraction.missingOrUnclear.length > 0 && (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1">
+            <div
+              role="alert"
+              className="rounded-lg bg-amber-50/90 border border-amber-300 p-2.5 space-y-1"
+            >
+              <div className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                Missing / Unclassified Clinical Findings — Doctor Review Needed
+              </div>
               {value.extraction.missingOrUnclear.map((msg, idx) => (
                 <p key={idx} className="text-[11px] text-amber-800">
                   • {msg}
@@ -1781,10 +1788,17 @@ export function ClinicalCaseIntake({
                                         {item.historicalTag}
                                       </span>
                                     )}
-                                    {item.linkedToSymptom && (
+                                    {item.linkedToSymptom ? (
                                       <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-sky-50 text-sky-800 border border-sky-200">
                                         Linked: {item.linkedToSymptom}
                                       </span>
+                                    ) : (
+                                      (cat.key === "aggravatingFactors" ||
+                                        cat.key === "relievingFactors") && (
+                                        <span className="text-[9px] font-medium px-1.5 py-0 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                          Unlinked (Review)
+                                        </span>
+                                      )
                                     )}
                                     {item.matchedName ? (
                                       <span className="text-[9px] font-semibold px-1.5 py-0 rounded bg-teal-50 text-teal-800 border border-teal-200">

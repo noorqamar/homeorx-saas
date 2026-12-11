@@ -261,28 +261,38 @@ export function detectLanguage(text: string): LanguageDetected {
 }
 
 const FILLER_INTRO_PATTERNS: RegExp[] = [
-  /^(?:in\s+addition|moreover|furthermore|additionally|besides|also)\s*,?\s*/i,
+  /^(?:in\s+addition|moreover|furthermore|additionally|besides|also|actually|you\s+know|basically|well|listen|okay|ok|acha|accha|jee|ji|haan\s+ji)\s*,?\s*/i,
+  /^(?:اچھا(?:\s+جی)?|جی(?:\s+ہاں)?|ہاں\s+جی)\s*[،,]?\s*/,
+  /^ایک\s+مریض\s+ہے(?:\s+(?:جسے|جس\s*(?:کو|کا|کی|کے)))?\s*/,
+  /^(?:there\s+is\s+(?:a|one)\s+patient(?:\s+(?:who|that|with))?|i\s+have\s+(?:a|one)\s+patient(?:\s+(?:who|that|with))?|a\s+patient\s+(?:has\s+come|came|is\s+here)(?:\s+(?:with|who|complaining\s+of))?)\s*,?\s*/i,
+  /^(?:the\s+patient\s+is\s+(?:saying|telling|reporting)(?:\s+that)?)\s*,?\s*/i,
   /^[a-z\u0600-\u06ff\s.'-]{1,50}\bpatient\s+(?:hai|hain|he|hy)\s*$/i,
   /^(?:mareez|mureez|patient)\s+(?:ka\s+naam\s+[a-z\s.'-]+\s*)?(?:ko|ka|ki|ke|hai|hain)?\s*$/i,
   /^(?:patient|mareez|mureez)\s+(?:ko|ka|ki|ke)\s+/i,
-  /^(?:he|she|they|the\s+patient)\s+(?:has\s+(?:a|an)?|have|is\s+having|develops?\s+(?:a|an)?|experiences?|complains?\s+of|presents?\s+with)\s+/i,
+  /^(?:he|she|they|the\s+patient)\s+(?:has\s+(?:a|an)?|have|is\s+having|develops?\s+(?:a|an)?|experiences?|complains?\s+of|presents?\s+with|reports?)\s+/i,
   /^(?:the\s+patient(?:'s)?)\s+/i,
   /^(?:jiska|jisko|jinke|unka|unki|unhe|usko|uska|iski|iska)\s+/i,
   /^(?:اور|لیکن|مگر|جبکہ)\s+/,
 ];
 
 const PURE_CONNECTOR_CLAUSE_REGEX =
-  /^(?:and|or|but|also|plus|with|in\s+addition|moreover|furthermore|additionally|besides|the\s+patient(?:\s+also)?|the\s+pain(?:\s+is)?|pain\s+is|it\s+is|patient|mareez)\.?$/i;
+  /^(?:and|or|but|also|plus|with|in\s+addition|moreover|furthermore|additionally|besides|actually|you\s+know|basically|well|acha|accha|jee|ji|haan\s+ji|there\s+is\s+(?:a|one)\s+patient|i\s+have\s+(?:a|one)\s+patient|a\s+patient\s+(?:has\s+come|came|is\s+here)|the\s+patient\s+is\s+(?:saying|telling|reporting)|the\s+patient(?:\s+also)?|the\s+pain(?:\s+is)?|pain\s+is|it\s+is|patient|mareez|اچھا(?:\s+جی)?|جی(?:\s+ہاں)?|ہاں\s+جی|ایک\s+مریض\s+ہے)\.?$/i;
 
 function stripFillerIntro(clause: string): string {
   let cleaned = clause.replace(/^[-•*\d.)\s]+/, "").trim();
-  for (const pattern of FILLER_INTRO_PATTERNS) {
-    cleaned = cleaned.replace(pattern, "").trim();
+  for (let pass = 0; pass < 3; pass++) {
+    const before = cleaned;
+    for (const pattern of FILLER_INTRO_PATTERNS) {
+      cleaned = cleaned.replace(pattern, "").trim();
+    }
+    if (cleaned === before) break;
   }
   return cleaned;
 }
 
 const META_INTENT_STRIP_PATTERNS: RegExp[] = [
+  /(^|[.!?۔\n]\s*)(?:actually|you\s+know|basically|well)\s*[,.]?\s*/gi,
+  /(^|[.!?۔\n]\s*)(?:اچھا(?:\s+جی)?|جی(?:\s+ہاں)?|ہاں\s+جی)(?:\s*[،,]?\s*|\s+)/g,
   /\b(?:to\s+)?(?:uske|iske|unke|is\s+ke|us\s+ke)\s+liye\s+(?:koi\s+)?(?:homeopathic\s+)?(?:medicine|dawa|dawai|remedy)\s+(?:suggest\s+(?:karni|karna|karein|karen|karo|kar\s+dein)|bata(?:yein|en|ye|dein)?)\s*(?:hai)?\b/gi,
   /\b(?:please\s+)?(?:suggest|recommend)\s+(?:a\s+|some\s+)?(?:homeopathic\s+)?(?:medicine|remedy|dawa|dawai)\b/gi,
   /\b(?:homeopathic\s+)?(?:medicine|dawa|dawai|remedy)\s+(?:suggest\s+(?:karni|karna|karein|karen|karo)|bata(?:yein|en|ye|dein)?)\s*(?:hai)?\b/gi,
@@ -295,6 +305,8 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/(^|[.!?۔]\s*)(?:اچھا(?:\s+جی)?|جی(?:\s+ہاں)?|ہاں\s+جی)(?:\s*[،,]?\s*|\s+)/g, "$1"],
   [/ایک\s+مریض\s+ہے\s+جس\s+کا\s+گلا\s+ٹھنڈی\s+ہوا\s+لگنے\s+سے\s+خراب\s+ہو\s+جاتا\s+ہے/g, "The patient develops a sore throat after exposure to cold air"],
   [/ایک\s+مریض\s+ہے\s+(?:جسے|جس\s*(?:کو|کا|کی|کے))\s+/g, "The patient "],
+  [/ایک\s+مریض\s+ہے(?:\s*[۔.،,]\s*|\s*$)/g, "$1"],
+  [/\b(?:there\s+is\s+(?:a|one)\s+patient(?:\s+(?:who|that))?|i\s+have\s+(?:a|one)\s+patient(?:\s+(?:who|that))?|a\s+patient\s+(?:has\s+come|came|is\s+here)\s+(?:with|who|complaining\s+of)|the\s+patient\s+is\s+(?:saying|telling|reporting)(?:\s+that)?)\s+/gi, "The patient "],
   [/مریض\s+(?:کو|کا|کی|کے)\s+/g, "the patient "],
   [/ٹھنڈی\s*ہوا\s*لگنے\s*سے\s*(?:اس\s*کا|ان\s*کا|مریض\s*کا)?\s*گلا\s*خراب\s*ہو\s*جاتا\s*ہے/g, "exposure to cold air causes a sore throat"],
   [/فلو\s+شروع\s+ہو\s+جاتا\s+ہے/g, "develops flu"],
@@ -425,7 +437,8 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bdast(?:\s+(?:hain|hai))?\b|اسہال|دست/gi, "diarrhea"],
   [/\b(?:tezabiyat|seene\s+mein\s+jalan)\b|تیزابیت/gi, "acidity"],
   [/\b(?:thakan|thakawat)(?:\s+(?:mehsoos\s+hoti\s+hai|hai))?\b|\bkamzori(?:\s+hai)?\b|کمزوری|تھکاوٹ/gi, "fatigue and weakness"],
-  [/\bpyas\s+(?:zyada|bohat)(?:\s+lagti\s+hai)?\b|زیادہ\s*پیاس/gi, "increased thirst"],
+  [/\bpyas\s+(?:zyada|bohat)(?:\s+lagti\s+hai)?\b|زیادہ\s*پیاس|پیاس\s*(?:زیادہ|بہت)(?:\s*لگتی\s*ہے)?/gi, "increased thirst"],
+  [/\bpyas\s+kam(?:\s+lagti\s+hai)?\b|پیاس\s*کم(?:\s*لگتی\s*ہے)?/gi, "decreased thirst"],
   [/\bghabrahat(?:\s+(?:hoti\s+hai|hai))?\b|گھبراہٹ/gi, "anxiety"],
   [/\bbe\s*chaini(?:\s+(?:hoti\s+hai|hai))?\b|بے\s*چینی/gi, "restlessness"],
   [/\b(?:chirchirapan|chidchidapan)(?:\s+hai)?\b|چڑچڑاپن/gi, "irritability"],
@@ -439,16 +452,57 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bbhi\s+hai\b|بھی\s*ہے/gi, ""],
 ];
 
+const INDEPENDENT_CLAUSE_SPLIT_REGEX =
+  /(?:,\s*(?:and|but)\s+|\s+(?:and|but)\s+(?=(?:drinking|eating|consuming|exposure|relieved|worse|worsens|better|the\s+patient|he|she|they|symptoms|pain|fever|cough|headache|nausea|vomiting|there\s+is)\b))/i;
+
+function formatTranslatedClinicalBullets(text: string): string {
+  const sentences = text
+    .split(/(?:\n+|(?<=[.!?])\s+|;\s*)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const bullets: string[] = [];
+  for (const sentence of sentences) {
+    const subClauses = sentence
+      .split(INDEPENDENT_CLAUSE_SPLIT_REGEX)
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    for (const sub of subClauses) {
+      let cleaned = sub
+        .replace(/^[-•*\s]+/, "")
+        .replace(/^(?:in\s+addition|and|but|also)\s*,?\s+/i, "")
+        .replace(/\s+([.,!?;:])/g, "$1")
+        .replace(/\.{2,}/g, ".")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+
+      if (!cleaned || PURE_CONNECTOR_CLAUSE_REGEX.test(cleaned)) continue;
+
+      // Capitalize first letter
+      cleaned = cleaned.replace(/^([a-z])/, (_, ch: string) => ch.toUpperCase());
+
+      if (!/[.!?]$/.test(cleaned)) {
+        cleaned = `${cleaned}.`;
+      }
+
+      bullets.push(`- ${cleaned}`);
+    }
+  }
+
+  return bullets.join("\n");
+}
+
 /**
  * Translate Roman Urdu, Urdu script, or mixed clinical narration into clean,
- * fluent Clinical English BEFORE clause extraction, stripping non-clinical
- * meta-intent phrases while preserving negations and uncertainty.
+ * fluent bullet-point Clinical English BEFORE clause extraction, stripping
+ * non-clinical meta-intent & conversational filler while preserving negations and uncertainty.
  */
 export function translateClinicalNarrativeToEnglish(rawText: string): string {
   let text = rawText.replace(/\r\n/g, "\n").trim();
   if (!text) return "";
 
-  // 1. Strip non-clinical meta-intent phrases
+  // 1. Strip non-clinical meta-intent & conversational filler phrases
   for (const pattern of META_INTENT_STRIP_PATTERNS) {
     text = text.replace(pattern, " ");
   }
@@ -458,10 +512,15 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
     text = text.replace(pattern, replacement);
   }
 
-  // 3. Polish grammar for relative modality clauses & spacing
+  // 3. Polish grammar for relative modality clauses & remove any leftover Urdu/Roman-Urdu fragments
   text = text
     .replace(/\u06D4/g, ". ")
     .replace(/\u060C/g, ", ")
+    .replace(/[\u0600-\u06FF]+/g, " ")
+    .replace(
+      /\bthe\s+patient\s+(during\s+[^.,;!?]+?)\s+(develops?|has|experiences?|gets?)\s+([^.,;!?]+)/gi,
+      "The patient $2 $3 $1"
+    )
     .replace(/\bthe\s+patient\s+during\s+cold\s+weather\b/gi, "During cold weather, the patient")
     .replace(/\bthe\s+patient\s+(?=the\s+patient\b)/gi, "")
     .replace(/\bthe\s+patient\s+(?=throat\s+discomfort\s+starts)/gi, "")
@@ -469,26 +528,20 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
     .replace(/consuming\s+sour\s+foods\s+aggravates\s+causes\s+a\s+sore\s+throat/gi, "consuming sour foods causes a sore throat")
     .replace(/,\s*worse in the morning/gi, ", which is worse in the morning")
     .replace(/\band\s+(drinking warm water provides relief|relieved by)/gi, ", and $1")
+    .replace(/\b(?:hai|hain|hota|hoti|hote|ho\s+jata|ho\s+jati|jiska|jisko|jinke)\b/gi, " ")
     .replace(/,\s*,+/g, ",")
     .replace(/\s+([.,!?;:])/g, "$1")
     .replace(/\.{2,}/g, ".")
     .replace(/\s{2,}/g, " ")
     .trim();
 
-  // Capitalize first letter of each sentence
-  text = text.replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix: string, ch: string) => {
-    return `${prefix}${ch.toUpperCase()}`;
-  });
-
-  if (text && !/[.!?]$/.test(text)) {
-    text = `${text}.`;
-  }
-
-  return text;
+  return formatTranslatedClinicalBullets(text);
 }
 
 function splitClauses(raw: string): string[] {
-  const normalized = raw.replace(/\r\n/g, "\n");
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .replace(/^[-•*]\s+/gm, "");
   const roughParts = normalized.split(
     /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus|causes)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|during\s+cold\s+weather|throat\s+discomfort|consuming\s+sour|worse(?=\s+(?:from|in|at|by|after|with|during|on)\b)|worsens?(?=\s+(?:from|in|at|by|after|with|during|on)\b)|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
   );
@@ -1632,9 +1685,12 @@ function attachRepertoryMatchesAndModalityLinks(
             ? "UNCERTAIN"
             : "PROPOSED";
       }
+      // Only fall back to primaryAnchor when linkedToSymptom was not explicitly
+      // resolved per-sentence/per-bullet (e.g., undefined from LLM path).
+      // Explicit null means a modality appeared before any complaint/symptom.
       if (
         (cat === "aggravatingFactors" || cat === "relievingFactors") &&
-        !item.linkedToSymptom &&
+        item.linkedToSymptom === undefined &&
         primaryAnchor
       ) {
         item.linkedToSymptom = primaryAnchor;
@@ -1665,6 +1721,72 @@ function attachRepertoryMatchesAndModalityLinks(
 }
 
 
+const UNCLASSIFIED_CHECK_STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "after", "before", "during", "while",
+  "patient", "reports", "develops", "experiences", "has", "have", "having",
+  "causes", "provides", "relief", "worsens", "worse", "better", "aggravated",
+  "relieved", "consuming", "drinking", "eating", "exposure", "some", "also",
+  "that", "this", "their", "them", "they", "into", "upon", "when", "then",
+]);
+
+function detectUnclassifiedClinicalStatements(
+  normalizedEnglish: string,
+  categories: Record<IntakeCategoryKey, ExtractedClinicalItem[]>
+): string[] {
+  if (!normalizedEnglish.trim()) return [];
+
+  const allItems = Object.values(categories).flat();
+  const itemTextBlobs = allItems.map((item) =>
+    norm(
+      [item.sourceText, item.text, item.normalizedText, item.matchedName]
+        .filter(Boolean)
+        .join(" ")
+    )
+  );
+  const itemTokenSet = new Set(
+    itemTextBlobs.flatMap((blob) =>
+      tokenize(blob).filter((t) => !UNCLASSIFIED_CHECK_STOPWORDS.has(t))
+    )
+  );
+
+  const warnings: string[] = [];
+  const lines = normalizedEnglish
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/^[-•*]\s+/, "").replace(/[.!?]+$/, "").trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    if (line.length < 4 || PURE_CONNECTOR_CLAUSE_REGEX.test(line)) continue;
+    const strippedLine = stripFillerIntro(line);
+    if (!strippedLine || PURE_CONNECTOR_CLAUSE_REGEX.test(strippedLine)) continue;
+
+    const lineNorm = norm(strippedLine);
+    const hasSubstringMatch = itemTextBlobs.some(
+      (blob) =>
+        blob &&
+        (blob.includes(lineNorm) ||
+          lineNorm.includes(blob) ||
+          (lineNorm.length >= 6 && blob.includes(lineNorm.slice(0, 12))))
+    );
+    if (hasSubstringMatch) continue;
+
+    const lineTokens = tokenize(strippedLine).filter(
+      (t) => !UNCLASSIFIED_CHECK_STOPWORDS.has(t)
+    );
+    if (lineTokens.length === 0) continue;
+
+    const matchedTokens = lineTokens.filter((t) => itemTokenSet.has(t));
+    if (matchedTokens.length === 0) {
+      warnings.push(
+        `Unclassified clinical statement requires review: "${line}"`
+      );
+    }
+  }
+
+  return warnings;
+}
+
 export function extractStructuredClinicalCase(
   input: ClinicalCaseSourceInput,
   library: ClinicalLibrarySnapshot
@@ -1691,14 +1813,19 @@ export function extractStructuredClinicalCase(
     medicalHistory: new Set(),
   };
 
-  function pushItem(cat: IntakeCategoryKey, item: Omit<ExtractedClinicalItem, "id">) {
+  function pushItem(
+    cat: IntakeCategoryKey,
+    item: Omit<ExtractedClinicalItem, "id">
+  ): ExtractedClinicalItem | null {
     const dedupeKey = norm(item.matchedName ? `${item.matchedName}|${item.polarity || "PRESENT"}` : item.text);
-    if (!dedupeKey || seenPerCategory[cat].has(dedupeKey)) return;
+    if (!dedupeKey || seenPerCategory[cat].has(dedupeKey)) return null;
     seenPerCategory[cat].add(dedupeKey);
-    categories[cat].push({
+    const created: ExtractedClinicalItem = {
       ...item,
       id: makeItemId(cat, item.text, item.sourceLabel),
-    });
+    };
+    categories[cat].push(created);
+    return created;
   }
 
   const sourceStreams = buildSourceStreams(input);
@@ -1726,271 +1853,358 @@ export function extractStructuredClinicalCase(
       translatedStreams.push(streamTextForExtraction);
     }
 
-    const clauses = splitClauses(streamTextForExtraction);
+    let currentAnchor: string | null = null;
+    const sentences = streamTextForExtraction
+      .replace(/\r\n/g, "\n")
+      .split(/(?:\n+|(?<=[.!?۔])\s+|;\s*)/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-    for (const rawClause of clauses) {
-      const timeContext = extractTimeContext(rawClause);
+    for (const sentence of sentences) {
+      let sentenceAnchor: string | null = null;
+      const sentenceModalities: ExtractedClinicalItem[] = [];
+      const clauses = splitClauses(sentence);
 
-      // 1. Patient History / Documented Context (keep separate, never treat as current symptom)
-      if (stream.type === "PATIENT_HISTORY" || HISTORY_CONTEXT_REGEX.test(rawClause)) {
-        const isAllergy = /\ballerg/i.test(rawClause);
-        const isMed = /\b(taking|medicin|tablet|capsule|rx|dawai)\b/i.test(rawClause);
-        const isLab = /\b(lab|hba1c|cbc|tsh|ultrasound|x-ray|mri|ct\s+scan|report)\b/i.test(rawClause);
-        pushItem("medicalHistory", {
-          text: rawClause,
-          normalizedText: rawClause,
-          sourceText: rawClause,
-          polarity: "HISTORICAL",
-          timeContext,
-          historicalTag: isAllergy
-            ? "Allergy"
-            : isMed
-              ? "Current/Past Medicine"
-              : isLab
-                ? "Investigation / Lab"
-                : "Medical History",
-          sourceType: stream.type,
-          sourceLabel: stream.label,
-          confidence: stream.type === "PATIENT_HISTORY" ? "HIGH" : "MEDIUM",
-          approved: true,
-          aiClassified: true,
-        });
-        continue;
-      }
-
-      const { polarity, confidenceOverride, strippedClause } =
-        detectPolarityAndUncertainty(rawClause);
-      const isNegated = polarity === "ABSENT" || polarity === "DENIED";
-      const normalized = normalizeClinicalClause(strippedClause, polarity);
-      const baseApproved = !isNegated;
-
-      const resolveConfidence = (defaultConf: IntakeConfidence): IntakeConfidence =>
-        confidenceOverride ?? defaultConf;
-
-      const commonMeta = {
-        normalizedText: normalized.englishText,
-        urduText: normalized.urduText ?? null,
-        anatomicalLocation: normalized.anatomicalLocation ?? null,
-        sensation: normalized.sensation ?? null,
-        modality: normalized.modality ?? null,
-        polarity,
-        timeContext,
-        sourceText: rawClause,
-        sourceType: stream.type,
-        sourceLabel: stream.label,
-        approved: baseApproved,
-        aiClassified: true,
+      const recordSymptomAnchor = (
+        cat: "chiefComplaints" | "clinicalSymptoms",
+        item: ExtractedClinicalItem | null
+      ) => {
+        if (!item) return;
+        const isPos = item.polarity !== "ABSENT" && item.polarity !== "DENIED";
+        if (!isPos) return;
+        const label = item.matchedName || item.text;
+        if (cat === "chiefComplaints") {
+          sentenceAnchor = label;
+        } else if (!sentenceAnchor) {
+          sentenceAnchor = label;
+        }
       };
 
-      // If this clause also implies a modality (e.g. "nigalne se dard" -> Pain on swallowing + Worse from swallowing)
-      if (normalized.alsoAddModality) {
-        const modMatch =
-          normalized.alsoAddModality.category === "aggravatingFactors"
-            ? matchModalityFactor(normalized.alsoAddModality.text, library.aggravatingFactors)
-            : matchModalityFactor(normalized.alsoAddModality.text, library.relievingFactors);
-        pushItem(normalized.alsoAddModality.category, {
-          text: normalized.alsoAddModality.text,
-          normalizedText: normalized.alsoAddModality.text,
+      for (const rawClause of clauses) {
+        const timeContext = extractTimeContext(rawClause);
+
+        // 1. Patient History / Documented Context (keep separate, never treat as current symptom)
+        if (stream.type === "PATIENT_HISTORY" || HISTORY_CONTEXT_REGEX.test(rawClause)) {
+          const isAllergy = /\ballerg/i.test(rawClause);
+          const isMed = /\b(taking|medicin|tablet|capsule|rx|dawai)\b/i.test(rawClause);
+          const isLab = /\b(lab|hba1c|cbc|tsh|ultrasound|x-ray|mri|ct\s+scan|report)\b/i.test(rawClause);
+          pushItem("medicalHistory", {
+            text: rawClause,
+            normalizedText: rawClause,
+            sourceText: rawClause,
+            polarity: "HISTORICAL",
+            timeContext,
+            historicalTag: isAllergy
+              ? "Allergy"
+              : isMed
+                ? "Current/Past Medicine"
+                : isLab
+                  ? "Investigation / Lab"
+                  : "Medical History",
+            sourceType: stream.type,
+            sourceLabel: stream.label,
+            confidence: stream.type === "PATIENT_HISTORY" ? "HIGH" : "MEDIUM",
+            approved: true,
+            aiClassified: true,
+          });
+          continue;
+        }
+
+        const { polarity, confidenceOverride, strippedClause } =
+          detectPolarityAndUncertainty(rawClause);
+        const isNegated = polarity === "ABSENT" || polarity === "DENIED";
+        const normalized = normalizeClinicalClause(strippedClause, polarity);
+        const baseApproved = !isNegated;
+
+        const resolveConfidence = (defaultConf: IntakeConfidence): IntakeConfidence =>
+          confidenceOverride ?? defaultConf;
+
+        const commonMeta = {
+          normalizedText: normalized.englishText,
           urduText: normalized.urduText ?? null,
-          matchedId: modMatch?.id ?? null,
-          matchedName: modMatch?.name ?? null,
-          modality: normalized.alsoAddModality.modality,
+          anatomicalLocation: normalized.anatomicalLocation ?? null,
+          sensation: normalized.sensation ?? null,
+          modality: normalized.modality ?? null,
           polarity,
           timeContext,
           sourceText: rawClause,
           sourceType: stream.type,
           sourceLabel: stream.label,
-          confidence: resolveConfidence(modMatch ? "HIGH" : "MEDIUM"),
           approved: baseApproved,
           aiClassified: true,
-        });
-      }
+        };
 
-      // 2. Aggravating Factors (Modalities)
-      const aggMatch =
-        matchModalityFactor(normalized.englishText, library.aggravatingFactors) ||
-        matchModalityFactor(rawClause, library.aggravatingFactors);
-      if (
-        normalized.categoryHint !== "relievingFactors" &&
-        (normalized.categoryHint === "aggravatingFactors" ||
-          AGGRAVATION_REGEX.test(rawClause) ||
-          AGGRAVATION_REGEX.test(normalized.englishText) ||
-          (aggMatch && !RELIEVING_REGEX.test(rawClause) && !RELIEVING_REGEX.test(normalized.englishText)))
-      ) {
-        const isTimeMod =
-          aggMatch?.category === "Time and Periodicity" ||
-          /\b(morning|afternoon|evening|night|midnight)\b/i.test(normalized.englishText);
-        pushItem("aggravatingFactors", {
-          ...commonMeta,
-          text: normalized.englishText,
-          matchedId: aggMatch?.id ?? null,
-          matchedName: aggMatch?.name ?? null,
-          libraryCategory: aggMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
-          timeModality: isTimeMod
-            ? {
-                period: aggMatch?.name || normalized.modality || timeContext || normalized.englishText,
-                direction: "AGGRAVATION",
-              }
-            : null,
-          urduText: aggMatch?.urduName ?? normalized.urduText ?? null,
-          confidence: resolveConfidence(aggMatch ? "HIGH" : "MEDIUM"),
-        });
-        continue;
-      }
+        const maybeAddExplicitThroatSymptom = () => {
+          if (isNegated) return;
+          const explicitThroatIrritation =
+            /\b(?:throat\s+irritation|irritation\s+in\s+(?:the\s+)?throat)\b/i.test(rawClause) ||
+            /\b(?:throat\s+irritation|irritation\s+in\s+(?:the\s+)?throat)\b/i.test(normalized.englishText);
+          const explicitThroatDiscomfort =
+            /\b(?:throat\s+discomfort|discomfort\s+in\s+(?:the\s+)?throat)\b/i.test(rawClause) ||
+            /\b(?:throat\s+discomfort|discomfort\s+in\s+(?:the\s+)?throat)\b/i.test(normalized.englishText);
+          const explicitThroatSoreness =
+            /\b(?:throat\s+soreness|soreness\s+(?:in|of)\s+(?:the\s+)?throat)\b/i.test(rawClause) ||
+            /\b(?:throat\s+soreness|soreness\s+(?:in|of)\s+(?:the\s+)?throat)\b/i.test(normalized.englishText);
 
-      // 3. Relieving Factors (Modalities)
-      const relMatch =
-        matchModalityFactor(normalized.englishText, library.relievingFactors) ||
-        matchModalityFactor(rawClause, library.relievingFactors);
-      if (
-        normalized.categoryHint === "relievingFactors" ||
-        RELIEVING_REGEX.test(rawClause) ||
-        RELIEVING_REGEX.test(normalized.englishText) ||
-        relMatch
-      ) {
-        const isTimeMod = /\b(morning|afternoon|evening|night|midnight)\b/i.test(
-          normalized.englishText
-        );
-        pushItem("relievingFactors", {
-          ...commonMeta,
-          text: normalized.englishText,
-          matchedId: relMatch?.id ?? null,
-          matchedName: relMatch?.name ?? null,
-          libraryCategory: relMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
-          timeModality: isTimeMod
-            ? {
-                period: normalized.modality || timeContext || normalized.englishText,
-                direction: "AMELIORATION",
-              }
-            : null,
-          urduText: relMatch?.urduName ?? normalized.urduText ?? null,
-          confidence: resolveConfidence(relMatch ? "HIGH" : "MEDIUM"),
-        });
-        continue;
-      }
+          const candidateText = explicitThroatIrritation
+            ? "Throat irritation"
+            : explicitThroatDiscomfort
+              ? "Throat discomfort"
+              : explicitThroatSoreness
+                ? "Throat soreness"
+                : null;
+          if (!candidateText) return;
 
-      // 4. Concomitant Symptoms
-      if (CONCOMITANT_REGEX.test(rawClause)) {
-        const cleaned =
-          rawClause.replace(CONCOMITANT_REGEX, "").replace(/^[,:\s-]+/, "").trim() ||
-          rawClause;
-        const normConc = normalizeClinicalClause(
-          detectPolarityAndUncertainty(cleaned).strippedClause,
-          polarity
-        );
-        pushItem("concomitantSymptoms", {
-          ...commonMeta,
-          text: normConc.englishText,
-          normalizedText: normConc.englishText,
-          urduText: normConc.urduText ?? null,
-          confidence: resolveConfidence("MEDIUM"),
-        });
-        continue;
-      }
-
-      // 5. Mental & Emotional Symptoms (only if explicitly described)
-      if (
-        normalized.categoryHint === "mentalEmotionalSymptoms" ||
-        MENTAL_EMOTIONAL_REGEX.test(rawClause) ||
-        MENTAL_EMOTIONAL_REGEX.test(normalized.englishText)
-      ) {
-        pushItem("mentalEmotionalSymptoms", {
-          ...commonMeta,
-          text: normalized.englishText,
-          confidence: resolveConfidence("HIGH"),
-        });
-        continue;
-      }
-
-      // 6. General Symptoms (only if explicitly documented)
-      if (
-        normalized.categoryHint === "generalSymptoms" ||
-        GENERAL_SYMPTOM_REGEX.test(rawClause) ||
-        GENERAL_SYMPTOM_REGEX.test(normalized.englishText)
-      ) {
-        pushItem("generalSymptoms", {
-          ...commonMeta,
-          text: normalized.englishText,
-          confidence: resolveConfidence("HIGH"),
-        });
-        continue;
-      }
-
-      // 7. Chief Complaints vs Clinical Symptoms matching
-      const ccMatch = isNegated
-        ? null
-        : matchBestChiefComplaint(normalized.englishText, library.chiefComplaints) ||
-          matchBestChiefComplaint(rawClause, library.chiefComplaints);
-      const symMatch =
-        matchBestClinicalSymptom(normalized.englishText, library.clinicalSymptoms) ||
-        matchBestClinicalSymptom(rawClause, library.clinicalSymptoms);
-
-      if (ccMatch && !isNegated) {
-        pushItem("chiefComplaints", {
-          ...commonMeta,
-          text: ccMatch.item.name,
-          urduText: ccMatch.item.urduName || normalized.urduText || null,
-          matchedId: ccMatch.item.id,
-          matchedName: ccMatch.item.name,
-          isNewCandidate: false,
-          confidence: resolveConfidence(ccMatch.confidence),
-        });
-        if (
-          !symMatch &&
-          normalized.anatomicalLocation === "Head" &&
-          normalized.sensation === "Pain"
-        ) {
-          pushItem("clinicalSymptoms", {
+          const symMatchExplicit = matchBestClinicalSymptom(
+            candidateText,
+            library.clinicalSymptoms
+          );
+          const addedSym = pushItem("clinicalSymptoms", {
             ...commonMeta,
-            text: "Head pain",
-            normalizedText: "Head pain",
-            urduText: "سر میں درد",
-            matchedId: null,
-            matchedName: null,
-            confidence: resolveConfidence("HIGH"),
+            text: symMatchExplicit?.item.englishName || candidateText,
+            normalizedText: candidateText,
+            urduText: symMatchExplicit?.item.urduName || normalized.urduText || null,
+            matchedId: symMatchExplicit?.item.id ?? null,
+            matchedName: symMatchExplicit?.item.englishName ?? null,
+            anatomicalLocation: "Throat",
+            confidence: resolveConfidence(symMatchExplicit ? symMatchExplicit.confidence : "HIGH"),
           });
+          recordSymptomAnchor("clinicalSymptoms", addedSym);
+        };
+
+        // If this clause also implies a modality (e.g. "nigalne se dard" -> Pain on swallowing + Worse from swallowing)
+        if (normalized.alsoAddModality) {
+          const modMatch =
+            normalized.alsoAddModality.category === "aggravatingFactors"
+              ? matchModalityFactor(normalized.alsoAddModality.text, library.aggravatingFactors)
+              : matchModalityFactor(normalized.alsoAddModality.text, library.relievingFactors);
+          const addedAlsoMod = pushItem(normalized.alsoAddModality.category, {
+            text: normalized.alsoAddModality.text,
+            normalizedText: normalized.alsoAddModality.text,
+            urduText: normalized.urduText ?? null,
+            matchedId: modMatch?.id ?? null,
+            matchedName: modMatch?.name ?? null,
+            modality: normalized.alsoAddModality.modality,
+            polarity,
+            timeContext,
+            linkedToSymptom: null,
+            sourceText: rawClause,
+            sourceType: stream.type,
+            sourceLabel: stream.label,
+            confidence: resolveConfidence(modMatch ? "HIGH" : "MEDIUM"),
+            approved: baseApproved,
+            aiClassified: true,
+          });
+          if (addedAlsoMod) sentenceModalities.push(addedAlsoMod);
         }
-        if (!symMatch && normalized.categoryHint === "chiefComplaints") {
+
+        // 2. Aggravating Factors (Modalities)
+        const aggMatch =
+          matchModalityFactor(normalized.englishText, library.aggravatingFactors) ||
+          matchModalityFactor(rawClause, library.aggravatingFactors);
+        if (
+          normalized.categoryHint !== "relievingFactors" &&
+          (normalized.categoryHint === "aggravatingFactors" ||
+            AGGRAVATION_REGEX.test(rawClause) ||
+            AGGRAVATION_REGEX.test(normalized.englishText) ||
+            (aggMatch && !RELIEVING_REGEX.test(rawClause) && !RELIEVING_REGEX.test(normalized.englishText)))
+        ) {
+          const isTimeMod =
+            aggMatch?.category === "Time and Periodicity" ||
+            /\b(morning|afternoon|evening|night|midnight)\b/i.test(normalized.englishText);
+          const addedAgg = pushItem("aggravatingFactors", {
+            ...commonMeta,
+            text: normalized.englishText,
+            matchedId: aggMatch?.id ?? null,
+            matchedName: aggMatch?.name ?? null,
+            libraryCategory: aggMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
+            linkedToSymptom: null,
+            timeModality: isTimeMod
+              ? {
+                  period: aggMatch?.name || normalized.modality || timeContext || normalized.englishText,
+                  direction: "AGGRAVATION",
+                }
+              : null,
+            urduText: aggMatch?.urduName ?? normalized.urduText ?? null,
+            confidence: resolveConfidence(aggMatch ? "HIGH" : "MEDIUM"),
+          });
+          if (addedAgg) sentenceModalities.push(addedAgg);
+          maybeAddExplicitThroatSymptom();
           continue;
         }
+
+        // 3. Relieving Factors (Modalities)
+        const relMatch =
+          matchModalityFactor(normalized.englishText, library.relievingFactors) ||
+          matchModalityFactor(rawClause, library.relievingFactors);
+        if (
+          normalized.categoryHint === "relievingFactors" ||
+          RELIEVING_REGEX.test(rawClause) ||
+          RELIEVING_REGEX.test(normalized.englishText) ||
+          relMatch
+        ) {
+          const isTimeMod = /\b(morning|afternoon|evening|night|midnight)\b/i.test(
+            normalized.englishText
+          );
+          const addedRel = pushItem("relievingFactors", {
+            ...commonMeta,
+            text: normalized.englishText,
+            matchedId: relMatch?.id ?? null,
+            matchedName: relMatch?.name ?? null,
+            libraryCategory: relMatch?.category ?? (isTimeMod ? "Time and Periodicity" : null),
+            linkedToSymptom: null,
+            timeModality: isTimeMod
+              ? {
+                  period: normalized.modality || timeContext || normalized.englishText,
+                  direction: "AMELIORATION",
+                }
+              : null,
+            urduText: relMatch?.urduName ?? normalized.urduText ?? null,
+            confidence: resolveConfidence(relMatch ? "HIGH" : "MEDIUM"),
+          });
+          if (addedRel) sentenceModalities.push(addedRel);
+          maybeAddExplicitThroatSymptom();
+          continue;
+        }
+
+        // 4. Concomitant Symptoms
+        if (CONCOMITANT_REGEX.test(rawClause)) {
+          const cleaned =
+            rawClause.replace(CONCOMITANT_REGEX, "").replace(/^[,:\s-]+/, "").trim() ||
+            rawClause;
+          const normConc = normalizeClinicalClause(
+            detectPolarityAndUncertainty(cleaned).strippedClause,
+            polarity
+          );
+          pushItem("concomitantSymptoms", {
+            ...commonMeta,
+            text: normConc.englishText,
+            normalizedText: normConc.englishText,
+            urduText: normConc.urduText ?? null,
+            confidence: resolveConfidence("MEDIUM"),
+          });
+          continue;
+        }
+
+        // 5. Mental & Emotional Symptoms (only if explicitly described)
+        if (
+          normalized.categoryHint === "mentalEmotionalSymptoms" ||
+          MENTAL_EMOTIONAL_REGEX.test(rawClause) ||
+          MENTAL_EMOTIONAL_REGEX.test(normalized.englishText)
+        ) {
+          pushItem("mentalEmotionalSymptoms", {
+            ...commonMeta,
+            text: normalized.englishText,
+            confidence: resolveConfidence("HIGH"),
+          });
+          continue;
+        }
+
+        // 6. General Symptoms (only if explicitly documented)
+        if (
+          normalized.categoryHint === "generalSymptoms" ||
+          GENERAL_SYMPTOM_REGEX.test(rawClause) ||
+          GENERAL_SYMPTOM_REGEX.test(normalized.englishText)
+        ) {
+          pushItem("generalSymptoms", {
+            ...commonMeta,
+            text: normalized.englishText,
+            confidence: resolveConfidence("HIGH"),
+          });
+          continue;
+        }
+
+        // 7. Chief Complaints vs Clinical Symptoms matching
+        const ccMatch = isNegated
+          ? null
+          : matchBestChiefComplaint(normalized.englishText, library.chiefComplaints) ||
+            matchBestChiefComplaint(rawClause, library.chiefComplaints);
+        const symMatch =
+          matchBestClinicalSymptom(normalized.englishText, library.clinicalSymptoms) ||
+          matchBestClinicalSymptom(rawClause, library.clinicalSymptoms);
+
+        if (ccMatch && !isNegated) {
+          const addedCc = pushItem("chiefComplaints", {
+            ...commonMeta,
+            text: ccMatch.item.name,
+            urduText: ccMatch.item.urduName || normalized.urduText || null,
+            matchedId: ccMatch.item.id,
+            matchedName: ccMatch.item.name,
+            isNewCandidate: false,
+            confidence: resolveConfidence(ccMatch.confidence),
+          });
+          recordSymptomAnchor("chiefComplaints", addedCc);
+          if (
+            !symMatch &&
+            normalized.anatomicalLocation === "Head" &&
+            normalized.sensation === "Pain"
+          ) {
+            const addedHeadSym = pushItem("clinicalSymptoms", {
+              ...commonMeta,
+              text: "Head pain",
+              normalizedText: "Head pain",
+              urduText: "سر میں درد",
+              matchedId: null,
+              matchedName: null,
+              confidence: resolveConfidence("HIGH"),
+            });
+            recordSymptomAnchor("clinicalSymptoms", addedHeadSym);
+          }
+          if (!symMatch) {
+            maybeAddExplicitThroatSymptom();
+          }
+          if (!symMatch && normalized.categoryHint === "chiefComplaints") {
+            continue;
+          }
+        }
+
+        if (symMatch) {
+          const addedSym = pushItem("clinicalSymptoms", {
+            ...commonMeta,
+            text: normalized.englishText,
+            urduText: symMatch.item.urduName || normalized.urduText || null,
+            matchedId: symMatch.item.id,
+            matchedName: symMatch.item.englishName,
+            confidence: resolveConfidence(symMatch.confidence),
+          });
+          recordSymptomAnchor("clinicalSymptoms", addedSym);
+          continue;
+        }
+
+        if (
+          !isNegated &&
+          (normalized.categoryHint === "chiefComplaints" ||
+            (!/\b(throat\s+pain|pain\s+on\s+swallowing)\b/i.test(normalized.englishText) &&
+              COMPLAINT_HINT_REGEX.test(rawClause) &&
+              rawClause.split(/\s+/).length <= 4)) &&
+          !ccMatch
+        ) {
+          const addedCcCandidate = pushItem("chiefComplaints", {
+            ...commonMeta,
+            text: normalized.englishText,
+            matchedId: null,
+            matchedName: null,
+            isNewCandidate: true,
+            confidence: resolveConfidence("LOW"),
+          });
+          recordSymptomAnchor("chiefComplaints", addedCcCandidate);
+        } else {
+          const addedSymFallback = pushItem("clinicalSymptoms", {
+            ...commonMeta,
+            text: normalized.englishText,
+            matchedId: null,
+            matchedName: null,
+            confidence: resolveConfidence(stream.type === "DOCUMENT" ? "MEDIUM" : "HIGH"),
+          });
+          recordSymptomAnchor("clinicalSymptoms", addedSymFallback);
+        }
       }
 
-      if (symMatch) {
-        pushItem("clinicalSymptoms", {
-          ...commonMeta,
-          text: normalized.englishText,
-          urduText: symMatch.item.urduName || normalized.urduText || null,
-          matchedId: symMatch.item.id,
-          matchedName: symMatch.item.englishName,
-          confidence: resolveConfidence(symMatch.confidence),
-        });
-        continue;
+      if (sentenceAnchor) {
+        currentAnchor = sentenceAnchor;
       }
-
-      if (
-        !isNegated &&
-        (normalized.categoryHint === "chiefComplaints" ||
-          (!/\b(throat\s+pain|pain\s+on\s+swallowing)\b/i.test(normalized.englishText) &&
-            COMPLAINT_HINT_REGEX.test(rawClause) &&
-            rawClause.split(/\s+/).length <= 4)) &&
-        !ccMatch
-      ) {
-        pushItem("chiefComplaints", {
-          ...commonMeta,
-          text: normalized.englishText,
-          matchedId: null,
-          matchedName: null,
-          isNewCandidate: true,
-          confidence: resolveConfidence("LOW"),
-        });
-      } else {
-        pushItem("clinicalSymptoms", {
-          ...commonMeta,
-          text: normalized.englishText,
-          matchedId: null,
-          matchedName: null,
-          confidence: resolveConfidence(stream.type === "DOCUMENT" ? "MEDIUM" : "HIGH"),
-        });
+      for (const modItem of sentenceModalities) {
+        modItem.linkedToSymptom = currentAnchor;
       }
     }
   }
@@ -2010,7 +2224,17 @@ export function extractStructuredClinicalCase(
   const conflicts = detectConflicts(categories);
   const summaryParts = sourceStreams.map((s) => `[${s.label}]\n${s.text}`);
   const normalizedEnglish =
-    translatedStreams.join(" ").trim() || buildNormalizedEnglishSummary(categories);
+    translatedStreams.join("\n").trim() || buildNormalizedEnglishSummary(categories);
+
+  const unclassifiedWarnings = detectUnclassifiedClinicalStatements(
+    normalizedEnglish,
+    categories
+  );
+  for (const warning of unclassifiedWarnings) {
+    if (!missingOrUnclear.includes(warning)) {
+      missingOrUnclear.push(warning);
+    }
+  }
 
   return {
     engine: "HOMEORX_BILINGUAL_NLP",

@@ -1325,6 +1325,79 @@ async function runTests() {
     );
   });
 
+  await check("EXT-36: Bullet-point Clinical English generation strips conversational intros and preserves hot vs cold direction", () => {
+    const urduNarration =
+      "اچھا ایک مریض ہے جسے سرد موسم میں فلو شروع ہو جاتا ہے۔ ٹھنڈی ہوا لگنے سے اس کا گلا خراب ہو جاتا ہے۔ کھٹی چیزیں کھانے سے تکلیف بڑھ جاتی ہے اور گرم پانی پینے سے آرام آتا ہے۔";
+    const res = extractStructuredClinicalCase({ voiceTranscript: urduNarration }, MOCK_LIBRARY);
+    const bulletLines = res.normalizedEnglish.split("\n").filter((l) => l.trim().startsWith("- "));
+    assert.ok(bulletLines.length >= 4, `Expected >= 4 bullet lines, got: ${res.normalizedEnglish}`);
+
+    const convRes = extractStructuredClinicalCase(
+      {
+        manualNotes:
+          "There is a patient. Actually, you know, the patient is saying headache worsens in hot weather and better from cold applications.",
+      },
+      MOCK_LIBRARY
+    );
+    assert.equal(
+      convRes.categories.chiefComplaints.some((c) => /there is a patient|patient is saying|actually|you know/i.test(c.text)),
+      false,
+      "Conversational intros must never become Chief Complaints"
+    );
+    assert.equal(
+      convRes.categories.clinicalSymptoms.some((s) => /there is a patient|patient is saying|actually|you know/i.test(s.text)),
+      false,
+      "Conversational intros must never become Clinical Symptoms"
+    );
+    assert.equal(
+      convRes.categories.aggravatingFactors.some((a) => /cold/i.test(a.text)),
+      false,
+      "Hot weather aggravation must NEVER be swapped to cold"
+    );
+  });
+
+  await check("EXT-37: Per-bullet modality-to-symptom linking maps Cold weather to Flu and throat modalities to Sore Throat", () => {
+    const urduNarration =
+      "اچھا ایک مریض ہے جسے سرد موسم میں فلو شروع ہو جاتا ہے۔ ٹھنڈی ہوا لگنے سے اس کا گلا خراب ہو جاتا ہے۔ کھٹی چیزیں کھانے سے تکلیف بڑھ جاتی ہے اور گرم پانی پینے سے آرام آتا ہے۔";
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      chiefComplaints: [
+        ...MOCK_LIBRARY.chiefComplaints,
+        { id: "cc-flu", name: "Flu", urduName: "فلو" },
+        { id: "cc-st", name: "Sore Throat", urduName: "گلا خراب" },
+      ],
+    };
+    const res = extractStructuredClinicalCase({ voiceTranscript: urduNarration }, lib);
+    const cw = res.categories.aggravatingFactors.find((a) => /cold weather/i.test(a.text));
+    const ca = res.categories.aggravatingFactors.find((a) => /cold air/i.test(a.text));
+    const sf = res.categories.aggravatingFactors.find((a) => /sour food/i.test(a.text));
+    const ww = res.categories.relievingFactors.find((r) => /warm water/i.test(r.text));
+
+    assert.equal(cw?.linkedToSymptom, "Flu");
+    assert.equal(ca?.linkedToSymptom, "Sore Throat");
+    assert.equal(sf?.linkedToSymptom, "Sore Throat");
+    assert.equal(ww?.linkedToSymptom, "Sore Throat");
+
+    const unlinkedRes = extractStructuredClinicalCase(
+      { manualNotes: "Worse in the evening." },
+      MOCK_LIBRARY
+    );
+    const eve = unlinkedRes.categories.aggravatingFactors.find((a) => /evening/i.test(a.text));
+    assert.equal(eve?.linkedToSymptom ?? null, null, "Modality before any complaint must remain unlinked");
+  });
+
+  await check("EXT-38: Re-extracting from edited Clinical English bullets updates findings without duplicates", () => {
+    const editedBullets = [
+      "- The patient reports headache in the morning.",
+      "- Headache is worse from light.",
+      "- Headache is relieved by resting in a dark room.",
+    ].join("\n");
+    const res = extractStructuredClinicalCase({ manualNotes: editedBullets }, MOCK_LIBRARY);
+    assert.equal(res.categories.chiefComplaints.filter((c) => /headache/i.test(c.text)).length, 1);
+    assert.equal(res.categories.aggravatingFactors.some((a) => /light/i.test(a.text)), true);
+    assert.equal(res.categories.relievingFactors.some((r) => /dark room/i.test(r.text)), true);
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 
