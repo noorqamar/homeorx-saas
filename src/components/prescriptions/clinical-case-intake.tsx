@@ -43,6 +43,28 @@ import {
   type ClassifiedMicError,
 } from "@/lib/microphone-permission";
 
+export type VoiceLanguageOption =
+  | "ur-PK"
+  | "en-PK"
+  | "en-US"
+  | "pa-Guru-IN"
+  | "hi-IN"
+  | "auto";
+
+export function resolveRecognitionLocale(lang: VoiceLanguageOption): string {
+  return lang === "auto" ? "ur-PK" : lang;
+}
+
+function resolveOcrLangMode(lang: VoiceLanguageOption): "en-US" | "ur-PK" | "en-PK" {
+  if (lang === "ur-PK" || lang === "auto") return "ur-PK";
+  if (lang === "en-PK") return "en-PK";
+  return "en-US";
+}
+
+function shouldUseRtlUrduDisplay(text: string, speechLang?: VoiceLanguageOption): boolean {
+  return /[\u0600-\u06FF]/.test(text) || speechLang === "ur-PK" || speechLang === "auto";
+}
+
 export interface UploadedIntakeDocument {
   id: string;
   fileName: string;
@@ -55,19 +77,27 @@ export interface UploadedIntakeDocument {
 }
 
 export interface ClinicalIntakeDraftState {
+  rawVoiceTranscript?: string;
   voiceTranscript: string;
   manualNotes: string;
   documents: UploadedIntakeDocument[];
   extraction: StructuredCaseExtraction | null;
-  speechLang: "en-US" | "ur-PK" | "en-PK";
+  speechLang: VoiceLanguageOption;
+  detectedVoiceLanguage?: string | null;
+  recognitionProvider?: string | null;
+  recognitionStatus?: "IDLE" | "LISTENING" | "PAUSED" | "COMPLETED" | "ERROR" | "UNSUPPORTED";
 }
 
 export const EMPTY_CLINICAL_INTAKE_STATE: ClinicalIntakeDraftState = {
+  rawVoiceTranscript: "",
   voiceTranscript: "",
   manualNotes: "",
   documents: [],
   extraction: null,
-  speechLang: "en-PK",
+  speechLang: "ur-PK",
+  detectedVoiceLanguage: null,
+  recognitionProvider: null,
+  recognitionStatus: "IDLE",
 };
 
 const CATEGORY_META: Array<{
@@ -161,6 +191,7 @@ export function ClinicalCaseIntake({
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [showConsolidated, setShowConsolidated] = useState(false);
   const [showOriginalNarration, setShowOriginalNarration] = useState(false);
+  const [showRawVoiceTranscript, setShowRawVoiceTranscript] = useState(false);
   const [editingItem, setEditingItem] = useState<{
     cat: IntakeCategoryKey;
     targetCat: IntakeCategoryKey;
@@ -217,6 +248,7 @@ export function ClinicalCaseIntake({
         message: "SpeechRecognition API is not supported in this browser.",
       });
       setMicError(classified.message);
+      updateState({ recognitionStatus: "UNSUPPORTED" });
       return;
     }
 
@@ -254,10 +286,11 @@ export function ClinicalCaseIntake({
 
         setMicPermissionModal(null);
 
+        const locale = resolveRecognitionLocale(valueRef.current.speechLang || "ur-PK");
         const rec = new SpeechRec();
         rec.continuous = !isRetry;
         rec.interimResults = true;
-        rec.lang = valueRef.current.speechLang || "en-PK";
+        rec.lang = locale;
 
         rec.onresult = (event: any) => {
           if (isPausedRef.current || isCancelledRef.current) return;
@@ -276,9 +309,17 @@ export function ClinicalCaseIntake({
           }
           setInterimSpeech(interimChunk);
           if (finalChunk) {
-            const existing = valueRef.current.voiceTranscript.trim();
-            const combined = existing ? `${existing} ${finalChunk}` : finalChunk;
-            updateState({ voiceTranscript: combined });
+            const existingVoice = valueRef.current.voiceTranscript.trim();
+            const combinedVoice = existingVoice ? `${existingVoice} ${finalChunk}` : finalChunk;
+            const existingRaw = (valueRef.current.rawVoiceTranscript || "").trim();
+            const combinedRaw = existingRaw ? `${existingRaw} ${finalChunk}` : finalChunk;
+            updateState({
+              rawVoiceTranscript: combinedRaw,
+              voiceTranscript: combinedVoice,
+              recognitionProvider: `Web Speech API (${locale})`,
+              detectedVoiceLanguage: locale,
+              recognitionStatus: "LISTENING",
+            });
           }
         };
 
@@ -312,12 +353,20 @@ export function ClinicalCaseIntake({
           }
           setRecordingState("IDLE");
           setInterimSpeech("");
+          updateState({ recognitionStatus: "ERROR" });
         };
 
         rec.onend = () => {
           setInterimSpeech("");
           if (!isPausedRef.current && !isCancelledRef.current) {
             setRecordingState("IDLE");
+            const hasTranscript = Boolean(
+              valueRef.current.voiceTranscript.trim() ||
+                (valueRef.current.rawVoiceTranscript || "").trim()
+            );
+            updateState({
+              recognitionStatus: hasTranscript ? "COMPLETED" : "IDLE",
+            });
           }
         };
 
@@ -325,6 +374,7 @@ export function ClinicalCaseIntake({
         try {
           rec.start();
           setRecordingState("RECORDING");
+          updateState({ recognitionStatus: "LISTENING" });
         } catch (startErr) {
           const classified = classifyMicrophoneError(startErr);
           if (classified.isPermissionBlocked) {
@@ -332,6 +382,7 @@ export function ClinicalCaseIntake({
           }
           setMicError(classified.message);
           setRecordingState("IDLE");
+          updateState({ recognitionStatus: "ERROR" });
         }
       } finally {
         isStartingMicRef.current = false;
@@ -347,6 +398,7 @@ export function ClinicalCaseIntake({
     setRecordingState("PAUSED");
     setInterimSpeech("");
     cleanupRecognition("stop");
+    updateState({ recognitionStatus: "PAUSED" });
   }
 
   function handleResumeMic() {
@@ -359,6 +411,11 @@ export function ClinicalCaseIntake({
     setRecordingState("IDLE");
     setInterimSpeech("");
     cleanupRecognition("stop");
+    const hasTranscript = Boolean(
+      valueRef.current.voiceTranscript.trim() ||
+        (valueRef.current.rawVoiceTranscript || "").trim()
+    );
+    updateState({ recognitionStatus: hasTranscript ? "COMPLETED" : "IDLE" });
   }
 
   function handleCancelMic() {
@@ -367,6 +424,11 @@ export function ClinicalCaseIntake({
     setRecordingState("IDLE");
     setInterimSpeech("");
     cleanupRecognition("abort");
+    const hasTranscript = Boolean(
+      valueRef.current.voiceTranscript.trim() ||
+        (valueRef.current.rawVoiceTranscript || "").trim()
+    );
+    updateState({ recognitionStatus: hasTranscript ? "COMPLETED" : "IDLE" });
   }
 
   async function runBrowserOcr(file: File, docId: string) {
@@ -374,7 +436,7 @@ export function ClinicalCaseIntake({
       updateDoc(docId, { status: "OCR_PROCESSING", warnings: ["Running OCR on image..."] });
       const { text, warnings } = await runBrowserImageOcr(
         file,
-        valueRef.current.speechLang
+        resolveOcrLangMode(valueRef.current.speechLang)
       );
       if (!text) {
         updateDoc(docId, {
@@ -412,7 +474,7 @@ export function ClinicalCaseIntake({
       });
       const { text: ocrText, warnings: ocrWarnings } = await runBrowserScannedPdfOcr(
         file,
-        valueRef.current.speechLang,
+        resolveOcrLangMode(valueRef.current.speechLang),
         8,
         (page, total) => {
           updateDoc(docId, {
@@ -677,6 +739,13 @@ export function ClinicalCaseIntake({
         if (item.polarity === "ABSENT" || item.polarity === "DENIED") {
           return { ...item, approved: false, status: "REJECTED" };
         }
+        if (
+          item.polarity === "UNCERTAIN" ||
+          item.confidence === "LOW" ||
+          item.status === "UNCERTAIN"
+        ) {
+          return item;
+        }
         return { ...item, approved: true, status: "APPROVED" };
       });
     }
@@ -792,23 +861,38 @@ export function ClinicalCaseIntake({
         </div>
 
         {/* Speech Language Selector */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            Voice:
-          </span>
-          <select
-            value={value.speechLang}
-            onChange={(e) =>
-              updateState({ speechLang: e.target.value as "en-US" | "ur-PK" | "en-PK" })
-            }
-            disabled={recordingState !== "IDLE"}
-            className="text-[11px] font-semibold bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-700 focus:outline-none focus:border-indigo-500"
-            aria-label="Voice narration language"
-          >
-            <option value="en-PK">Mixed (English / Urdu)</option>
-            <option value="en-US">English</option>
-            <option value="ur-PK">اردو (Urdu)</option>
-          </select>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Voice:
+            </span>
+            <select
+              value={value.speechLang}
+              onChange={(e) =>
+                updateState({ speechLang: e.target.value as VoiceLanguageOption })
+              }
+              disabled={recordingState !== "IDLE"}
+              className="text-[11px] font-semibold bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-700 focus:outline-none focus:border-indigo-500"
+              aria-label="Voice narration language"
+            >
+              <option value="ur-PK">Urdu (Pakistan) — اردو</option>
+              <option value="en-PK">English (Pakistan)</option>
+              <option value="en-US">English (US)</option>
+              <option value="pa-Guru-IN">Punjabi (Gurmukhi only)</option>
+              <option value="hi-IN">Hindi — हिन्दी</option>
+              <option value="auto">Auto / Urdu-first</option>
+            </select>
+          </div>
+          {value.speechLang === "auto" && (
+            <p className="text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-2 py-0.5 max-w-md text-right">
+              Auto / Urdu-first uses Urdu (ur-PK) recognition; select English or Punjabi explicitly when speaking those languages.
+            </p>
+          )}
+          {value.speechLang === "pa-Guru-IN" && (
+            <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 max-w-md text-right">
+              Browser recognition for Punjabi uses Gurmukhi script; Pakistani Punjabi (Shahmukhi) is not natively supported by Web Speech API — please use manual Shahmukhi entry or Urdu (ur-PK).
+            </p>
+          )}
         </div>
       </div>
 
@@ -894,14 +978,37 @@ export function ClinicalCaseIntake({
 
         {/* Editable Voice Transcript Review */}
         {value.voiceTranscript.trim().length > 0 && (
-          <div className="rounded-lg bg-indigo-50/60 border border-indigo-200 p-2 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
-                Voice Narration Transcript (Review &amp; Edit Before Processing)
-              </span>
+          <div className="rounded-lg bg-indigo-50/60 border border-indigo-200 p-2 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                  Voice Narration Transcript (Review &amp; Edit Before Processing)
+                </span>
+                {value.recognitionProvider && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800">
+                    {value.recognitionProvider}
+                  </span>
+                )}
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                  {value.speechLang}
+                </span>
+                {value.recognitionStatus && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 text-indigo-900">
+                    {value.recognitionStatus}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={() => updateState({ voiceTranscript: "" })}
+                onClick={() =>
+                  updateState({
+                    voiceTranscript: "",
+                    rawVoiceTranscript: "",
+                    recognitionStatus: "IDLE",
+                    detectedVoiceLanguage: null,
+                    recognitionProvider: null,
+                  })
+                }
                 className="text-[10px] text-slate-500 hover:text-rose-600"
               >
                 Clear Transcript
@@ -910,10 +1017,44 @@ export function ClinicalCaseIntake({
             <textarea
               rows={2}
               value={value.voiceTranscript}
+              dir={shouldUseRtlUrduDisplay(value.voiceTranscript, value.speechLang) ? "rtl" : "ltr"}
               onChange={(e) => updateState({ voiceTranscript: e.target.value })}
-              className="w-full text-xs bg-white border border-indigo-200 rounded-md p-2 text-slate-900 focus:outline-none focus:border-indigo-500"
+              className={`w-full text-xs bg-white border border-indigo-200 rounded-md p-2 text-slate-900 focus:outline-none focus:border-indigo-500 ${
+                shouldUseRtlUrduDisplay(value.voiceTranscript, value.speechLang)
+                  ? "font-nastaliq"
+                  : ""
+              }`}
               placeholder="Review and edit voice narration transcript..."
             />
+            {value.rawVoiceTranscript &&
+              value.rawVoiceTranscript.trim() !== value.voiceTranscript.trim() && (
+                <div className="rounded border border-slate-200 bg-white/80 px-2 py-1 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawVoiceTranscript((v) => !v)}
+                    className="w-full flex items-center justify-between text-[10px] font-semibold text-slate-600 hover:text-slate-900"
+                  >
+                    <span>Raw Recognized Transcript (Immutable)</span>
+                    <span>{showRawVoiceTranscript ? "Hide" : "Show"}</span>
+                  </button>
+                  {showRawVoiceTranscript && (
+                    <p
+                      dir={
+                        shouldUseRtlUrduDisplay(value.rawVoiceTranscript, value.speechLang)
+                          ? "rtl"
+                          : "ltr"
+                      }
+                      className={`text-[11px] text-slate-700 whitespace-pre-wrap break-words pt-1 border-t border-slate-100 ${
+                        shouldUseRtlUrduDisplay(value.rawVoiceTranscript, value.speechLang)
+                          ? "font-nastaliq"
+                          : ""
+                      }`}
+                    >
+                      {value.rawVoiceTranscript}
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
         )}
 
@@ -1186,41 +1327,100 @@ export function ClinicalCaseIntake({
       {value.extraction && (
         <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-3">
           {/* 1. Original Narration (Collapsible / Compact) */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 space-y-1.5">
-            <button
-              type="button"
-              onClick={() => setShowOriginalNarration((v) => !v)}
-              className="w-full flex items-center justify-between gap-2 text-left"
-            >
-              <span className="text-[11px] font-bold text-slate-800">
-                1. Original Narration
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700">
+          {(() => {
+            const originalDisplayText =
+              value.extraction.originalText ||
+              [value.voiceTranscript, value.manualNotes].filter(Boolean).join("\n\n") ||
+              "No raw narration recorded.";
+            const isRtlOriginal = shouldUseRtlUrduDisplay(originalDisplayText, value.speechLang);
+            const hasDistinctRawVoice = Boolean(
+              value.rawVoiceTranscript &&
+                value.rawVoiceTranscript.trim() !== value.voiceTranscript.trim()
+            );
+            return (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowOriginalNarration((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-800">
+                      1. Original Narration
+                    </span>
+                    {value.recognitionProvider && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                        {value.recognitionProvider}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                      {value.speechLang}
+                    </span>
+                    {value.recognitionStatus && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800">
+                        {value.recognitionStatus}
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 shrink-0">
+                    {showOriginalNarration ? (
+                      <>
+                        Hide <ChevronUp className="h-3.5 w-3.5" />
+                      </>
+                    ) : (
+                      <>
+                        Expand <ChevronDown className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </span>
+                </button>
                 {showOriginalNarration ? (
-                  <>
-                    Hide <ChevronUp className="h-3.5 w-3.5" />
-                  </>
+                  <div className="space-y-1.5 pt-1 border-t border-slate-200/80">
+                    <p
+                      dir={isRtlOriginal ? "rtl" : "ltr"}
+                      className={`text-xs text-slate-700 whitespace-pre-wrap break-words ${
+                        isRtlOriginal ? "font-nastaliq" : ""
+                      }`}
+                    >
+                      {originalDisplayText}
+                    </p>
+                    {hasDistinctRawVoice && value.rawVoiceTranscript && (
+                      <div className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 space-y-0.5">
+                        <div className="text-[10px] font-semibold text-slate-500">
+                          Raw Recognized Transcript (Immutable)
+                        </div>
+                        <p
+                          dir={
+                            shouldUseRtlUrduDisplay(value.rawVoiceTranscript, value.speechLang)
+                              ? "rtl"
+                              : "ltr"
+                          }
+                          className={`whitespace-pre-wrap break-words ${
+                            shouldUseRtlUrduDisplay(value.rawVoiceTranscript, value.speechLang)
+                              ? "font-nastaliq"
+                              : ""
+                          }`}
+                        >
+                          {value.rawVoiceTranscript}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 ) : (
-                  <>
-                    Expand <ChevronDown className="h-3.5 w-3.5" />
-                  </>
+                  <p
+                    dir={isRtlOriginal ? "rtl" : "ltr"}
+                    className={`text-[11px] text-slate-500 truncate ${
+                      isRtlOriginal ? "font-nastaliq" : ""
+                    }`}
+                  >
+                    {value.extraction.originalText ||
+                      [value.voiceTranscript, value.manualNotes].filter(Boolean).join(" ") ||
+                      "No raw narration recorded."}
+                  </p>
                 )}
-              </span>
-            </button>
-            {showOriginalNarration ? (
-              <p className="text-xs text-slate-700 whitespace-pre-wrap break-words pt-1 border-t border-slate-200/80">
-                {value.extraction.originalText ||
-                  [value.voiceTranscript, value.manualNotes].filter(Boolean).join("\n\n") ||
-                  "No raw narration recorded."}
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-500 truncate">
-                {value.extraction.originalText ||
-                  [value.voiceTranscript, value.manualNotes].filter(Boolean).join(" ") ||
-                  "No raw narration recorded."}
-              </p>
-            )}
-          </div>
+              </div>
+            );
+          })()}
 
           {/* 2. Translated Clinical Case (English) */}
           <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2.5 space-y-2">
@@ -1254,6 +1454,7 @@ export function ClinicalCaseIntake({
             <textarea
               id="translated-clinical-case-english"
               aria-label="Translated Clinical Case (English)"
+              dir="ltr"
               rows={4}
               value={value.extraction.normalizedEnglish}
               onChange={(e) => {

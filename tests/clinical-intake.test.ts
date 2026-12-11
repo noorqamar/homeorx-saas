@@ -1205,6 +1205,102 @@ async function runTests() {
     );
   });
 
+  await check("EXT-32: Native Urdu-script narration translates completely and extracts Flu, Sore Throat, Cold weather, Cold air, Sour food, and Warm water", () => {
+    const urduNarration =
+      "اچھا ایک مریض ہے جسے سرد موسم میں فلو شروع ہو جاتا ہے۔ ٹھنڈی ہوا لگنے سے اس کا گلا خراب ہو جاتا ہے۔ کھٹی چیزیں کھانے سے تکلیف بڑھ جاتی ہے اور گرم پانی پینے سے آرام آتا ہے۔";
+    const lib: ClinicalLibrarySnapshot = {
+      ...MOCK_LIBRARY,
+      chiefComplaints: [
+        ...MOCK_LIBRARY.chiefComplaints,
+        { id: "cc-flu", name: "Flu" },
+      ],
+      aggravatingFactors: [
+        ...MOCK_LIBRARY.aggravatingFactors,
+        { id: "agg-cw", name: "Cold weather", category: "Temperature and Weather" },
+        { id: "agg-ca", name: "Cold air", category: "Temperature and Weather" },
+      ],
+      relievingFactors: [
+        ...MOCK_LIBRARY.relievingFactors,
+        { id: "rel-warm-drinks", name: "Warm drinks", category: "Food and Drinks" },
+      ],
+    };
+    const res = extractStructuredClinicalCase({ voiceTranscript: urduNarration }, lib);
+    assert.equal(res.languageDetected, "urdu");
+    assert.equal(res.originalText, urduNarration);
+    assert.equal(/[\u0600-\u06FF]/.test(res.normalizedEnglish), false, "No Urdu fragments may remain in English translation");
+    assert.match(res.normalizedEnglish, /flu/i);
+    assert.match(res.normalizedEnglish, /sore throat/i);
+    assert.match(res.normalizedEnglish, /sour foods/i);
+    assert.match(res.normalizedEnglish, /warm water/i);
+    assert.equal(
+      res.categories.chiefComplaints.some((c) => /flu/i.test(c.text)),
+      true,
+      "Expected Flu in chiefComplaints"
+    );
+    assert.equal(
+      res.categories.chiefComplaints.some((c) => /sore throat/i.test(c.text)),
+      true,
+      "Expected Sore Throat in chiefComplaints"
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-cw" || /cold weather/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => a.matchedId === "agg-ca" || /cold air/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => /sour food/i.test(a.text)),
+      true
+    );
+    assert.equal(
+      res.categories.relievingFactors.some((r) => r.matchedId === "rel-warm-drinks" || /warm water/i.test(r.text)),
+      true
+    );
+    assert.equal(
+      res.categories.aggravatingFactors.some((a) => /warm water/i.test(a.text)),
+      false,
+      "Warm water relief must never appear in aggravatingFactors"
+    );
+  });
+
+  await check("EXT-33: Transitional 'In addition' filler does not create a spurious Clinical Symptom", () => {
+    const raw =
+      "Patient at cold weather can there usko jo hai na woh start ho jata hai aur Iske alava jo hai vah Khatta chijen khane se uska Gala kharab ho jata hai.";
+    const res = extractStructuredClinicalCase({ voiceTranscript: raw }, MOCK_LIBRARY);
+    assert.equal(
+      res.categories.clinicalSymptoms.some((s) => /^in addition$/i.test(s.text.trim())),
+      false,
+      "'In addition' must never be extracted as a clinical symptom"
+    );
+  });
+
+  await check("EXT-34: Punjabi Gurmukhi and Hindi Devanagari script detection", () => {
+    const punjabiRes = extractStructuredClinicalCase(
+      { voiceTranscript: "ਮਰੀਜ਼ ਨੂੰ ਠੰਡੀ ਹਵਾ ਨਾਲ ਗਲਾ ਖਰਾਬ ਹੁੰਦਾ ਹੈ" },
+      MOCK_LIBRARY
+    );
+    assert.equal(punjabiRes.languageDetected, "punjabi");
+
+    const hindiRes = extractStructuredClinicalCase(
+      { voiceTranscript: "मरीज को ठंडी हवा से गले में दर्द है" },
+      MOCK_LIBRARY
+    );
+    assert.equal(hindiRes.languageDetected, "hindi");
+  });
+
+  await check("MIC-6: Voice language selector defaults to ur-PK and maps Auto / Urdu-first without Roman Urdu fallback", async () => {
+    const uiMod = await import("../src/components/prescriptions/clinical-case-intake");
+    assert.equal(uiMod.EMPTY_CLINICAL_INTAKE_STATE.speechLang, "ur-PK");
+    assert.equal(uiMod.resolveRecognitionLocale("auto"), "ur-PK");
+    assert.equal(uiMod.resolveRecognitionLocale("ur-PK"), "ur-PK");
+    assert.equal(uiMod.resolveRecognitionLocale("en-PK"), "en-PK");
+    assert.equal(uiMod.resolveRecognitionLocale("en-US"), "en-US");
+    assert.equal(uiMod.resolveRecognitionLocale("pa-Guru-IN"), "pa-Guru-IN");
+    assert.equal(uiMod.resolveRecognitionLocale("hi-IN"), "hi-IN");
+  });
+
   console.log(`\n🛡️  CLINICAL INTAKE TESTS: ${passed} / ${passed} PASSED`);
 }
 

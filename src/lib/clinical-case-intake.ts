@@ -34,7 +34,13 @@ export type RepertoryMatchClassification =
   | "POSSIBLE"
   | "NO_MATCH";
 
-export type LanguageDetected = "english" | "urdu" | "roman-urdu" | "mixed";
+export type LanguageDetected =
+  | "english"
+  | "urdu"
+  | "roman-urdu"
+  | "punjabi"
+  | "hindi"
+  | "mixed";
 
 export type ExtractionProvider =
   | "HOMEORX_MULTILINGUAL_NLP"
@@ -212,6 +218,8 @@ function escapeRegExp(s: string): string {
 }
 
 const URDU_SCRIPT_REGEX = /[\u0600-\u06FF]/;
+const GURMUKHI_SCRIPT_REGEX = /[\u0A00-\u0A7F]/;
+const DEVANAGARI_SCRIPT_REGEX = /[\u0900-\u097F]/;
 const ROMAN_URDU_MARKER_REGEX =
   /\b(hai|hain|hota|hoti|hote|tha|thi|the|nahi|nahin|naheen|aur|jiska|jisko|jinke|mein|main|se|ko|ka|ki|ke|barh|jata|jati|aaram|milta|milti|dard|bukhar|khansi|gala|gale|kharab|thandi|thanda|garam|cheezen|khane|peene|pine|nigalne|masla|takleef|kamzori|chakkar|matli|ulti|qabz|neend|pyas|bhook|shayad|lekin|magar|sath|saath|raat|subah|din|mareez|patient\s+hai)\b/gi;
 const ENGLISH_CLINICAL_MARKER_REGEX =
@@ -222,8 +230,22 @@ export function detectLanguage(text: string): LanguageDetected {
   if (!trimmed) return "english";
 
   const hasUrduScript = URDU_SCRIPT_REGEX.test(trimmed);
+  const hasGurmukhiScript = GURMUKHI_SCRIPT_REGEX.test(trimmed);
+  const hasDevanagariScript = DEVANAGARI_SCRIPT_REGEX.test(trimmed);
   const romanMatches = trimmed.match(ROMAN_URDU_MARKER_REGEX) || [];
   const englishMatches = trimmed.match(ENGLISH_CLINICAL_MARKER_REGEX) || [];
+
+  if (hasGurmukhiScript) {
+    return hasUrduScript || hasDevanagariScript || englishMatches.length > 1
+      ? "mixed"
+      : "punjabi";
+  }
+
+  if (hasDevanagariScript) {
+    return hasUrduScript || hasGurmukhiScript || englishMatches.length > 1
+      ? "mixed"
+      : "hindi";
+  }
 
   if (hasUrduScript) {
     return romanMatches.length > 0 || englishMatches.length > 1
@@ -239,16 +261,18 @@ export function detectLanguage(text: string): LanguageDetected {
 }
 
 const FILLER_INTRO_PATTERNS: RegExp[] = [
+  /^(?:in\s+addition|moreover|furthermore|additionally|besides|also)\s*,?\s*/i,
   /^[a-z\u0600-\u06ff\s.'-]{1,50}\bpatient\s+(?:hai|hain|he|hy)\s*$/i,
   /^(?:mareez|mureez|patient)\s+(?:ka\s+naam\s+[a-z\s.'-]+\s*)?(?:ko|ka|ki|ke|hai|hain)?\s*$/i,
   /^(?:patient|mareez|mureez)\s+(?:ko|ka|ki|ke)\s+/i,
-  /^(?:he|she|they|the\s+patient)\s+(?:has\s+(?:a|an)?|have|is\s+having|develops\s+(?:a|an)?|experiences?|complains?\s+of|presents?\s+with)\s+/i,
+  /^(?:he|she|they|the\s+patient)\s+(?:has\s+(?:a|an)?|have|is\s+having|develops?\s+(?:a|an)?|experiences?|complains?\s+of|presents?\s+with)\s+/i,
+  /^(?:the\s+patient(?:'s)?)\s+/i,
   /^(?:jiska|jisko|jinke|unka|unki|unhe|usko|uska|iski|iska)\s+/i,
   /^(?:اور|لیکن|مگر|جبکہ)\s+/,
 ];
 
 const PURE_CONNECTOR_CLAUSE_REGEX =
-  /^(?:and|or|but|also|plus|with|the\s+patient(?:\s+also)?|the\s+pain(?:\s+is)?|pain\s+is|it\s+is|patient|mareez)\.?$/i;
+  /^(?:and|or|but|also|plus|with|in\s+addition|moreover|furthermore|additionally|besides|the\s+patient(?:\s+also)?|the\s+pain(?:\s+is)?|pain\s+is|it\s+is|patient|mareez)\.?$/i;
 
 function stripFillerIntro(clause: string): string {
   let cleaned = clause.replace(/^[-•*\d.)\s]+/, "").trim();
@@ -268,9 +292,12 @@ const META_INTENT_STRIP_PATTERNS: RegExp[] = [
 
 const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   // Patient framing & speech-recognition artifact cleanup (Urdu, Roman Urdu, Punjabi, Roman Punjabi)
+  [/(^|[.!?۔]\s*)(?:اچھا(?:\s+جی)?|جی(?:\s+ہاں)?|ہاں\s+جی)(?:\s*[،,]?\s*|\s+)/g, "$1"],
   [/ایک\s+مریض\s+ہے\s+جس\s+کا\s+گلا\s+ٹھنڈی\s+ہوا\s+لگنے\s+سے\s+خراب\s+ہو\s+جاتا\s+ہے/g, "The patient develops a sore throat after exposure to cold air"],
-  [/ایک\s+مریض\s+ہے\s+جس\s+(?:کو|کا|کی|کے)\s+/g, "The patient has "],
+  [/ایک\s+مریض\s+ہے\s+(?:جسے|جس\s*(?:کو|کا|کی|کے))\s+/g, "The patient "],
   [/مریض\s+(?:کو|کا|کی|کے)\s+/g, "the patient "],
+  [/ٹھنڈی\s*ہوا\s*لگنے\s*سے\s*(?:اس\s*کا|ان\s*کا|مریض\s*کا)?\s*گلا\s*خراب\s*ہو\s*جاتا\s*ہے/g, "exposure to cold air causes a sore throat"],
+  [/فلو\s+شروع\s+ہو\s+جاتا\s+ہے/g, "develops flu"],
   [/\b(?:ek|aik|ikk?)\s+patient\s+hai\s+jisk[aeo]\s+(?:na\s+)?/gi, "The patient "],
   [/\bpatient\s+at\s+cold\s+weather\s+can\s+there\b/gi, "The patient during cold weather"],
   [/\bcan\s+there\b/gi, "in"],
@@ -304,6 +331,7 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bnigalne\s+(?:se|mein|me|naal)\s+dard\s+(?:hota\s+)?(?:hai)?\b|نگلنے\s*سے\s*درد/gi, "pain on swallowing"],
 
   // Sour food, cold weather, meals, menstruation, time modalities (Urdu, Roman Urdu, Punjabi)
+  [/کھٹی\s*چیزیں\s*کھانے\s*سے\s*(?:تکلیف|درد|مسئلہ|علامات)?\s*بڑھ\s*(?:جاتی|جاتا)\s*(?:ہے|ہیں)?/g, "consuming sour foods worsens the discomfort"],
   [/\bkhatt[aei]\s+chee?z(?:en|ein|an|on)|khatt[aei]\s+chijen\s+khane\s+se\b|\bkhatt[aei]\s+khane\s+se\b|کھٹی\s*چیزیں\s*کھانے\s*سے/gi, "consuming sour foods aggravates"],
   [/(?<!during\s)\b(?:thand[aei]\s+mausam|cold\s+weather)\s+(?:mein|me|vich|ke\s+andar|nu)?\b|سرد\s*موسم\s*میں/gi, "during cold weather"],
   [/\bshaam\s+(?:ko|nu|ke\s+waqt)\s+(?:takleef|dard|masla)?\s*(?:zyada|b[ae](?:rh|dh)|wadh)(?:\s+(?:ho\s+jati|hota|jata|janda))?\s*(?:hai|ae)?\b|شام\s*کو\s*(?:تکلیف\s*)?(?:زیادہ|بڑھ)/gi, "worse in the evening"],
@@ -332,7 +360,7 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   ],
   [
     /گرم\s*پانی\s*پینے\s*سے\s*آرام\s*(?:آتا|ملتا)\s*(?:ہے)?/g,
-    "relieved by drinking warm water",
+    "drinking warm water provides relief",
   ],
   [
     /\bgaram\s+pani\s+(?:peene|pine)?\s*se\s+(?:kuch\s+)?aa?raa?m\s+(?:milta|milti|aata|ata)\s*(?:hai)?\b|گرم\s*پانی\s*سے\s*آرام/gi,
@@ -378,6 +406,7 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   // Core symptoms & generals
   [/\bthe\s+patient\s+headache(?:\s+(?:hota|ho\s+raha))?(?:\s+hai)?\b/gi, "The patient has a headache"],
   [/\b(?:sa?r|sir)(?:\s+(?:mein|me|main))?\s+dard(?:\s+hota)?(?:\s+hai)?\b|سر\s*(?:میں)?\s*درد/gi, "headache"],
+  [/\bflu\b|فلو/gi, "flu"],
   [/\bbukhar(?:\s+(?:hota|hai))?\b|بخار/gi, "fever"],
   [/\bkhushk\s+khansi(?:\s+hai)?\b|خشک\s*کھانسی/gi, "dry cough"],
   [/\bbalgham\s+(?:wali|ke\s+sath)?\s*khansi(?:\s+hai)?\b|بلغم\s*والی\s*کھانسی/gi, "productive cough"],
@@ -401,7 +430,9 @@ const NARRATIVE_TRANSLATION_RULES: Array<[RegExp, string]> = [
   [/\bbe\s*chaini(?:\s+(?:hoti\s+hai|hai))?\b|بے\s*چینی/gi, "restlessness"],
   [/\b(?:chirchirapan|chidchidapan)(?:\s+hai)?\b|چڑچڑاپن/gi, "irritability"],
 
-  // Connectors
+  // Connectors & residual Urdu pronouns
+  [/(?:اس|ان)\s*(?:کو|ہیں)|اسے|انہیں/g, "the patient"],
+  [/(?:اس|ان)\s*(?:کا|کی|کے)/g, "the patient's"],
   [/\bke\s+sa?ath\b|کے\s*ساتھ/gi, "accompanied by"],
   [/\baur\b|اور/gi, "and"],
   [/\b(?:lekin|magar)\b|لیکن|مگر/gi, "but"],
@@ -430,6 +461,8 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
   // 3. Polish grammar for relative modality clauses & spacing
   text = text
     .replace(/\u06D4/g, ". ")
+    .replace(/\u060C/g, ", ")
+    .replace(/\bthe\s+patient\s+during\s+cold\s+weather\b/gi, "During cold weather, the patient")
     .replace(/\bthe\s+patient\s+(?=the\s+patient\b)/gi, "")
     .replace(/\bthe\s+patient\s+(?=throat\s+discomfort\s+starts)/gi, "")
     .replace(/\band\s*\.\s*In\s+addition,/gi, ". In addition,")
@@ -457,7 +490,7 @@ export function translateClinicalNarrativeToEnglish(rawText: string): string {
 function splitClauses(raw: string): string[] {
   const normalized = raw.replace(/\r\n/g, "\n");
   const roughParts = normalized.split(
-    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus|causes)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|during\s+cold\s+weather|throat\s+discomfort|consuming\s+sour|worse|worsens?|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
+    /(?:\n+|(?<=[.!?۔])\s+|;\s*|[,\u060C]\s*|\s+\b(?:aur|jiska|jisko|jinke|lekin|magar|jabke|jabki|agar|jab|to\s+uske|which\s+is|and|also|plus|causes)\b\s+|\s+(?:اور|لیکن|مگر|جبکہ)\s+|\s+(?=(?:after\s+exposure\s+to|during\s+cold\s+weather|throat\s+discomfort|consuming\s+sour|worse(?=\s+(?:from|in|at|by|after|with|during|on)\b)|worsens?(?=\s+(?:from|in|at|by|after|with|during|on)\b)|better|aggravated|relieved|accompanied|associated|history\s+of|allerg|taking|diagnosed|ke\s+sa?ath|sa?ath\s+mein)\b)|(?=\s*کے\s*ساتھ))/i
   );
 
   const result: string[] = [];
@@ -738,6 +771,12 @@ const CLINICAL_NORMALIZATION_RULES: NormalizationRule[] = [
     modality: "Morning",
   },
   // Core common symptoms
+  {
+    pattern: /\b(flu|influenza)\b|فلو/i,
+    englishText: "Flu",
+    urduText: "فلو",
+    categoryHint: "chiefComplaints",
+  },
   {
     pattern: /\b(sa?r\s*(?:mein|me)?\s*dard|headache|migraine)\b|سر\s*(?:میں)?\s*درد/i,
     englishText: "Headache",
@@ -1094,7 +1133,8 @@ function matchBestClinicalSymptom(
 
 const MODALITY_SYNONYMS: Array<{ pattern: RegExp; targets: string[] }> = [
   { pattern: /\b(cold\s+water|cold\s+drinks?|thanda\s+pani)\b/i, targets: ["Cold drinks"] },
-  { pattern: /\b(warm\s+water|warm\s+drinks?|garam\s+pani)\b/i, targets: ["Warm drinks"] },
+  { pattern: /\b(warm\s+water|warm\s+drinks?|garam\s+pani)\b/i, targets: ["Warm drinks", "Warm water"] },
+  { pattern: /\b(sour\s+foods?|khatt[aei]\s+chee?z(?:en|ein|an|on)?)\b/i, targets: ["Sour food", "Sour foods", "Acid food"] },
   { pattern: /\b(cold\s+air|exposure\s+to\s+cold\s+air|thandi\s+hawa)\b/i, targets: ["Cold air"] },
   { pattern: /\b(cold\s+weather|sard\s+mausam)\b/i, targets: ["Cold weather"] },
   { pattern: /\b(dark\s+room|darkness|andhere\s+kamre)\b/i, targets: ["Darkness"] },
@@ -1309,7 +1349,7 @@ const REPERTORY_STOP_WORDS = new Set([
 // Single generic modifiers/words that MUST NEVER trigger a match on their own
 const NON_SUFFICIENT_SINGLE_TOKEN = new Set([
   "sore", "cold", "warm", "hot", "heat", "hard", "dry", "wet", "room",
-  "air", "wind", "water", "drinks", "food", "weather", "damp", "common",
+  "air", "wind", "water", "drinks", "food", "foods", "sour", "weather", "damp", "common",
   "continued", "sudden", "high", "low", "chronic", "acute", "general",
   "swollen", "burning", "sensation", "affection", "irritation",
 ]);
