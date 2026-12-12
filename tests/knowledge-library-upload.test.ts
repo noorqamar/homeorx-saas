@@ -182,6 +182,51 @@ async function runTests() {
     });
     assert.equal(encErr.code, "ENCRYPTED_PDF");
 
+    // 9g. Missing runtime dependency simulation -> PDF_RUNTIME_ERROR
+    await assert.rejects(
+      () => extractDocumentPages(validPdf, "application/pdf", 500, { simulateRuntimeError: true }),
+      (err: any) => err instanceof KnowledgeUploadError && err.code === "PDF_RUNTIME_ERROR"
+    );
+    console.log("✅ TEST 9g: Runtime error simulation classified as PDF_RUNTIME_ERROR");
+
+    // 9h. Concurrent PDF extractions succeed without corrupting shared state
+    const concurrentResults = await Promise.all([
+      extractDocumentPages(validPdf, "application/pdf", 500),
+      extractDocumentPages(validPdf, "application/pdf", 500),
+      extractDocumentPages(scannedPdf, "application/pdf", 500),
+    ]);
+    assert.equal(concurrentResults[0].totalPages, 1);
+    assert.equal(concurrentResults[1].totalPages, 1);
+    assert.equal(concurrentResults[2].pages[0].ocrStatus, "OCR_REQUIRED");
+    console.log("✅ TEST 9h: Concurrent PDF extractions isolated cleanly");
+
+    // 9i. Multi-page PDF with graphics/transformation matrix (cm)
+    const graphicsPdf = Buffer.from(
+      "%PDF-1.4\n" +
+        "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" +
+        "2 0 obj<</Type/Pages/Count 2/Kids[3 0 R 6 0 R]>>endobj\n" +
+        "3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n" +
+        "4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n" +
+        "5 0 obj<</Length 68>>stream\nq 1 0 0 1 10 20 cm 0 0 100 50 re S Q BT /F1 14 Tf 72 700 Td (Page One Graphics) Tj ET\nendstream\nendobj\n" +
+        "6 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1 4 0 R>>>>/Contents 7 0 R>>endobj\n" +
+        "7 0 obj<</Length 44>>stream\nBT /F1 14 Tf 72 700 Td (Page Two Text) Tj ET\nendstream\nendobj\n" +
+        "xref\n0 8\n0000000000 65535 f \n0000000009 00000 n \n0000000056 00000 n \n0000000117 00000 n \n0000000243 00000 n \n0000000311 00000 n \n0000000431 00000 n \n0000000557 00000 n \n" +
+        "trailer<</Size 8/Root 1 0 R>>\nstartxref\n651\n%%EOF"
+    );
+    const gfxRes = await extractDocumentPages(graphicsPdf, "application/pdf", 500);
+    assert.equal(gfxRes.totalPages, 2);
+    assert.ok(gfxRes.pages[0].text.includes("Page One Graphics"));
+    assert.ok(gfxRes.pages[1].text.includes("Page Two Text"));
+    console.log("✅ TEST 9i: Multi-page PDF with graphics/transforms extracted");
+
+    // 9j. Urdu Unicode TXT & exact 50 MiB boundary
+    const urduTxt = Buffer.from("بخار اور سر درد کے لیے ہومیوپیتھک دوا", "utf8");
+    const urduRes = await extractDocumentPages(urduTxt, "text/plain", 500);
+    assert.ok(urduRes.pages[0].text.includes("ہومیوپیتھک"));
+    const exact50Mb = validateKnowledgeUploadFile("exact50.pdf", "application/pdf", MAX_KNOWLEDGE_UPLOAD_BYTES);
+    assert.equal(exact50Mb.valid, true);
+    console.log("✅ TEST 9j: Urdu Unicode TXT & exact 50 MiB boundary verified");
+
     // 10. Empty file
     const v10 = validateKnowledgeUploadFile("empty.pdf", "application/pdf", 0);
     assert.equal(v10.valid, false);

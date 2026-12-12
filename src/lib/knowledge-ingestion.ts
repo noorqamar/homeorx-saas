@@ -258,6 +258,12 @@ export function ensurePdfJsPolyfills() {
           this.a = next.a; this.b = next.b; this.c = next.c; this.d = next.d; this.e = next.e; this.f = next.f;
           return this;
         }
+        preMultiplySelf(other: any) {
+          const m = new DOMMatrixPolyfill(other);
+          const next = m.multiply(this);
+          this.a = next.a; this.b = next.b; this.c = next.c; this.d = next.d; this.e = next.e; this.f = next.f;
+          return this;
+        }
         translate(tx = 0, ty = 0) {
           return this.multiply({ a: 1, b: 0, c: 0, d: 1, e: tx, f: ty });
         }
@@ -316,6 +322,66 @@ export function ensurePdfJsPolyfills() {
   }
 }
 
+// Initialize PDF.js polyfills immediately on module load
+ensurePdfJsPolyfills();
+
+async function loadPdfParseModule(): Promise<any> {
+  const getBuiltinModule = (process as any).getBuiltinModule;
+  if (typeof getBuiltinModule === "function") {
+    const mod = getBuiltinModule("module");
+    if (mod && typeof mod.createRequire === "function") {
+      const req = mod.createRequire(path.join(process.cwd(), "package.json"));
+      return req("pdf-parse");
+    }
+  }
+  return await import("pdf-parse");
+}
+
+export function verifyExtractionCompleteness(
+  pages: ExtractedPageContent[],
+  expectedTotalPages: number
+): {
+  complete: boolean;
+  ocrRequiredPages: number;
+  extractedTextPages: number;
+} {
+  if (expectedTotalPages <= 0 || pages.length !== expectedTotalPages) {
+    throw new KnowledgeUploadError({
+      code: "PDF_TEXT_EXTRACTION_FAILED",
+      message: `Incomplete extraction: expected ${expectedTotalPages} page(s), got ${pages.length}.`,
+      stage: "EXTRACTION",
+      httpStatus: 422,
+      retryable: true,
+    });
+  }
+  const seen = new Set<number>();
+  let ocrRequiredPages = 0;
+  let extractedTextPages = 0;
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    if (p.pageNumber !== i + 1 || seen.has(p.pageNumber)) {
+      throw new KnowledgeUploadError({
+        code: "PDF_TEXT_EXTRACTION_FAILED",
+        message: "Extracted pages failed sequential ordering integrity check.",
+        stage: "EXTRACTION",
+        httpStatus: 422,
+        retryable: true,
+      });
+    }
+    seen.add(p.pageNumber);
+    if (p.ocrStatus === "OCR_REQUIRED") {
+      ocrRequiredPages++;
+    } else {
+      extractedTextPages++;
+    }
+  }
+  return {
+    complete: ocrRequiredPages === 0,
+    ocrRequiredPages,
+    extractedTextPages,
+  };
+}
+
 export function resolvePdfWorkerHref(simulateMissing = false): string {
   if (!simulateMissing) {
     const candidates = [
@@ -342,7 +408,7 @@ export async function extractDocumentPages(
   buffer: Buffer,
   mimeType: string,
   maxPages = DEFAULT_MAX_PAGE_COUNT,
-  options?: { timeoutMs?: number; simulateWorkerMissing?: boolean }
+  options?: { timeoutMs?: number; simulateWorkerMissing?: boolean; simulateRuntimeError?: boolean }
 ): Promise<{ pages: ExtractedPageContent[]; totalPages: number }> {
   const timeoutMs = options?.timeoutMs ?? PDF_EXTRACTION_TIMEOUT_MS;
 
@@ -350,10 +416,13 @@ export async function extractDocumentPages(
     let parser: any = null;
     let res: any = null;
     try {
+      if (options?.simulateRuntimeError) {
+        throw new ReferenceError("DOMMatrix is not defined");
+      }
       ensurePdfJsPolyfills();
       const workerHref = resolvePdfWorkerHref(Boolean(options?.simulateWorkerMissing));
 
-      const pdfParseMod = await import("pdf-parse");
+      const pdfParseMod = await loadPdfParseModule();
       const PDFParseCtor = (pdfParseMod as any).PDFParse || (pdfParseMod as any).default?.PDFParse;
 
       if (typeof PDFParseCtor === "function") {
@@ -468,6 +537,7 @@ export async function extractDocumentPages(
       });
     }
 
+    verifyExtractionCompleteness(pages, totalPages);
     return { pages, totalPages };
   }
 
@@ -948,9 +1018,28 @@ export async function runKnowledgeDocumentIngestionJob(params: {
     }
 
     const finalStatus = "REVIEW_REQUIRED";
+    const ocrRequiredPages = pages.filter((p) => p.ocrStatus === "OCR_REQUIRED").length;
+    const extractedTextPages = pages.length - ocrRequiredPages;
+    const persistedPageCount = await db.knowledgePage.count({ where: { documentId } });
+    if (persistedPageCount !== pages.length) {
+      throw new KnowledgeUploadError({
+        code: "DATABASE_PERSISTENCE_FAILED",
+        message: `Page persistence verification failed (${persistedPageCount}/${pages.length} saved).`,
+        stage: "PROCESSING",
+        httpStatus: 500,
+        retryable: true,
+      });
+    }
+    const documentStatus =
+      ocrRequiredPages === pages.length
+        ? "OCR_REQUIRED"
+        : ocrRequiredPages > 0
+          ? "PARTIAL_OCR_REQUIRED"
+          : finalStatus;
+
     await db.knowledgeDocument.update({
       where: { id: documentId },
-      data: { extractionStatus: finalStatus },
+      data: { extractionStatus: documentStatus },
     });
     await db.knowledgeSourceVersion.update({
       where: { id: versionId },
