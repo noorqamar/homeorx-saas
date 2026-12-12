@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { db } from "./db";
+import { mapSourceCategoryToMasterCategory } from "./complaint-discovery";
 import { slugifyKnowledgeText } from "./knowledge-library-migration";
 import {
   DEFAULT_MAX_PAGE_COUNT,
@@ -430,10 +431,79 @@ export async function extractDocumentPages(
           PDFParseCtor.setWorker(workerHref);
         }
         parser = new PDFParseCtor({ data: new Uint8Array(buffer) });
-        res = await withBoundedTimeout(
-          parser.getText({ first: 1, last: maxPages }),
-          timeoutMs
-        );
+        if (typeof parser.load === "function") {
+          const pdfDoc = await withBoundedTimeout(parser.load(), timeoutMs);
+          const docTotal = Number((pdfDoc as any)?.numPages || 0);
+          const pageLimit = Math.min(maxPages, docTotal || maxPages);
+          const extractedPages: Array<{ num: number; text: string }> = [];
+          let lastCols: { xRem: number; xFreq: number } = { xRem: 245, xFreq: 375 };
+
+          const extractAllPages = async () => {
+            for (let pNum = 1; pNum <= pageLimit; pNum++) {
+              const page = await (pdfDoc as any).getPage(pNum);
+              const tc = await page.getTextContent();
+              const linesMap = new Map<number, Array<{ x: number; s: string }>>();
+              for (const it of tc.items || []) {
+                const s = String(it?.str || "").trim();
+                if (!s) continue;
+                const x = Number(it?.transform?.[4] ?? 0);
+                const y = Math.round(Number(it?.transform?.[5] ?? 0) / 4) * 4;
+                if (x < 18) continue; // ignore left-margin scan specks
+                if (!linesMap.has(y)) linesMap.set(y, []);
+                linesMap.get(y)!.push({ x, s });
+              }
+              const ys = Array.from(linesMap.keys()).sort((a, b) => b - a);
+              let yHeader: number | null = null;
+              for (const y of ys) {
+                const row = linesMap.get(y)!.sort((a, b) => a.x - b.x);
+                const symIt = row.find((i) => /^Symptoms$/i.test(i.s));
+                const remIt = row.find((i) => /^Remedy$/i.test(i.s));
+                const freqIt = row.find((i) => /^Frequency$/i.test(i.s));
+                if (symIt && remIt) {
+                  lastCols = {
+                    xRem: remIt.x - 12,
+                    xFreq: freqIt ? freqIt.x - 12 : remIt.x + 120,
+                  };
+                  yHeader = y;
+                  break;
+                }
+              }
+
+              const pageLines: string[] = [];
+              for (const y of ys) {
+                const row = linesMap.get(y)!.sort((a, b) => a.x - b.x);
+                const joinedAll = row.map((i) => i.s).join(" ");
+                const isCenteredHeading =
+                  (yHeader !== null && y > yHeader) ||
+                  (row[0].x > 95 && /^[A-Z0-9\s/&,'()-]+$/.test(joinedAll));
+                if (isCenteredHeading) {
+                  pageLines.push(joinedAll);
+                  continue;
+                }
+                const c1 = row.filter((i) => i.x < lastCols.xRem).map((i) => i.s).join(" ");
+                const c2 = row
+                  .filter((i) => i.x >= lastCols.xRem && i.x < lastCols.xFreq)
+                  .map((i) => i.s)
+                  .join(" ");
+                const c3 = row.filter((i) => i.x >= lastCols.xFreq).map((i) => i.s).join(" ");
+                if (c2 || c3) {
+                  pageLines.push(`${c1}\t${c2}${c3 ? `\t${c3}` : ""}`);
+                } else if (c1) {
+                  pageLines.push(c1);
+                }
+              }
+              extractedPages.push({ num: pNum, text: pageLines.join("\n") });
+            }
+          };
+
+          await withBoundedTimeout(extractAllPages(), timeoutMs);
+          res = { total: docTotal || extractedPages.length, pages: extractedPages };
+        } else {
+          res = await withBoundedTimeout(
+            parser.getText({ first: 1, last: maxPages }),
+            timeoutMs
+          );
+        }
       } else {
         const legacyPdfParse = (pdfParseMod as any).default || pdfParseMod;
         if (typeof legacyPdfParse !== "function") {
@@ -1374,11 +1444,13 @@ export async function runKnowledgeDocumentIngestionJob(params: {
 
             const entryKey = `kl-${sourceId.slice(-6)}-${versionId.slice(-6)}-p${item.sourcePage}-i${idx}-${slugifyKnowledgeText(item.symptom).slice(0, 32)}`;
 
+            const masterCategory = mapSourceCategoryToMasterCategory(item.categoryName);
             const createdEntry = await db.knowledgeEntry.upsert({
               where: { entryKey },
               update: {
                 categoryId,
                 categoryName: item.categoryName,
+                subcategory: masterCategory,
                 symptom: item.symptom,
                 title: item.symptom,
                 originalText: item.originalText,
@@ -1395,7 +1467,7 @@ export async function runKnowledgeDocumentIngestionJob(params: {
                 versionId,
                 categoryId,
                 categoryName: item.categoryName,
-                subcategory: item.subcategory,
+                subcategory: masterCategory,
                 entryType: "SYMPTOM_REMEDY",
                 title: item.symptom,
                 symptom: item.symptom,
