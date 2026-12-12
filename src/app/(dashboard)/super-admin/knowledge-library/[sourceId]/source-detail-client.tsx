@@ -55,8 +55,10 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadEdition, setUploadEdition] = useState(source.edition || "");
   const [changeSummary, setChangeSummary] = useState("");
-  const [maxSizeMb, setMaxSizeMb] = useState(15);
+  const [maxSizeMb, setMaxSizeMb] = useState(50);
   const [maxPages, setMaxPages] = useState(500);
+  const [uploadStage, setUploadStage] = useState<string | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number>(0);
 
   // Entry edit state
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
@@ -82,26 +84,76 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
       setStatusMsg({ type: "error", text: "Please select a PDF, DOCX, or TXT file." });
       return;
     }
-    setIsBusy(true);
+
+    const effectiveMaxMb = Math.min(Math.max(Number(maxSizeMb) || 50, 1), 50);
+    const maxBytes = effectiveMaxMb * 1024 * 1024;
+    setUploadStage("Validating document...");
+    setUploadPercent(0);
     setStatusMsg(null);
+
+    if (uploadFile.size <= 0) {
+      setUploadStage(null);
+      setStatusMsg({ type: "error", text: "Uploaded file is empty." });
+      return;
+    }
+
+    if (uploadFile.size > maxBytes) {
+      setUploadStage(null);
+      setStatusMsg({
+        type: "error",
+        text: `File exceeds the maximum allowed size of ${effectiveMaxMb} MB.`,
+      });
+      return;
+    }
+
+    setIsBusy(true);
     try {
       const fd = new FormData();
       fd.append("sourceId", source.id);
       fd.append("edition", uploadEdition);
       fd.append("changeSummary", changeSummary);
-      fd.append("maxSizeMb", String(maxSizeMb));
+      fd.append("maxSizeMb", String(effectiveMaxMb));
       fd.append("maxPages", String(maxPages));
       fd.append("file", uploadFile);
 
-      const res = await fetch("/api/admin/knowledge-library/upload", {
-        method: "POST",
-        body: fd,
+      setUploadStage("Uploading document...");
+      const data = await new Promise<any>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/admin/knowledge-library/upload");
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable && evt.total > 0) {
+            const pct = Math.min(100, Math.round((evt.loaded / evt.total) * 100));
+            setUploadPercent(pct);
+            if (pct >= 100) {
+              setUploadStage("Saving document & extracting pages...");
+            } else {
+              setUploadStage(`Uploading document (${pct}%)...`);
+            }
+          }
+        };
+        xhr.onload = () => {
+          setUploadStage("Processing document...");
+          try {
+            const parsed = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && parsed.success) {
+              resolve(parsed);
+            } else {
+              const stagePrefix = parsed?.stage ? `[${parsed.stage}] ` : "";
+              const codeSuffix = parsed?.code ? ` (${parsed.code})` : "";
+              reject(new Error(`${stagePrefix}${parsed?.error || "Document upload failed."}${codeSuffix}`));
+            }
+          } catch {
+            reject(new Error(`Server returned invalid response (HTTP ${xhr.status}).`));
+          }
+        };
+        xhr.onerror = () => {
+          reject(new Error("Network error while uploading document. Please check your connection and retry."));
+        };
+        xhr.send(fd);
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data?.error || "Upload failed.");
-      }
 
+      setUploadStage("Completed");
+      setUploadPercent(100);
       setStatusMsg({
         type: "success",
         text: `Version v${data.versionNumber} extracted (${data.job?.importedEntries || 0} entries, ${data.job?.duplicateEntries || 0} potential duplicates).${data.duplicateWarning ? ` Warning: ${data.duplicateWarning}` : ""}`,
@@ -110,7 +162,8 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
       setActiveTab("REVIEW");
       router.refresh();
     } catch (err: any) {
-      setStatusMsg({ type: "error", text: err?.message || "Upload failed." });
+      setUploadStage(null);
+      setStatusMsg({ type: "error", text: err?.message || "Document upload failed." });
     } finally {
       setIsBusy(false);
     }
@@ -555,11 +608,14 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                   <input
                     type="number"
                     min={1}
-                    max={25}
+                    max={50}
                     value={maxSizeMb}
                     onChange={(e) => setMaxSizeMb(Number(e.target.value))}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Maximum file size: 50 MB
+                  </p>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Max Pages</label>
@@ -573,6 +629,20 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                   />
                 </div>
               </div>
+              {isBusy && uploadStage && (
+                <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-900">
+                    <span>{uploadStage}</span>
+                    {uploadPercent > 0 && uploadPercent < 100 && <span>{uploadPercent}%</span>}
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-indigo-200 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 transition-all duration-200"
+                      style={{ width: `${Math.max(uploadPercent, 10)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
               <Button
                 type="submit"
                 variant="primary"
@@ -580,7 +650,7 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                 disabled={isBusy}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               >
-                {isBusy ? "Processing Document..." : "Upload & Extract Document"}
+                {isBusy ? uploadStage || "Processing Document..." : "Upload & Extract Document"}
               </Button>
             </form>
           </CardContent>

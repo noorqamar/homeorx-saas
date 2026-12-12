@@ -2,143 +2,362 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { assertSameOriginRequest, requireSuperAdmin } from "@/lib/rbac";
 import {
-  computeFileSha256,
   DEFAULT_MAX_PAGE_COUNT,
-  DEFAULT_MAX_UPLOAD_BYTES,
+  DEFAULT_MAX_UPLOAD_MB,
+  MAX_KNOWLEDGE_PAGE_LIMIT,
+  MAX_KNOWLEDGE_UPLOAD_BYTES,
+  MAX_KNOWLEDGE_UPLOAD_MB,
+  MULTIPART_OVERHEAD_BYTES,
+  type KnowledgeUploadErrorCode,
+  type KnowledgeUploadStage,
+} from "@/lib/knowledge-constants";
+import {
+  computeFileSha256,
+  extractDocumentPages,
   runKnowledgeDocumentIngestionJob,
+  validateKnowledgeFileMagicBytes,
   validateKnowledgeUploadFile,
 } from "@/lib/knowledge-ingestion";
+import {
+  cleanupTempFile,
+  deletePersistentKnowledgeFile,
+  KnowledgeUploadError,
+  promoteTempToPersistent,
+  sanitizeStorageSegment,
+  stageKnowledgeTempFile,
+} from "@/lib/knowledge-storage";
 
 export const dynamic = "force-dynamic";
 
+function errorJson(params: {
+  code: KnowledgeUploadErrorCode;
+  error: string;
+  stage: KnowledgeUploadStage;
+  status: number;
+  retryable: boolean;
+}) {
+  return NextResponse.json(
+    {
+      success: false,
+      code: params.code,
+      error: params.error,
+      stage: params.stage,
+      retryable: params.retryable,
+    },
+    { status: params.status }
+  );
+}
+
 export async function POST(request: NextRequest) {
+  let tempFilePath: string | null = null;
+  let promotedStoragePath: string | null = null;
+  let createdVersionId: string | null = null;
+
   try {
     if (!assertSameOriginRequest(request)) {
-      return NextResponse.json({ error: "Cross-origin upload rejected." }, { status: 403 });
+      return errorJson({
+        code: "AUTHORIZATION_FAILED",
+        error: "You do not have permission to upload this document.",
+        stage: "AUTHORIZATION",
+        status: 403,
+        retryable: false,
+      });
     }
 
-    const session = await requireSuperAdmin();
-    const formData = await request.formData();
+    await requireSuperAdmin().then(async (session) => {
+      const contentLengthHeader = request.headers.get("content-length");
+      const declaredBytes = contentLengthHeader ? Number(contentLengthHeader) : 0;
+      if (
+        Number.isFinite(declaredBytes) &&
+        declaredBytes > MAX_KNOWLEDGE_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+      ) {
+        throw new KnowledgeUploadError({
+          code: "FILE_TOO_LARGE",
+          message: `Maximum allowed file size is ${MAX_KNOWLEDGE_UPLOAD_MB} MB.`,
+          stage: "VALIDATION",
+          httpStatus: 413,
+          retryable: false,
+        });
+      }
 
-    const sourceId = String(formData.get("sourceId") || "").trim();
-    const edition = String(formData.get("edition") || "").trim() || null;
-    const changeSummary = String(formData.get("changeSummary") || "").trim() || null;
-    const maxSizeMb = Number(formData.get("maxSizeMb") || 15);
-    const maxPages = Math.min(Math.max(Number(formData.get("maxPages") || DEFAULT_MAX_PAGE_COUNT), 1), 1000);
-    const file = formData.get("file");
+      let formData: FormData;
+      try {
+        formData = await request.formData();
+      } catch {
+        throw new KnowledgeUploadError({
+          code: "VALIDATION_ERROR",
+          message: "Unable to read uploaded multipart form data.",
+          stage: "UPLOADING",
+          httpStatus: 400,
+          retryable: true,
+        });
+      }
 
-    if (!sourceId) {
-      return NextResponse.json({ error: "sourceId is required." }, { status: 400 });
-    }
+      const sourceId = String(formData.get("sourceId") || "").trim();
+      const edition = String(formData.get("edition") || "").trim() || null;
+      const changeSummary = String(formData.get("changeSummary") || "").trim() || null;
+      const requestedMaxMb = Number(formData.get("maxSizeMb") || DEFAULT_MAX_UPLOAD_MB);
+      const maxSizeMb = Number.isFinite(requestedMaxMb)
+        ? Math.min(Math.max(requestedMaxMb, 1), MAX_KNOWLEDGE_UPLOAD_MB)
+        : DEFAULT_MAX_UPLOAD_MB;
+      const requestedMaxPages = Number(
+        formData.get("maxPages") || DEFAULT_MAX_PAGE_COUNT
+      );
+      const maxPages = Number.isFinite(requestedMaxPages)
+        ? Math.min(Math.max(requestedMaxPages, 1), MAX_KNOWLEDGE_PAGE_LIMIT)
+        : DEFAULT_MAX_PAGE_COUNT;
+      const file = formData.get("file");
 
-    const source = await db.knowledgeSource.findUnique({
-      where: { id: sourceId },
-      include: { versions: { orderBy: { versionNumber: "desc" }, take: 1 } },
-    });
-    if (!source) {
-      return NextResponse.json({ error: "Knowledge source not found." }, { status: 404 });
-    }
+      if (!sourceId) {
+        throw new KnowledgeUploadError({
+          code: "VALIDATION_ERROR",
+          message: "sourceId is required.",
+          stage: "VALIDATION",
+          httpStatus: 400,
+          retryable: false,
+        });
+      }
 
-    if (!file || typeof file === "string") {
-      return NextResponse.json({ error: "Document file is required." }, { status: 400 });
-    }
+      const source = await db.knowledgeSource.findUnique({
+        where: { id: sourceId },
+        include: { versions: { orderBy: { versionNumber: "desc" }, take: 1 } },
+      });
+      if (!source) {
+        throw new KnowledgeUploadError({
+          code: "NOT_FOUND",
+          message: "Knowledge source not found.",
+          stage: "VALIDATION",
+          httpStatus: 404,
+          retryable: false,
+        });
+      }
 
-    const maxBytes = Math.min(Math.max(maxSizeMb, 1), 25) * 1024 * 1024 || DEFAULT_MAX_UPLOAD_BYTES;
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+      if (!file || typeof file === "string") {
+        throw new KnowledgeUploadError({
+          code: "VALIDATION_ERROR",
+          message: "Document file is required.",
+          stage: "VALIDATION",
+          httpStatus: 400,
+          retryable: false,
+        });
+      }
 
-    const validation = validateKnowledgeUploadFile(
-      file.name,
-      file.type,
-      buffer.byteLength,
-      maxBytes
-    );
-    if (!validation.valid) {
-      return NextResponse.json({ error: validation.error }, { status: 400 });
-    }
+      const maxBytes = maxSizeMb * 1024 * 1024;
+      const preCheck = validateKnowledgeUploadFile(
+        file.name,
+        file.type,
+        file.size,
+        maxBytes
+      );
+      if (!preCheck.valid) {
+        throw new KnowledgeUploadError({
+          code: preCheck.code,
+          message: preCheck.error,
+          stage: "VALIDATION",
+          httpStatus: preCheck.code === "FILE_TOO_LARGE" ? 413 : 400,
+          retryable: false,
+        });
+      }
 
-    const fileHash = computeFileSha256(buffer);
-    const duplicateDoc = await db.knowledgeDocument.findFirst({
-      where: { fileHash },
-      include: { source: { select: { id: true, name: true } } },
-    });
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
 
-    const nextVersionNumber = (source.versions[0]?.versionNumber || 0) + 1;
-    const version = await db.knowledgeSourceVersion.create({
-      data: {
-        sourceId,
-        versionNumber: nextVersionNumber,
-        edition: edition || source.edition,
-        fileHash,
-        changeSummary:
-          changeSummary || `Uploaded ${file.name} (v${nextVersionNumber})`,
-        status: "UPLOADED",
-        uploadedBy: session.doctor.id,
-      },
-    });
+      const postCheck = validateKnowledgeUploadFile(
+        file.name,
+        file.type,
+        buffer.byteLength,
+        maxBytes
+      );
+      if (!postCheck.valid) {
+        throw new KnowledgeUploadError({
+          code: postCheck.code,
+          message: postCheck.error,
+          stage: "VALIDATION",
+          httpStatus: postCheck.code === "FILE_TOO_LARGE" ? 413 : 400,
+          retryable: false,
+        });
+      }
 
-    const document = await db.knowledgeDocument.create({
-      data: {
+      const magicCheck = validateKnowledgeFileMagicBytes(buffer, postCheck.normalizedMime);
+      if (!magicCheck.valid) {
+        throw new KnowledgeUploadError({
+          code: magicCheck.code,
+          message: magicCheck.error,
+          stage: "VALIDATION",
+          httpStatus: 400,
+          retryable: false,
+        });
+      }
+
+      const fileHash = computeFileSha256(buffer);
+      tempFilePath = await stageKnowledgeTempFile(buffer, postCheck.extension);
+
+      // Extract & validate document readability before creating persistent records
+      const preExtracted = await extractDocumentPages(
+        buffer,
+        postCheck.normalizedMime,
+        maxPages
+      );
+
+      // Clean up any prior FAILED draft of this exact file hash on this source so retries never duplicate
+      await db.knowledgeSourceVersion.deleteMany({
+        where: {
+          sourceId,
+          fileHash,
+          status: "FAILED",
+        },
+      });
+
+      const duplicateDoc = await db.knowledgeDocument.findFirst({
+        where: { fileHash },
+        include: { source: { select: { id: true, name: true } } },
+      });
+
+      const latestVersion = await db.knowledgeSourceVersion.findFirst({
+        where: { sourceId },
+        orderBy: { versionNumber: "desc" },
+        select: { versionNumber: true },
+      });
+      const nextVersionNumber = (latestVersion?.versionNumber || 0) + 1;
+      const safeFileName = sanitizeStorageSegment(file.name, `document${postCheck.extension}`);
+      const safeSlug = sanitizeStorageSegment(source.slug || source.id, "source");
+      const relativeStoragePath = `private/knowledge/${safeSlug}/v${nextVersionNumber}/${safeFileName}`;
+
+      await promoteTempToPersistent(tempFilePath, relativeStoragePath);
+      tempFilePath = null;
+      promotedStoragePath = relativeStoragePath;
+
+      const version = await db.knowledgeSourceVersion.create({
+        data: {
+          sourceId,
+          versionNumber: nextVersionNumber,
+          edition: edition || source.edition,
+          fileHash,
+          changeSummary:
+            changeSummary || `Uploaded ${safeFileName} (v${nextVersionNumber})`,
+          status: "UPLOADED",
+          uploadedBy: session.doctor.id,
+        },
+      });
+      createdVersionId = version.id;
+
+      const document = await db.knowledgeDocument.create({
+        data: {
+          sourceId,
+          versionId: version.id,
+          originalFileName: file.name,
+          storagePath: relativeStoragePath,
+          fileDataBase64: null,
+          mimeType: postCheck.normalizedMime,
+          fileSize: buffer.byteLength,
+          fileHash,
+          extractionStatus: "UPLOADED",
+        },
+      });
+
+      await db.knowledgeAuditLog.create({
+        data: {
+          sourceId,
+          userId: session.doctor.id,
+          action: "UPLOAD_DOCUMENT",
+          newValue: JSON.stringify({
+            versionNumber: nextVersionNumber,
+            fileName: file.name,
+            fileHash,
+            fileSize: buffer.byteLength,
+            duplicateOfSource: duplicateDoc?.source?.name || null,
+          }),
+        },
+      });
+
+      const job = await runKnowledgeDocumentIngestionJob({
         sourceId,
         versionId: version.id,
-        originalFileName: file.name,
-        storagePath: `private/knowledge/${source.slug}/v${nextVersionNumber}/${file.name}`,
-        fileDataBase64: buffer.toString("base64"),
-        mimeType: validation.normalizedMime,
-        fileSize: buffer.byteLength,
-        fileHash,
-        extractionStatus: "UPLOADED",
-      },
-    });
+        documentId: document.id,
+        buffer,
+        mimeType: postCheck.normalizedMime,
+        maxPages,
+        actorUserId: session.doctor.id,
+        preExtracted,
+      });
 
-    await db.knowledgeAuditLog.create({
-      data: {
-        sourceId,
-        userId: session.doctor.id,
-        action: "UPLOAD_DOCUMENT",
-        newValue: JSON.stringify({
+      promotedStoragePath = null; // Persisted successfully
+      createdVersionId = null;
+
+      throw {
+        __uploadSuccessResponse: NextResponse.json({
+          success: true,
+          sourceId,
+          versionId: version.id,
           versionNumber: nextVersionNumber,
-          fileName: file.name,
-          fileHash,
-          duplicateOfSource: duplicateDoc?.source?.name || null,
+          documentId: document.id,
+          job,
+          duplicateWarning: duplicateDoc
+            ? `Identical file hash already exists in source "${duplicateDoc.source.name}".`
+            : null,
         }),
-      },
+      };
     });
 
-    const job = await runKnowledgeDocumentIngestionJob({
-      sourceId,
-      versionId: version.id,
-      documentId: document.id,
-      buffer,
-      mimeType: validation.normalizedMime,
-      maxPages,
-      actorUserId: session.doctor.id,
-    });
-
-    return NextResponse.json({
-      success: true,
-      sourceId,
-      versionId: version.id,
-      versionNumber: nextVersionNumber,
-      documentId: document.id,
-      job,
-      duplicateWarning: duplicateDoc
-        ? `Identical file hash already exists in source "${duplicateDoc.source.name}".`
-        : null,
+    return errorJson({
+      code: "INTERNAL_UPLOAD_ERROR",
+      error: "Upload failed due to a server-side error.",
+      stage: "PROCESSING",
+      status: 500,
+      retryable: true,
     });
   } catch (err: any) {
-    const msg = err?.message || "";
-    const status = msg.startsWith("UNAUTHORIZED")
-      ? 401
-      : msg.startsWith("FORBIDDEN")
-      ? 403
-      : 500;
-    if (status === 500) {
-      console.error("[API /admin/knowledge-library/upload] Error:", msg);
+    if (err?.__uploadSuccessResponse) {
+      return err.__uploadSuccessResponse;
     }
-    return NextResponse.json(
-      { error: status === 500 ? "Document upload failed." : msg },
-      { status }
-    );
+
+    if (promotedStoragePath) {
+      await deletePersistentKnowledgeFile(promotedStoragePath);
+    }
+    if (createdVersionId) {
+      await db.knowledgeSourceVersion
+        .updateMany({
+          where: { id: createdVersionId, status: { in: ["UPLOADED", "PROCESSING"] } },
+          data: { status: "FAILED" },
+        })
+        .catch(() => {});
+    }
+
+    if (err instanceof KnowledgeUploadError) {
+      console.error("[API /admin/knowledge-library/upload] Controlled Error:", {
+        code: err.code,
+        stage: err.stage,
+        status: err.httpStatus,
+      });
+      return errorJson({
+        code: err.code,
+        error: err.message,
+        stage: err.stage,
+        status: err.httpStatus,
+        retryable: err.retryable,
+      });
+    }
+
+    const msg = String(err?.message || "");
+    if (msg.startsWith("UNAUTHORIZED") || msg.startsWith("FORBIDDEN")) {
+      return errorJson({
+        code: "AUTHORIZATION_FAILED",
+        error: "You do not have permission to upload this document.",
+        stage: "AUTHORIZATION",
+        status: msg.startsWith("UNAUTHORIZED") ? 401 : 403,
+        retryable: false,
+      });
+    }
+
+    console.error("[API /admin/knowledge-library/upload] Unexpected Error:", msg);
+    return errorJson({
+      code: "INTERNAL_UPLOAD_ERROR",
+      error: "Upload failed due to a server-side error.",
+      stage: "PROCESSING",
+      status: 500,
+      retryable: true,
+    });
+  } finally {
+    await cleanupTempFile(tempFilePath);
   }
 }

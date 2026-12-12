@@ -1,11 +1,25 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 import { slugifyKnowledgeText } from "./knowledge-library-migration";
+import {
+  DEFAULT_MAX_PAGE_COUNT,
+  DEFAULT_MAX_UPLOAD_BYTES,
+  MAX_KNOWLEDGE_UPLOAD_BYTES,
+  MAX_KNOWLEDGE_UPLOAD_MB,
+  PDF_EXTRACTION_TIMEOUT_MS,
+  SUPPORTED_SOURCE_TYPES,
+  type KnowledgeUploadErrorCode,
+} from "./knowledge-constants";
+import { KnowledgeUploadError } from "./knowledge-storage";
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
-export const DEFAULT_MAX_PAGE_COUNT = 500;
-
-export { SUPPORTED_SOURCE_TYPES } from "./knowledge-constants";
+export {
+  DEFAULT_MAX_PAGE_COUNT,
+  DEFAULT_MAX_UPLOAD_BYTES,
+  MAX_KNOWLEDGE_UPLOAD_BYTES,
+  MAX_KNOWLEDGE_UPLOAD_MB,
+  PDF_EXTRACTION_TIMEOUT_MS,
+  SUPPORTED_SOURCE_TYPES,
+};
 
 export const ALLOWED_INGESTION_MIMES = new Set([
   "application/pdf",
@@ -13,43 +27,142 @@ export const ALLOWED_INGESTION_MIMES = new Set([
   "text/plain",
 ]);
 
+const EXTENSION_TO_MIME: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".txt": "text/plain",
+};
+
 export function validateKnowledgeUploadFile(
   fileName: string,
   mimeType: string,
   byteLength: number,
   maxBytes = DEFAULT_MAX_UPLOAD_BYTES
-): { valid: true; normalizedMime: string } | { valid: false; error: string } {
-  const lowerName = fileName.toLowerCase();
-  let normalizedMime = mimeType.trim().toLowerCase();
+):
+  | { valid: true; normalizedMime: string; extension: string }
+  | { valid: false; error: string; code: KnowledgeUploadErrorCode } {
+  const lowerName = (fileName || "").trim().toLowerCase();
+  const extMatch = /\.[a-z0-9]+$/i.exec(lowerName);
+  const ext = extMatch ? extMatch[0].toLowerCase() : "";
+  const expectedMimeForExt = EXTENSION_TO_MIME[ext];
 
-  if (!normalizedMime || normalizedMime === "application/octet-stream") {
-    if (lowerName.endsWith(".pdf")) normalizedMime = "application/pdf";
-    else if (lowerName.endsWith(".docx"))
-      normalizedMime =
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    else if (lowerName.endsWith(".txt")) normalizedMime = "text/plain";
-  }
-
-  if (!ALLOWED_INGESTION_MIMES.has(normalizedMime)) {
+  if (!expectedMimeForExt) {
     return {
       valid: false,
-      error: "Unsupported file format. Please upload a PDF, DOCX, or TXT file.",
+      code: "INVALID_FILE_TYPE",
+      error: "Only supported PDF, DOCX and TXT documents are allowed.",
+    };
+  }
+
+  let normalizedMime = (mimeType || "").trim().toLowerCase();
+  if (!normalizedMime || normalizedMime === "application/octet-stream") {
+    normalizedMime = expectedMimeForExt;
+  }
+
+  if (!ALLOWED_INGESTION_MIMES.has(normalizedMime) || normalizedMime !== expectedMimeForExt) {
+    return {
+      valid: false,
+      code: "INVALID_FILE_TYPE",
+      error: "Only supported PDF, DOCX and TXT documents are allowed.",
     };
   }
 
   if (!Number.isFinite(byteLength) || byteLength <= 0) {
-    return { valid: false, error: "Uploaded file is empty." };
+    return {
+      valid: false,
+      code: "EMPTY_FILE",
+      error: "Uploaded file is empty.",
+    };
   }
 
   if (byteLength > maxBytes) {
     const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
     return {
       valid: false,
-      error: `File size exceeds the ${maxMb} MB limit.`,
+      code: "FILE_TOO_LARGE",
+      error: `File exceeds the maximum allowed size of ${maxMb} MB.`,
     };
   }
 
-  return { valid: true, normalizedMime };
+  return { valid: true, normalizedMime, extension: ext };
+}
+
+export function validateKnowledgeFileMagicBytes(
+  buffer: Buffer,
+  normalizedMime: string
+): { valid: true } | { valid: false; error: string; code: KnowledgeUploadErrorCode } {
+  if (!buffer || buffer.byteLength === 0) {
+    return {
+      valid: false,
+      code: "EMPTY_FILE",
+      error: "Uploaded file is empty.",
+    };
+  }
+
+  if (normalizedMime === "application/pdf") {
+    const hasPdfHeader =
+      buffer.byteLength >= 5 &&
+      buffer[0] === 0x25 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x44 &&
+      buffer[3] === 0x46 &&
+      buffer[4] === 0x2d;
+    if (!hasPdfHeader) {
+      return {
+        valid: false,
+        code: "INVALID_FILE_TYPE",
+        error: "Invalid PDF signature. Only valid PDF, DOCX and TXT documents are allowed.",
+      };
+    }
+    return { valid: true };
+  }
+
+  if (
+    normalizedMime ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    const hasZipHeader =
+      buffer.byteLength >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      buffer[2] === 0x03 &&
+      buffer[3] === 0x04;
+    if (!hasZipHeader) {
+      return {
+        valid: false,
+        code: "INVALID_FILE_TYPE",
+        error: "Invalid DOCX signature. Only valid PDF, DOCX and TXT documents are allowed.",
+      };
+    }
+    return { valid: true };
+  }
+
+  if (normalizedMime === "text/plain") {
+    const sample = buffer.subarray(0, Math.min(buffer.byteLength, 8192));
+    if (sample.includes(0x00)) {
+      return {
+        valid: false,
+        code: "INVALID_FILE_TYPE",
+        error: "Binary content is not allowed in TXT documents.",
+      };
+    }
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(sample);
+    } catch {
+      return {
+        valid: false,
+        code: "INVALID_FILE_TYPE",
+        error: "TXT document must be valid UTF-8 text.",
+      };
+    }
+    return { valid: true };
+  }
+
+  return {
+    valid: false,
+    code: "INVALID_FILE_TYPE",
+    error: "Only supported PDF, DOCX and TXT documents are allowed.",
+  };
 }
 
 export function computeFileSha256(buffer: Buffer): string {
@@ -63,26 +176,71 @@ export interface ExtractedPageContent {
   errorMessage?: string;
 }
 
+async function withBoundedTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new KnowledgeUploadError({
+              code: "PDF_TIMEOUT",
+              message: "Document processing took too long.",
+              stage: "EXTRACTION",
+              httpStatus: 504,
+              retryable: true,
+            })
+          );
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function extractDocumentPages(
   buffer: Buffer,
   mimeType: string,
-  maxPages = DEFAULT_MAX_PAGE_COUNT
+  maxPages = DEFAULT_MAX_PAGE_COUNT,
+  options?: { timeoutMs?: number }
 ): Promise<{ pages: ExtractedPageContent[]; totalPages: number }> {
+  const timeoutMs = options?.timeoutMs ?? PDF_EXTRACTION_TIMEOUT_MS;
+
   if (mimeType === "application/pdf") {
     const pdfParseMod = await import("pdf-parse");
     const pdfParse = (pdfParseMod as any).default || pdfParseMod;
     const pageTexts: string[] = [];
 
-    const data = await pdfParse(buffer, {
-      max: maxPages,
-      pagerender: async (pageData: any) => {
-        const textContent = await pageData.getTextContent();
-        const strings = (textContent.items || []).map((item: any) => item.str || "");
-        const joined = strings.join(" ").replace(/\s+/g, " ").trim();
-        pageTexts.push(joined);
-        return joined;
-      },
-    });
+    let data: any;
+    try {
+      data = await withBoundedTimeout(
+        pdfParse(buffer, {
+          max: maxPages,
+          pagerender: async (pageData: any) => {
+            const textContent = await pageData.getTextContent();
+            const strings = (textContent.items || []).map((item: any) => item.str || "");
+            const joined = strings.join(" ").replace(/\s+/g, " ").trim();
+            pageTexts.push(joined);
+            return joined;
+          },
+        }),
+        timeoutMs
+      );
+    } catch (err: any) {
+      if (err instanceof KnowledgeUploadError) throw err;
+      throw new KnowledgeUploadError({
+        code: "PDF_EXTRACTION_FAILED",
+        message: "The PDF could not be processed. Please verify the document.",
+        stage: "EXTRACTION",
+        httpStatus: 422,
+        retryable: false,
+      });
+    }
 
     const totalPages = Math.max(pageTexts.length, Number(data?.numpages || 0));
     const pages: ExtractedPageContent[] = [];
@@ -107,8 +265,23 @@ export async function extractDocumentPages(
     mimeType ===
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ) {
-    const mammoth = await import("mammoth");
-    const result = await mammoth.extractRawText({ buffer });
+    let result: any;
+    try {
+      const mammoth = await import("mammoth");
+      result = await withBoundedTimeout(
+        mammoth.extractRawText({ buffer }),
+        timeoutMs
+      );
+    } catch (err: any) {
+      if (err instanceof KnowledgeUploadError) throw err;
+      throw new KnowledgeUploadError({
+        code: "PDF_EXTRACTION_FAILED",
+        message: "The DOCX document could not be processed. Please verify the file.",
+        stage: "EXTRACTION",
+        httpStatus: 422,
+        retryable: false,
+      });
+    }
     const raw = (result.value || "").replace(/\r\n/g, "\n").trim();
     const chunks = splitTextIntoPages(raw, maxPages);
     return {
@@ -344,9 +517,25 @@ export async function runKnowledgeDocumentIngestionJob(params: {
   mimeType: string;
   maxPages?: number;
   actorUserId: string;
+  preExtracted?: { pages: ExtractedPageContent[]; totalPages: number };
 }) {
-  const { sourceId, versionId, documentId, buffer, mimeType, maxPages, actorUserId } =
-    params;
+  const {
+    sourceId,
+    versionId,
+    documentId,
+    buffer,
+    mimeType,
+    maxPages,
+    actorUserId,
+    preExtracted,
+  } = params;
+
+  const existingSource = await db.knowledgeSource.findUnique({
+    where: { id: sourceId },
+    select: { status: true, activeVersionId: true },
+  });
+  const preservePublishedSource =
+    existingSource?.status === "PUBLISHED" || Boolean(existingSource?.activeVersionId);
 
   const job = await db.knowledgeImportJob.create({
     data: {
@@ -359,20 +548,24 @@ export async function runKnowledgeDocumentIngestionJob(params: {
   });
 
   try {
-    await db.knowledgeSource.update({
-      where: { id: sourceId },
-      data: { status: "PROCESSING" },
-    });
+    if (!preservePublishedSource) {
+      await db.knowledgeSource.update({
+        where: { id: sourceId },
+        data: { status: "PROCESSING" },
+      });
+    }
     await db.knowledgeSourceVersion.update({
       where: { id: versionId },
       data: { status: "PROCESSING" },
     });
 
-    const { pages, totalPages } = await extractDocumentPages(
-      buffer,
-      mimeType,
-      maxPages ?? DEFAULT_MAX_PAGE_COUNT
-    );
+    const { pages, totalPages } =
+      preExtracted ??
+      (await extractDocumentPages(
+        buffer,
+        mimeType,
+        maxPages ?? DEFAULT_MAX_PAGE_COUNT
+      ));
 
     await db.knowledgeDocument.update({
       where: { id: documentId },
@@ -551,10 +744,12 @@ export async function runKnowledgeDocumentIngestionJob(params: {
       where: { id: versionId },
       data: { status: finalStatus },
     });
-    await db.knowledgeSource.update({
-      where: { id: sourceId },
-      data: { status: finalStatus },
-    });
+    if (!preservePublishedSource) {
+      await db.knowledgeSource.update({
+        where: { id: sourceId },
+        data: { status: finalStatus },
+      });
+    }
     const completedJob = await db.knowledgeImportJob.update({
       where: { id: job.id },
       data: {
@@ -627,10 +822,12 @@ export async function runKnowledgeDocumentIngestionJob(params: {
       where: { id: versionId },
       data: { status: "FAILED" },
     });
-    await db.knowledgeSource.update({
-      where: { id: sourceId },
-      data: { status: "FAILED" },
-    });
+    if (!preservePublishedSource) {
+      await db.knowledgeSource.update({
+        where: { id: sourceId },
+        data: { status: "FAILED" },
+      });
+    }
     await db.knowledgeImportJob.update({
       where: { id: job.id },
       data: {
