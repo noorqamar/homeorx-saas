@@ -827,7 +827,7 @@ export function extractClinicalModalities(symptomText: string): ExtractedModalit
 }
 
 const POTENCY_REGEX =
-  /\b(CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6)\b/i;
+  /\b((?:CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6)(?:\s+(?:or|\/)\s+(?:CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6))?)\b/i;
 
 function parseRemedyToken(
   token: string,
@@ -897,7 +897,7 @@ function stripLeadingOcrBullet(symptomCol: string): string {
   // Only strip single-token OCR bullet artifacts at the VERY START of the symptom column.
   // Never strip Q/X/potency tokens inside remedy/potency columns.
   return symptomCol
-    .replace(/^(?:[Q%wx@zxtx•■□◆◇]|(?:oo|00|zx|tx|wx))\s+(?=[A-Z])/i, "")
+    .replace(/^(?:[Q%wx@zxtx•■□☆○◆◇]|(?:oo|00|zx|tx|wx))\s+(?=[A-Z])/i, "")
     .replace(/^Ist\s+Stage\s+tx\s+/i, "1st Stage: ")
     .trim();
 }
@@ -970,9 +970,9 @@ export function parseKnowledgePageEntries(
       if (/^(?:Symptoms|Remedy|Frequency|And Doses)$/i.test(remedyJoined)) return;
 
       const remedyCombined = doseJoined ? `${remedyJoined} ${doseJoined}` : remedyJoined;
-      // Split multiple remedies separated by comma or "or" while preserving potencies like "200" or "Q"
+      // Split multiple remedies separated by comma or "or <RemedyName>", while preserving potency ranges like "Bryonia 30 or 200"
       const remedyTokens = remedyJoined
-        .split(/\s*,\s*|\s+\bor\b\s+/i)
+        .split(/\s*,\s*|\s+\bor\b\s+(?=[A-Z][a-z]{2,})/)
         .map((t) => t.trim())
         .filter((t) => t.length >= 2);
 

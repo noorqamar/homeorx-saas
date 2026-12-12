@@ -80,6 +80,27 @@ async function run() {
   assert.ok(e2.remedies[0].frequency?.includes("4 hourly"));
   console.log("✅ TEST 3-7: 3-column parsing, OCR bullet safeguard, Q potency & modalities verified");
 
+  // 7b. Exact user screenshot format: ABDOMINAL PAIN -> Bryonia 30 or 200 -> 2 hourly (3)
+  const abdominalPage = [
+    "ABDOMINAL PAIN",
+    "(See Colic Also)",
+    "Symptoms\tRemedy\tFrequency And Doses",
+    "☆ Violent pains; better hard pressure;\tColocynth. 30\t3 hourly",
+    "umbilical region",
+    "□ Food lies like a stone in the stomach; stools\tBryonia 30 or 200\t2 hourly (3)",
+    "hard, constipated; desire to lie quietly",
+  ].join("\n");
+  const parsedAbd = parseKnowledgePageEntries(abdominalPage, 10, "General Reference");
+  assert.equal(parsedAbd.lastCategory, "Abdominal Pain");
+  assert.equal(parsedAbd.entries.length, 2);
+  assert.equal(parsedAbd.entries[0].remedies[0].remedyName, "Colocynth");
+  assert.equal(parsedAbd.entries[0].remedies[0].potency, "30");
+  assert.equal(parsedAbd.entries[0].remedies[0].frequency, "3 hourly");
+  assert.equal(parsedAbd.entries[1].remedies[0].remedyName, "Bryonia");
+  assert.equal(parsedAbd.entries[1].remedies[0].potency, "30 OR 200");
+  assert.equal(parsedAbd.entries[1].remedies[0].frequency, "2 hourly (3)");
+  console.log("✅ TEST 7b: ABDOMINAL PAIN + Bryonia 30 or 200 + 2 hourly (3) verified");
+
   // 8. Standalone modality extraction
   const mods = extractClinicalModalities(
     "Throat pain worse cold air and at 3 a.m.; better warm water; accompanied by dry cough."
