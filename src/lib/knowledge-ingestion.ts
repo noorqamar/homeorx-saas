@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { db } from "./db";
 import { slugifyKnowledgeText } from "./knowledge-library-migration";
 import {
@@ -203,87 +206,143 @@ async function withBoundedTimeout<T>(
   }
 }
 
-function ensurePdfJsPolyfills() {
-  const g = globalThis as any;
-  if (typeof g.DOMMatrix === "undefined") {
-    g.DOMMatrix = class DOMMatrixPolyfill {
-      a = 1;
-      b = 0;
-      c = 0;
-      d = 1;
-      e = 0;
-      f = 0;
-      is2D = true;
-      isIdentity = true;
-      constructor(init?: number[] | string) {
-        if (Array.isArray(init) && init.length >= 6) {
-          [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+export function ensurePdfJsPolyfills() {
+  const applyTo = (target: any) => {
+    if (!target) return;
+    if (typeof target.DOMMatrix === "undefined") {
+      class DOMMatrixPolyfill {
+        a = 1;
+        b = 0;
+        c = 0;
+        d = 1;
+        e = 0;
+        f = 0;
+        is2D = true;
+        isIdentity = true;
+        constructor(init?: any) {
+          if (Array.isArray(init) && init.length >= 6) {
+            [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+          } else if (init && typeof init === "object") {
+            this.a = Number(init.a ?? 1);
+            this.b = Number(init.b ?? 0);
+            this.c = Number(init.c ?? 0);
+            this.d = Number(init.d ?? 1);
+            this.e = Number(init.e ?? 0);
+            this.f = Number(init.f ?? 0);
+          }
           this.isIdentity =
             this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0;
         }
+        static fromMatrix(other?: any) {
+          return new DOMMatrixPolyfill(other);
+        }
+        static fromFloat32Array(arr: Float32Array) {
+          return new DOMMatrixPolyfill(Array.from(arr));
+        }
+        static fromFloat64Array(arr: Float64Array) {
+          return new DOMMatrixPolyfill(Array.from(arr));
+        }
+        multiply(other: any) {
+          const m = other || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+          return new DOMMatrixPolyfill([
+            this.a * m.a + this.c * m.b,
+            this.b * m.a + this.d * m.b,
+            this.a * m.c + this.c * m.d,
+            this.b * m.c + this.d * m.d,
+            this.a * m.e + this.c * m.f + this.e,
+            this.b * m.e + this.d * m.f + this.f,
+          ]);
+        }
+        multiplySelf(other: any) {
+          const next = this.multiply(other);
+          this.a = next.a; this.b = next.b; this.c = next.c; this.d = next.d; this.e = next.e; this.f = next.f;
+          return this;
+        }
+        translate(tx = 0, ty = 0) {
+          return this.multiply({ a: 1, b: 0, c: 0, d: 1, e: tx, f: ty });
+        }
+        translateSelf(tx = 0, ty = 0) {
+          return this.multiplySelf({ a: 1, b: 0, c: 0, d: 1, e: tx, f: ty });
+        }
+        scale(sx = 1, sy = sx) {
+          return this.multiply({ a: sx, b: 0, c: 0, d: sy, e: 0, f: 0 });
+        }
+        scaleSelf(sx = 1, sy = sx) {
+          return this.multiplySelf({ a: sx, b: 0, c: 0, d: sy, e: 0, f: 0 });
+        }
+        invertSelf() {
+          const det = this.a * this.d - this.b * this.c;
+          if (!det) return this;
+          const a = this.d / det;
+          const b = -this.b / det;
+          const c = -this.c / det;
+          const d = this.a / det;
+          const e = (this.c * this.f - this.d * this.e) / det;
+          const f = (this.b * this.e - this.a * this.f) / det;
+          this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f;
+          return this;
+        }
       }
-      multiply(other: any) {
-        const m = other || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-        return new DOMMatrixPolyfill([
-          this.a * m.a + this.c * m.b,
-          this.b * m.a + this.d * m.b,
-          this.a * m.c + this.c * m.d,
-          this.b * m.c + this.d * m.d,
-          this.a * m.e + this.c * m.f + this.e,
-          this.b * m.e + this.d * m.f + this.f,
-        ]);
-      }
-      translate(tx = 0, ty = 0) {
-        return new DOMMatrixPolyfill([this.a, this.b, this.c, this.d, this.e + tx, this.f + ty]);
-      }
-      scale(sx = 1, sy = sx) {
-        return new DOMMatrixPolyfill([this.a * sx, this.b * sx, this.c * sy, this.d * sy, this.e, this.f]);
-      }
-      invertSelf() {
-        const det = this.a * this.d - this.b * this.c;
-        if (!det) return this;
-        const a = this.d / det;
-        const b = -this.b / det;
-        const c = -this.c / det;
-        const d = this.a / det;
-        const e = (this.c * this.f - this.d * this.e) / det;
-        const f = (this.b * this.e - this.a * this.f) / det;
-        this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f;
-        return this;
-      }
-    };
+      target.DOMMatrix = DOMMatrixPolyfill;
+    }
+    if (typeof target.ImageData === "undefined") {
+      target.ImageData = class ImageDataPolyfill {
+        data: Uint8ClampedArray;
+        width: number;
+        height: number;
+        constructor(width: number, height: number) {
+          this.width = width;
+          this.height = height;
+          this.data = new Uint8ClampedArray(width * height * 4);
+        }
+      };
+    }
+    if (typeof target.Path2D === "undefined") {
+      target.Path2D = class Path2DPolyfill {
+        addPath() {}
+        closePath() {}
+        moveTo() {}
+        lineTo() {}
+        bezierCurveTo() {}
+        quadraticCurveTo() {}
+        arc() {}
+        rect() {}
+      };
+    }
+  };
+  applyTo(globalThis);
+  if (typeof global !== "undefined" && global !== globalThis) {
+    applyTo(global);
   }
-  if (typeof g.ImageData === "undefined") {
-    g.ImageData = class ImageDataPolyfill {
-      data: Uint8ClampedArray;
-      width: number;
-      height: number;
-      constructor(width: number, height: number) {
-        this.width = width;
-        this.height = height;
-        this.data = new Uint8ClampedArray(width * height * 4);
+}
+
+export function resolvePdfWorkerHref(simulateMissing = false): string {
+  if (!simulateMissing) {
+    const candidates = [
+      path.join(process.cwd(), "node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs"),
+      path.join(process.cwd(), "node_modules/pdf-parse/dist/pdf-parse/esm/pdf.worker.mjs"),
+      path.join(process.cwd(), "node_modules/pdf-parse/node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"),
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        return pathToFileURL(candidate).href;
       }
-    };
+    }
   }
-  if (typeof g.Path2D === "undefined") {
-    g.Path2D = class Path2DPolyfill {
-      addPath() {}
-      closePath() {}
-      moveTo() {}
-      lineTo() {}
-      bezierCurveTo() {}
-      quadraticCurveTo() {}
-      arc() {}
-      rect() {}
-    };
-  }
+  throw new KnowledgeUploadError({
+    code: "PDF_WORKER_MISSING",
+    message: "PDF processing worker is unavailable on the server.",
+    stage: "EXTRACTION",
+    httpStatus: 500,
+    retryable: true,
+  });
 }
 
 export async function extractDocumentPages(
   buffer: Buffer,
   mimeType: string,
   maxPages = DEFAULT_MAX_PAGE_COUNT,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; simulateWorkerMissing?: boolean }
 ): Promise<{ pages: ExtractedPageContent[]; totalPages: number }> {
   const timeoutMs = options?.timeoutMs ?? PDF_EXTRACTION_TIMEOUT_MS;
 
@@ -292,10 +351,15 @@ export async function extractDocumentPages(
     let res: any = null;
     try {
       ensurePdfJsPolyfills();
+      const workerHref = resolvePdfWorkerHref(Boolean(options?.simulateWorkerMissing));
+
       const pdfParseMod = await import("pdf-parse");
       const PDFParseCtor = (pdfParseMod as any).PDFParse || (pdfParseMod as any).default?.PDFParse;
 
       if (typeof PDFParseCtor === "function") {
+        if (typeof PDFParseCtor.setWorker === "function") {
+          PDFParseCtor.setWorker(workerHref);
+        }
         parser = new PDFParseCtor({ data: new Uint8Array(buffer) });
         res = await withBoundedTimeout(
           parser.getText({ first: 1, last: maxPages }),
@@ -330,16 +394,46 @@ export async function extractDocumentPages(
       const errName = String(err?.name || "");
       const errMsg = String(err?.message || "");
       console.error("[KnowledgeIngestion] PDF extraction failed:", errName, errMsg);
-      const isInvalidPdf =
-        errName === "InvalidPDFException" ||
-        errName === "FormatError" ||
-        errName === "PasswordException" ||
-        /invalid pdf|password|encrypted|corrupt/i.test(errMsg);
+
+      if (errName === "PasswordException" || /password|encrypted/i.test(errMsg)) {
+        throw new KnowledgeUploadError({
+          code: "ENCRYPTED_PDF",
+          message: "The PDF is password-protected or encrypted. Please upload an unlocked PDF.",
+          stage: "EXTRACTION",
+          httpStatus: 422,
+          retryable: false,
+        });
+      }
+      if (errName === "InvalidPDFException" || errName === "FormatError" || /invalid pdf|corrupt/i.test(errMsg)) {
+        throw new KnowledgeUploadError({
+          code: "INVALID_PDF",
+          message: "The PDF file appears invalid or corrupted. Please verify the document.",
+          stage: "EXTRACTION",
+          httpStatus: 422,
+          retryable: false,
+        });
+      }
+      if (/worker/i.test(errMsg)) {
+        throw new KnowledgeUploadError({
+          code: "PDF_WORKER_MISSING",
+          message: "PDF processing worker failed to initialize on the server.",
+          stage: "EXTRACTION",
+          httpStatus: 500,
+          retryable: true,
+        });
+      }
+      if (errName === "ReferenceError" || /DOMMatrix|ImageData|Path2D/i.test(errMsg)) {
+        throw new KnowledgeUploadError({
+          code: "PDF_RUNTIME_ERROR",
+          message: "PDF runtime initialization error occurred on the server.",
+          stage: "EXTRACTION",
+          httpStatus: 500,
+          retryable: true,
+        });
+      }
       throw new KnowledgeUploadError({
-        code: isInvalidPdf ? "INVALID_PDF" : "PDF_EXTRACTION_FAILED",
-        message: isInvalidPdf
-          ? "The PDF file is invalid, corrupted, or password-protected."
-          : "The PDF could not be processed. Please verify the document.",
+        code: "PDF_TEXT_EXTRACTION_FAILED",
+        message: "The PDF text could not be extracted. Please verify the document.",
         stage: "EXTRACTION",
         httpStatus: 422,
         retryable: false,

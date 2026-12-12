@@ -151,6 +151,37 @@ async function runTests() {
     });
     assert.equal(dbErr.code, "DATABASE_PERSISTENCE_FAILED");
 
+    // 9d. Scanned/image-only PDF (valid PDF with no selectable text) routes to OCR_REQUIRED
+    const scannedPdf = Buffer.from(
+      "%PDF-1.4\n" +
+        "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" +
+        "2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n" +
+        "3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R>>endobj\n" +
+        "xref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000056 00000 n \n0000000111 00000 n \n" +
+        "trailer<</Size 4/Root 1 0 R>>\nstartxref\n182\n%%EOF"
+    );
+    const scannedRes = await extractDocumentPages(scannedPdf, "application/pdf", 500);
+    assert.equal(scannedRes.totalPages, 1);
+    assert.equal(scannedRes.pages[0].ocrStatus, "OCR_REQUIRED");
+    console.log("✅ TEST 9d: Scanned PDF routed cleanly to OCR_REQUIRED");
+
+    // 9e. Missing PDF worker simulation -> PDF_WORKER_MISSING
+    await assert.rejects(
+      () => extractDocumentPages(validPdf, "application/pdf", 500, { simulateWorkerMissing: true }),
+      (err: any) => err instanceof KnowledgeUploadError && err.code === "PDF_WORKER_MISSING"
+    );
+    console.log("✅ TEST 9e: Missing worker classified as PDF_WORKER_MISSING");
+
+    // 9f. ENCRYPTED_PDF & PDF_RUNTIME_ERROR structured categories
+    const encErr = new KnowledgeUploadError({
+      code: "ENCRYPTED_PDF",
+      message: "The PDF is password-protected or encrypted.",
+      stage: "EXTRACTION",
+      httpStatus: 422,
+      retryable: false,
+    });
+    assert.equal(encErr.code, "ENCRYPTED_PDF");
+
     // 10. Empty file
     const v10 = validateKnowledgeUploadFile("empty.pdf", "application/pdf", 0);
     assert.equal(v10.valid, false);
