@@ -13,7 +13,7 @@ import {
   SUPPORTED_SOURCE_TYPES,
   type KnowledgeUploadErrorCode,
 } from "./knowledge-constants";
-import { KnowledgeUploadError } from "./knowledge-storage";
+import { KnowledgeUploadError, readKnowledgeDocumentBytes } from "./knowledge-storage";
 
 export {
   DEFAULT_MAX_PAGE_COUNT,
@@ -525,7 +525,14 @@ export async function extractDocumentPages(
 
     for (let i = 0; i < totalPages; i++) {
       const pageObj = sortedPages[i];
-      const text = String(pageObj?.text || "").replace(/\s+/g, " ").trim();
+      // Preserve newlines and tabs so multi-column tables and row boundaries stay intact
+      const text = String(pageObj?.text || "")
+        .replace(/\r\n/g, "\n")
+        .split("\n")
+        .map((line) => line.replace(/[^\S\t\n]+/g, " ").replace(/\t+/g, "\t").trim())
+        .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0))
+        .join("\n")
+        .trim();
       const isScanned = text.length < 15;
       pages.push({
         pageNumber: i + 1,
@@ -646,6 +653,179 @@ export interface ParsedKnowledgeEntry {
   remedies: ParsedKnowledgeRemedy[];
 }
 
+export type PageQualityCategory =
+  | "COVER_OR_NOISE"
+  | "TABLE_OF_CONTENTS"
+  | "DUPLICATE_CONTENT"
+  | "CLINICAL_CONTENT"
+  | "LOW_QUALITY_EXTRACTION"
+  | "OCR_REQUIRED"
+  | "MANUAL_REVIEW_REQUIRED";
+
+export type CandidateMatchClassification =
+  | "EXACT_EXISTING_MATCH"
+  | "POSSIBLE_VARIANT"
+  | "NEW_CANDIDATE"
+  | "INSUFFICIENT_EVIDENCE"
+  | "REJECTED_EXTRACTION";
+
+export interface PageClassificationResult {
+  category: PageQualityCategory;
+  reason: string;
+  normalizedHash: string;
+  shouldExtractClinical: boolean;
+}
+
+export function classifyKnowledgePage(
+  pageNumber: number,
+  rawText: string,
+  seenHashes?: Set<string>
+): PageClassificationResult {
+  const trimmed = (rawText || "").trim();
+  const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
+  const normalizedHash = crypto.createHash("sha1").update(normalized).digest("hex");
+
+  if (trimmed.length < 15) {
+    return {
+      category: "OCR_REQUIRED",
+      reason: "Minimal or no selectable text detected; requires OCR.",
+      normalizedHash,
+      shouldExtractClinical: false,
+    };
+  }
+
+  if (seenHashes && normalized.length > 20) {
+    if (seenHashes.has(normalizedHash)) {
+      return {
+        category: "DUPLICATE_CONTENT",
+        reason: "Exact duplicate of an earlier page's extracted text.",
+        normalizedHash,
+        shouldExtractClinical: false,
+      };
+    }
+    seenHashes.add(normalizedHash);
+  }
+
+  if (/^\s*\+?\s*CONTENTS\s*\+?/im.test(trimmed)) {
+    return {
+      category: "TABLE_OF_CONTENTS",
+      reason: "Table of contents page.",
+      normalizedHash,
+      shouldExtractClinical: false,
+    };
+  }
+
+  // Page 4-style TOC continuation: mostly uppercase index lines with few lowercase sentences
+  const lines = trimmed.split("\n").map((l) => l.trim()).filter(Boolean);
+  const tocLines = lines.filter(
+    (l) => /^[A-Z][A-Z\s,'()-]{3,}(\s+\d+(,\s*\d+)*)?$/.test(l) && !/SYMPTOMS|REMEDY|FREQUENCY/i.test(l)
+  );
+  if (pageNumber <= 5 && tocLines.length >= 4 && !/Symptoms\s+Remedy/i.test(trimmed)) {
+    return {
+      category: "TABLE_OF_CONTENTS",
+      reason: "Table of contents continuation.",
+      normalizedHash,
+      shouldExtractClinical: false,
+    };
+  }
+
+  if (pageNumber === 1 && (trimmed.length < 120 || !/Symptoms\s+Remedy/i.test(trimmed))) {
+    return {
+      category: "COVER_OR_NOISE",
+      reason: "Title/cover page with OCR noise; excluded from clinical extraction.",
+      normalizedHash,
+      shouldExtractClinical: false,
+    };
+  }
+
+  if (trimmed.length < 50) {
+    return {
+      category: "LOW_QUALITY_EXTRACTION",
+      reason: "Extracted text too short for reliable clinical structuring.",
+      normalizedHash,
+      shouldExtractClinical: false,
+    };
+  }
+
+  return {
+    category: "CLINICAL_CONTENT",
+    reason: "Valid clinical content page.",
+    normalizedHash,
+    shouldExtractClinical: true,
+  };
+}
+
+export interface ExtractedModalities {
+  aggravatingFactors: string[];
+  relievingFactors: string[];
+  timeModalities: string[];
+  concomitants: string[];
+}
+
+const TIME_MODALITY_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\bearly morning\b/i, label: "Early morning" },
+  { pattern: /\bmorning\b/i, label: "Morning" },
+  { pattern: /\bforenoon\b/i, label: "Forenoon" },
+  { pattern: /\bnoon\b/i, label: "Noon" },
+  { pattern: /\bafternoon\b/i, label: "Afternoon" },
+  { pattern: /\bevening\b/i, label: "Evening" },
+  { pattern: /\bafter midnight\b/i, label: "After midnight" },
+  { pattern: /\bmidnight\b/i, label: "Midnight" },
+  { pattern: /\bnight\b/i, label: "Night" },
+  { pattern: /\b(\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?))\b/i, label: "$1" },
+];
+
+export function extractClinicalModalities(symptomText: string): ExtractedModalities {
+  const aggSet = new Set<string>();
+  const relSet = new Set<string>();
+  const timeSet = new Set<string>();
+  const concSet = new Set<string>();
+
+  const aggMatches = symptomText.matchAll(
+    /\b(?:worse|aggravated|agg\.?)\s+(?:by|from|in|during|after|on|at|when)?\s*([^.;]+)/gi
+  );
+  for (const m of aggMatches) {
+    const raw = m[1].trim();
+    for (const part of raw.split(/\s*,\s*|\s+\band\b\s+/i)) {
+      const cleaned = part.replace(/^(?:in|on|at|by|from|during|after|the)\s+/i, "").trim();
+      if (cleaned.length >= 3 && cleaned.length <= 60) aggSet.add(cleaned);
+    }
+  }
+
+  const relMatches = symptomText.matchAll(
+    /\b(?:better|relieved|ameliorated|amel\.?)\s+(?:by|from|in|during|after|on|at|when)?\s*([^.;]+)/gi
+  );
+  for (const m of relMatches) {
+    const raw = m[1].trim();
+    for (const part of raw.split(/\s*,\s*|\s+\band\b\s+/i)) {
+      const cleaned = part.replace(/^(?:in|on|at|by|from|during|after|the)\s+/i, "").trim();
+      if (cleaned.length >= 3 && cleaned.length <= 60) relSet.add(cleaned);
+    }
+  }
+
+  for (const { pattern, label } of TIME_MODALITY_PATTERNS) {
+    const m = symptomText.match(pattern);
+    if (m) {
+      timeSet.add(label === "$1" ? m[1] : label);
+    }
+  }
+
+  const concMatches = symptomText.matchAll(
+    /\b(?:associated with|accompanied by)\s+([^.;]+)/gi
+  );
+  for (const m of concMatches) {
+    const cleaned = m[1].trim();
+    if (cleaned.length >= 3 && cleaned.length <= 80) concSet.add(cleaned);
+  }
+
+  return {
+    aggravatingFactors: Array.from(aggSet),
+    relievingFactors: Array.from(relSet),
+    timeModalities: Array.from(timeSet),
+    concomitants: Array.from(concSet),
+  };
+}
+
 const POTENCY_REGEX =
   /\b(CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6)\b/i;
 
@@ -653,18 +833,21 @@ function parseRemedyToken(
   token: string,
   combinationGroup: number,
   sequence: number,
-  relationshipType: string
+  relationshipType: string,
+  explicitDoseNote?: string | null
 ): ParsedKnowledgeRemedy | null {
   const clean = token.trim();
   if (!clean || clean.length < 2) return null;
 
   // Extract parenthetical notes e.g. "(twice a day)" or "(1 dose)"
   const notesMatches = clean.match(/\(([^)]+)\)/g) || [];
-  const adminNote =
+  const parenNote =
     notesMatches
       .map((m) => m.slice(1, -1).trim())
       .filter((n) => !/^alternate$/i.test(n))
       .join("; ") || null;
+
+  const combinedNote = [parenNote, explicitDoseNote].filter(Boolean).join("; ") || null;
 
   const withoutParens = clean.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   const potMatch = withoutParens.match(POTENCY_REGEX);
@@ -687,36 +870,226 @@ function parseRemedyToken(
     combinationGroup,
     relationshipType,
     sequence,
-    administrationNotes: adminNote,
-    frequency: adminNote && /(hourly|daily|twice|morning|noon|evening|dose|week)/i.test(adminNote)
-      ? adminNote
-      : null,
-    duration: adminNote && /(days?|weeks?|months?)/i.test(adminNote) ? adminNote : null,
+    administrationNotes: combinedNote,
+    frequency:
+      combinedNote &&
+      /(hourly|daily|twice|thrice|morning|noon|evening|night|dose|week|drops)/i.test(combinedNote)
+        ? combinedNote
+        : null,
+    duration: combinedNote && /(days?|weeks?|months?)/i.test(combinedNote) ? combinedNote : null,
     needsManualReview: !potency,
     reviewNotes: !potency ? "Potency not explicitly detected during extraction" : null,
   };
 }
 
+function isRunningHeaderOrFooter(line: string): boolean {
+  const l = line.trim();
+  if (!l) return true;
+  if (/^\+?\s*Hom[a-z]{3,14}:\s*THE COMPLETE HANDBOOK\s*\+?$/i.test(l)) return true;
+  if (/^\+?\s*\d{1,3}\s*\+?$/.test(l)) return true;
+  if (/^Symptoms\s+Remedy(\s+Frequency)?$/i.test(l)) return true;
+  if (/^And\s+Doses$/i.test(l)) return true;
+  if (/^Frequency\s+And\s+Doses$/i.test(l)) return true;
+  return false;
+}
+
+function stripLeadingOcrBullet(symptomCol: string): string {
+  // Only strip single-token OCR bullet artifacts at the VERY START of the symptom column.
+  // Never strip Q/X/potency tokens inside remedy/potency columns.
+  return symptomCol
+    .replace(/^(?:[Q%wx@zxtx•■□◆◇]|(?:oo|00|zx|tx|wx))\s+(?=[A-Z])/i, "")
+    .replace(/^Ist\s+Stage\s+tx\s+/i, "1st Stage: ")
+    .trim();
+}
+
+export interface StructuredEntryReviewMetadata {
+  chiefComplaint: string;
+  aggravatingFactors: string[];
+  relievingFactors: string[];
+  timeModalities: string[];
+  concomitants: string[];
+  frequencyDose: string | null;
+  extractionMethod: "TABLE_3COL" | "LINE_SEPARATOR";
+  confidence: number;
+  existingMatchClassification: CandidateMatchClassification;
+  matchedRecordName: string | null;
+  warnings: string[];
+}
+
 /**
  * Extracts structured Symptom -> Remedy entries from raw page text.
- * Supports "Symptom - Remedy1 30, Remedy2 30 (alternate) or Remedy3 200" patterns
- * as well as "Symptom: Remedy" lines.
+ * Supports:
+ * 1) 3-column tab-separated tables ("Symptoms \t Remedy \t Frequency And Doses")
+ * 2) "Symptom - Remedy1 30, Remedy2 30" / "Symptom: Remedy" lines
  */
 export function parseKnowledgePageEntries(
   pageText: string,
   pageNumber: number,
-  initialCategory = "General Reference"
-): { entries: ParsedKnowledgeEntry[]; lastCategory: string } {
-  const lines = pageText
+  initialCategory = "General Reference",
+  options?: { skipPageClassification?: boolean }
+): { entries: ParsedKnowledgeEntry[]; lastCategory: string; pageCategory: PageQualityCategory } {
+  const classification = classifyKnowledgePage(pageNumber, pageText);
+  if (!options?.skipPageClassification && !classification.shouldExtractClinical) {
+    return { entries: [], lastCategory: initialCategory, pageCategory: classification.category };
+  }
+
+  const rawLines = pageText
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !/^\d+$/.test(l));
+    .filter((l) => l.length > 0 && !isRunningHeaderOrFooter(l));
 
   let currentCategory = initialCategory;
   const entries: ParsedKnowledgeEntry[] = [];
 
-  for (const line of lines) {
+  // Reconstruct multi-line 3-column table rows when tabs are present
+  const hasTabs = rawLines.some((l) => l.includes("\t"));
+
+  if (hasTabs) {
+    type BufferedRow = {
+      category: string;
+      symptomParts: string[];
+      remedyParts: string[];
+      doseParts: string[];
+      rawLines: string[];
+    };
+    let activeRow: BufferedRow | null = null;
+
+    const flushRow = (row: BufferedRow | null) => {
+      if (!row) return;
+      const symptomJoined = row.symptomParts
+        .join(" ")
+        .replace(/(\w)-\s+(\w)/g, "$1$2")
+        .replace(/\s+/g, " ")
+        .trim();
+      const symptomClean = stripLeadingOcrBullet(symptomJoined);
+      const remedyJoined = row.remedyParts.join(" ").replace(/\s+/g, " ").trim();
+      const doseJoined = row.doseParts.join(" ").replace(/\s+/g, " ").trim() || null;
+
+      if (!symptomClean || symptomClean.length < 4 || !remedyJoined) return;
+      if (/^(?:Symptoms|Remedy|Frequency|And Doses)$/i.test(remedyJoined)) return;
+
+      const remedyCombined = doseJoined ? `${remedyJoined} ${doseJoined}` : remedyJoined;
+      // Split multiple remedies separated by comma or "or" while preserving potencies like "200" or "Q"
+      const remedyTokens = remedyJoined
+        .split(/\s*,\s*|\s+\bor\b\s+/i)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2);
+
+      const remedies: ParsedKnowledgeRemedy[] = [];
+      remedyTokens.forEach((tok, idx) => {
+        const parsed = parseRemedyToken(
+          doseJoined && !POTENCY_REGEX.test(tok) ? `${tok} ${doseJoined}` : tok,
+          1,
+          idx + 1,
+          remedyTokens.length > 1 ? "alternative_choice" : "single",
+          doseJoined
+        );
+        if (parsed) remedies.push(parsed);
+      });
+
+      if (remedies.length === 0) return;
+
+      const modalities = extractClinicalModalities(symptomClean);
+      const warnings: string[] = [];
+      if (remedies.some((r) => r.needsManualReview)) {
+        warnings.push("Potency not explicitly detected on one or more remedies.");
+      }
+
+      const meta: StructuredEntryReviewMetadata = {
+        chiefComplaint: row.category,
+        aggravatingFactors: modalities.aggravatingFactors,
+        relievingFactors: modalities.relievingFactors,
+        timeModalities: modalities.timeModalities,
+        concomitants: modalities.concomitants,
+        frequencyDose: doseJoined,
+        extractionMethod: "TABLE_3COL",
+        confidence: warnings.length === 0 ? 0.92 : 0.78,
+        existingMatchClassification: "NEW_CANDIDATE",
+        matchedRecordName: null,
+        warnings,
+      };
+
+      entries.push({
+        categoryName: row.category,
+        subcategory: null,
+        symptom: symptomClean,
+        originalText: row.rawLines.join("\n"),
+        sourcePage: pageNumber,
+        needsManualReview: remedies.some((r) => r.needsManualReview),
+        reviewNotes: JSON.stringify(meta),
+        remedies,
+      });
+    };
+
+    for (const line of rawLines) {
+      const cols = line.split("\t").map((c) => c.trim()).filter(Boolean);
+      const firstCol = cols[0] || "";
+
+      // Detect ALL-CAPS Chief Complaint heading (no tabs or single column uppercase)
+      if (
+        cols.length === 1 &&
+        firstCol.length >= 3 &&
+        firstCol.length <= 65 &&
+        /^[A-Z][A-Z0-9\s/&,'()-]+$/.test(firstCol) &&
+        !/^(?:Q|X|MT)\b/.test(firstCol)
+      ) {
+        flushRow(activeRow);
+        activeRow = null;
+        const headingClean = firstCol.replace(/\s*\(See[^)]*\)/gi, "").trim();
+        if (headingClean.length >= 3) {
+          currentCategory = headingClean
+            .toLowerCase()
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+        }
+        continue;
+      }
+
+      const startsWithBullet = /^(?:[Q%wx@zxtx•■□◆◇]|(?:oo|00))\s+[A-Z]/i.test(firstCol);
+      const hasRemedyColumn = cols.length >= 2;
+
+      if (hasRemedyColumn || startsWithBullet) {
+        // If activeRow already has a remedy and this line ALSO has a remedy or bullet, flush activeRow
+        if (activeRow && (activeRow.remedyParts.length > 0 || startsWithBullet)) {
+          flushRow(activeRow);
+          activeRow = null;
+        }
+        if (!activeRow) {
+          activeRow = {
+            category: currentCategory,
+            symptomParts: [],
+            remedyParts: [],
+            doseParts: [],
+            rawLines: [],
+          };
+        }
+        activeRow.rawLines.push(line);
+        if (cols.length >= 3) {
+          activeRow.symptomParts.push(cols[0]);
+          activeRow.remedyParts.push(cols[1]);
+          activeRow.doseParts.push(cols.slice(2).join(" "));
+        } else if (cols.length === 2) {
+          // Could be [symptom, remedy+dose] OR [remedy, dose]
+          if (activeRow.symptomParts.length === 0) {
+            activeRow.symptomParts.push(cols[0]);
+            activeRow.remedyParts.push(cols[1]);
+          } else {
+            activeRow.symptomParts.push(cols[0]);
+            activeRow.remedyParts.push(cols[1]);
+          }
+        } else {
+          activeRow.symptomParts.push(firstCol);
+        }
+      } else if (activeRow) {
+        activeRow.rawLines.push(line);
+        activeRow.symptomParts.push(firstCol);
+      }
+    }
+    flushRow(activeRow);
+    return { entries, lastCategory: currentCategory, pageCategory: classification.category };
+  }
+
+  for (const line of rawLines) {
     // Heading detection: short ALL-CAPS lines without separator
     if (
       line.length >= 3 &&
@@ -736,7 +1109,7 @@ export function parseKnowledgePageEntries(
     const sepMatch = line.match(/^(.{2,90}?)\s+[-–:]\s+(.+)$/);
     if (!sepMatch) continue;
 
-    const symptom = sepMatch[1].trim();
+    const symptom = stripLeadingOcrBullet(sepMatch[1].trim());
     const rhs = sepMatch[2].trim();
     if (!symptom || !rhs || symptom.length < 2) continue;
 
@@ -771,7 +1144,21 @@ export function parseKnowledgePageEntries(
 
     if (remedies.length === 0) continue;
 
+    const modalities = extractClinicalModalities(symptom);
     const anyReview = remedies.some((r) => r.needsManualReview);
+    const meta: StructuredEntryReviewMetadata = {
+      chiefComplaint: currentCategory,
+      aggravatingFactors: modalities.aggravatingFactors,
+      relievingFactors: modalities.relievingFactors,
+      timeModalities: modalities.timeModalities,
+      concomitants: modalities.concomitants,
+      frequencyDose: remedies[0]?.frequency || null,
+      extractionMethod: "LINE_SEPARATOR",
+      confidence: anyReview ? 0.78 : 0.9,
+      existingMatchClassification: "NEW_CANDIDATE",
+      matchedRecordName: null,
+      warnings: anyReview ? ["Potency not explicitly detected during extraction."] : [],
+    };
     entries.push({
       categoryName: currentCategory,
       subcategory: null,
@@ -779,14 +1166,12 @@ export function parseKnowledgePageEntries(
       originalText: line,
       sourcePage: pageNumber,
       needsManualReview: anyReview,
-      reviewNotes: anyReview
-        ? "One or more extracted remedies require human verification."
-        : null,
+      reviewNotes: JSON.stringify(meta),
       remedies,
     });
   }
 
-  return { entries, lastCategory: currentCategory };
+  return { entries, lastCategory: currentCategory, pageCategory: classification.category };
 }
 
 export async function runKnowledgeDocumentIngestionJob(params: {
@@ -873,8 +1258,28 @@ export async function runKnowledgeDocumentIngestionJob(params: {
 
     const categoryCache = new Map<string, string>();
     const remedyCache = new Map<string, string>();
+    const seenPageHashes = new Set<string>();
+
+    // Read-only lookup of existing clinical repositories for duplicate-safe candidate classification
+    const [existingComplaints, existingSymptoms] = await Promise.all([
+      db.chiefComplaint.findMany({ select: { name: true } }),
+      db.clinicalSymptom.findMany({ select: { englishName: true } }),
+    ]);
+    const existingComplaintMap = new Map(
+      existingComplaints.map((c) => [c.name.trim().toLowerCase(), c.name])
+    );
+    const existingSymptomMap = new Map(
+      existingSymptoms.map((s) => [s.englishName.trim().toLowerCase(), s.englishName])
+    );
 
     for (const page of pages) {
+      const pageClass = classifyKnowledgePage(page.pageNumber, page.text, seenPageHashes);
+      const pageNote =
+        page.errorMessage ||
+        (!pageClass.shouldExtractClinical
+          ? `[${pageClass.category}] ${pageClass.reason}`
+          : null);
+
       await db.knowledgePage.upsert({
         where: {
           documentId_pageNumber: {
@@ -886,8 +1291,12 @@ export async function runKnowledgeDocumentIngestionJob(params: {
           extractedText: page.text,
           ocrStatus: page.ocrStatus,
           verificationStatus:
-            page.ocrStatus === "OCR_REQUIRED" ? "NEEDS_OCR" : "EXTRACTED",
-          errorMessage: page.errorMessage ?? null,
+            page.ocrStatus === "OCR_REQUIRED"
+              ? "NEEDS_OCR"
+              : pageClass.shouldExtractClinical
+                ? "EXTRACTED"
+                : pageClass.category,
+          errorMessage: pageNote,
         },
         create: {
           documentId,
@@ -895,22 +1304,54 @@ export async function runKnowledgeDocumentIngestionJob(params: {
           extractedText: page.text,
           ocrStatus: page.ocrStatus,
           verificationStatus:
-            page.ocrStatus === "OCR_REQUIRED" ? "NEEDS_OCR" : "EXTRACTED",
-          errorMessage: page.errorMessage ?? null,
+            page.ocrStatus === "OCR_REQUIRED"
+              ? "NEEDS_OCR"
+              : pageClass.shouldExtractClinical
+                ? "EXTRACTED"
+                : pageClass.category,
+          errorMessage: pageNote,
         },
       });
 
-      if (page.ocrStatus !== "OCR_REQUIRED" && page.text.trim().length > 0) {
+      if (page.ocrStatus !== "OCR_REQUIRED" && pageClass.shouldExtractClinical && page.text.trim().length > 0) {
         const parsed = parseKnowledgePageEntries(
           page.text,
           page.pageNumber,
-          currentCategory
+          currentCategory,
+          { skipPageClassification: true }
         );
         currentCategory = parsed.lastCategory;
         extractedEntries += parsed.entries.length;
 
         for (let idx = 0; idx < parsed.entries.length; idx++) {
           const item = parsed.entries[idx];
+          // Annotate read-only repository match classification in reviewNotes JSON
+          if (item.reviewNotes && item.reviewNotes.startsWith("{")) {
+            try {
+              const meta = JSON.parse(item.reviewNotes) as StructuredEntryReviewMetadata;
+              const normSym = item.symptom.trim().toLowerCase();
+              const exactSym = existingSymptomMap.get(normSym);
+              const exactCc = existingComplaintMap.get(item.categoryName.trim().toLowerCase());
+              if (exactSym) {
+                meta.existingMatchClassification = "EXACT_EXISTING_MATCH";
+                meta.matchedRecordName = exactSym;
+              } else {
+                const variantSym = Array.from(existingSymptomMap.entries()).find(
+                  ([k]) => k.includes(normSym.slice(0, 24)) || normSym.includes(k)
+                );
+                if (variantSym) {
+                  meta.existingMatchClassification = "POSSIBLE_VARIANT";
+                  meta.matchedRecordName = variantSym[1];
+                } else if (exactCc) {
+                  meta.existingMatchClassification = "NEW_CANDIDATE";
+                  meta.matchedRecordName = `Chief Complaint match: ${exactCc}`;
+                }
+              }
+              item.reviewNotes = JSON.stringify(meta);
+            } catch {
+              // Keep existing reviewNotes
+            }
+          }
           try {
             const catSlug = slugifyKnowledgeText(item.categoryName) || "general";
             let categoryId = categoryCache.get(catSlug);
@@ -1183,4 +1624,81 @@ export async function compareKnowledgeSourceVersions(
   }
 
   return { added, modified, removed, unchangedCount };
+}
+
+/**
+ * Safely reprocesses an existing KnowledgeDocument in isolated staging ONLY:
+ * - Reads the stored PDF/DOCX/TXT from disk (or legacy base64)
+ * - Preserves newlines & tabs, classifies pages, and updates KnowledgePage records in place
+ * - Replaces ONLY unapproved REVIEW_REQUIRED entries and PENDING discovery candidates for this version
+ * - Never touches approved/published entries or existing clinical repositories
+ */
+export async function reprocessKnowledgeDocumentStaging(params: {
+  sourceId: string;
+  versionId: string;
+  actorUserId: string;
+  maxPages?: number;
+}) {
+  const { sourceId, versionId, actorUserId, maxPages = DEFAULT_MAX_PAGE_COUNT } = params;
+
+  const doc = await db.knowledgeDocument.findFirst({
+    where: { sourceId, versionId },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!doc) {
+    throw new KnowledgeUploadError({
+      code: "NOT_FOUND",
+      message: "Stored knowledge document not found for this version.",
+      stage: "STORAGE",
+      httpStatus: 404,
+      retryable: false,
+    });
+  }
+
+  const buffer = await readKnowledgeDocumentBytes(doc);
+  if (!buffer) {
+    throw new KnowledgeUploadError({
+      code: "STORAGE_READ_FAILED",
+      message: "Stored document file could not be read from disk.",
+      stage: "STORAGE",
+      httpStatus: 500,
+      retryable: false,
+    });
+  }
+
+  const preExtracted = await extractDocumentPages(buffer, doc.mimeType, maxPages);
+
+  // Clean up ONLY unapproved staging rows for this version (never touch APPROVED/PUBLISHED)
+  await db.$transaction([
+    db.knowledgeEntry.deleteMany({
+      where: { sourceId, versionId, verificationStatus: "REVIEW_REQUIRED" },
+    }),
+    db.symptomDiscoveryCandidate.deleteMany({
+      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING" },
+    }),
+    db.chiefComplaintCandidate.deleteMany({
+      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING" },
+    }),
+    db.knowledgeAuditLog.create({
+      data: {
+        sourceId,
+        userId: actorUserId,
+        action: "REPROCESS_STAGING_STARTED",
+        newValue: JSON.stringify({ versionId, documentId: doc.id, totalPages: preExtracted.totalPages }),
+      },
+    }),
+  ]);
+
+  const job = await runKnowledgeDocumentIngestionJob({
+    sourceId,
+    versionId,
+    documentId: doc.id,
+    buffer,
+    mimeType: doc.mimeType,
+    maxPages,
+    actorUserId,
+    preExtracted,
+  });
+
+  return { success: true, documentId: doc.id, versionId, job };
 }

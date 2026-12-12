@@ -27,6 +27,7 @@ import {
   bulkApproveCleanEntries,
   compareKnowledgeVersionsAction,
   publishKnowledgeSource,
+  reprocessKnowledgeDocumentStagingAction,
   reprocessKnowledgePage,
   reviewKnowledgeEntry,
   rollbackKnowledgeSourceVersion,
@@ -319,6 +320,37 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
               Publish Source
             </Button>
           )}
+          {latestVersionId && source.status !== "ARCHIVED" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={async () => {
+                setIsBusy(true);
+                setStatusMsg(null);
+                try {
+                  const res = await reprocessKnowledgeDocumentStagingAction(source.id, latestVersionId);
+                  setStatusMsg({
+                    type: "success",
+                    text: `Staging reprocessed (${res.job.totalPages} pages, ${res.job.importedEntries} structured candidates). Existing clinical repositories unchanged.`,
+                  });
+                  router.refresh();
+                } catch (err: any) {
+                  setStatusMsg({
+                    type: "error",
+                    text: err?.message || "Failed to reprocess document in staging.",
+                  });
+                } finally {
+                  setIsBusy(false);
+                }
+              }}
+              className="text-xs text-indigo-700 border-indigo-200"
+            >
+              <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+              Reprocess Extraction (Staging)
+            </Button>
+          )}
           {source.status === "PUBLISHED" && (
             <Button
               type="button"
@@ -560,9 +592,87 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                         <FileText className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                         <span>{entry.originalText}</span>
                       </p>
-                      {entry.reviewNotes && (
-                        <p className="text-amber-700 font-medium">{entry.reviewNotes}</p>
-                      )}
+                      {entry.reviewNotes && (() => {
+                        let parsedMeta: any = null;
+                        if (entry.reviewNotes.startsWith("{")) {
+                          try {
+                            parsedMeta = JSON.parse(entry.reviewNotes);
+                          } catch {
+                            parsedMeta = null;
+                          }
+                        }
+                        if (!parsedMeta) {
+                          return <p className="text-amber-700 font-medium">{entry.reviewNotes}</p>;
+                        }
+                        return (
+                          <div className="mt-1.5 space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/80 p-2 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {parsedMeta.existingMatchClassification && (
+                                <span
+                                  className={`px-2 py-0.5 rounded font-semibold ${
+                                    parsedMeta.existingMatchClassification === "EXACT_EXISTING_MATCH"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : parsedMeta.existingMatchClassification === "POSSIBLE_VARIANT"
+                                        ? "bg-amber-100 text-amber-800"
+                                        : "bg-indigo-100 text-indigo-800"
+                                  }`}
+                                >
+                                  {parsedMeta.existingMatchClassification}
+                                  {parsedMeta.matchedRecordName ? `: ${parsedMeta.matchedRecordName}` : ""}
+                                </span>
+                              )}
+                              {typeof parsedMeta.confidence === "number" && (
+                                <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                                  Confidence: {Math.round(parsedMeta.confidence * 100)}%
+                                </span>
+                              )}
+                              {parsedMeta.frequencyDose && (
+                                <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800">
+                                  Dose/Freq: {parsedMeta.frequencyDose}
+                                </span>
+                              )}
+                            </div>
+                            {Array.isArray(parsedMeta.aggravatingFactors) &&
+                              parsedMeta.aggravatingFactors.length > 0 && (
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  <span className="font-bold text-rose-700">Aggravating:</span>
+                                  {parsedMeta.aggravatingFactors.map((a: string, i: number) => (
+                                    <span key={i} className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
+                                      {a}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            {Array.isArray(parsedMeta.relievingFactors) &&
+                              parsedMeta.relievingFactors.length > 0 && (
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  <span className="font-bold text-emerald-700">Relieving:</span>
+                                  {parsedMeta.relievingFactors.map((r: string, i: number) => (
+                                    <span key={i} className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                      {r}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            {Array.isArray(parsedMeta.timeModalities) &&
+                              parsedMeta.timeModalities.length > 0 && (
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  <span className="font-bold text-violet-700">Time:</span>
+                                  {parsedMeta.timeModalities.map((t: string, i: number) => (
+                                    <span key={i} className="px-1.5 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200">
+                                      {t}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            {Array.isArray(parsedMeta.warnings) && parsedMeta.warnings.length > 0 && (
+                              <p className="text-amber-700 font-medium">
+                                {parsedMeta.warnings.join(" ")}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">

@@ -24,6 +24,7 @@ import {
 import {
   compareKnowledgeSourceVersions,
   parseKnowledgePageEntries,
+  reprocessKnowledgeDocumentStaging,
 } from "@/lib/knowledge-ingestion";
 
 export async function getKnowledgeLibraryOverview() {
@@ -1157,4 +1158,24 @@ export async function searchPublishedKnowledgeEntries(params?: {
     orderBy: [{ sourcePage: "asc" }, { symptom: "asc" }],
     take,
   });
+}
+
+export async function reprocessKnowledgeDocumentStagingAction(
+  sourceId: string,
+  versionId: string
+) {
+  const session = await requireSuperAdmin();
+  if (!(await assertSameOriginFromHeaders())) {
+    throw new Error("AUTHORIZATION_FAILED: Cross-origin request rejected.");
+  }
+
+  const res = await reprocessKnowledgeDocumentStaging({
+    sourceId,
+    versionId,
+    actorUserId: session.doctor.id,
+  });
+
+  revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+  revalidatePath("/super-admin/knowledge-library");
+  return res;
 }
