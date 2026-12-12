@@ -61,6 +61,7 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "8mb",
     },
+    middlewareClientMaxBodySize: "55mb",
   },
   images: {
     formats: ["image/avif", "image/webp"],
