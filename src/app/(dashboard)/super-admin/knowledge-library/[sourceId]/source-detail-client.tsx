@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,14 +24,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  archiveKnowledgeSource,
   bulkApproveCleanEntries,
   compareKnowledgeVersionsAction,
   publishKnowledgeSource,
   reprocessKnowledgePage,
   reviewKnowledgeEntry,
   rollbackKnowledgeSourceVersion,
-  unarchiveKnowledgeSource,
   unpublishKnowledgeSource,
   updateKnowledgeSourceCopyright,
 } from "@/app/actions/knowledge-library";
@@ -40,7 +38,11 @@ import { DeleteKnowledgeSourceModal } from "@/components/knowledge-library/delet
 
 export function SourceDetailClient({ initialSource }: { initialSource: any }) {
   const router = useRouter();
-  const [source] = useState(initialSource);
+  const [source, setSource] = useState(initialSource);
+
+  useEffect(() => {
+    setSource(initialSource);
+  }, [initialSource]);
   const [activeTab, setActiveTab] = useState<"REVIEW" | "UPLOAD" | "PAGES" | "VERSIONS" | "AUDIT">(
     "REVIEW"
   );
@@ -324,8 +326,21 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
               variant="outline"
               disabled={isBusy}
               onClick={async () => {
-                await unpublishKnowledgeSource(source.id);
-                router.refresh();
+                setIsBusy(true);
+                setStatusMsg(null);
+                try {
+                  await unpublishKnowledgeSource(source.id);
+                  setSource((prev: any) => ({ ...prev, status: "DRAFT" }));
+                  setStatusMsg({ type: "success", text: "Knowledge source unpublished." });
+                  router.refresh();
+                } catch (err: any) {
+                  setStatusMsg({
+                    type: "error",
+                    text: err?.message || "Failed to unpublish knowledge source.",
+                  });
+                } finally {
+                  setIsBusy(false);
+                }
               }}
               className="text-xs"
             >
@@ -339,8 +354,39 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
               variant="ghost"
               disabled={isBusy}
               onClick={async () => {
-                await archiveKnowledgeSource(source.id);
-                router.refresh();
+                setIsBusy(true);
+                setStatusMsg(null);
+                try {
+                  const res = await fetch(
+                    `/api/admin/knowledge-library/sources/${encodeURIComponent(source.id)}/status`,
+                    {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "ARCHIVE" }),
+                    }
+                  );
+                  const data = await res.json();
+                  if (!res.ok || !data?.success) {
+                    setStatusMsg({
+                      type: "error",
+                      text: data?.error || "Failed to archive knowledge source.",
+                    });
+                    return;
+                  }
+                  setSource((prev: any) => ({ ...prev, status: data.status || "ARCHIVED" }));
+                  setStatusMsg({
+                    type: "success",
+                    text: "Knowledge source archived.",
+                  });
+                  router.refresh();
+                } catch (err: any) {
+                  setStatusMsg({
+                    type: "error",
+                    text: err?.message || "Failed to archive knowledge source.",
+                  });
+                } finally {
+                  setIsBusy(false);
+                }
               }}
               className="text-xs text-slate-600"
             >
@@ -354,8 +400,39 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
               variant="outline"
               disabled={isBusy}
               onClick={async () => {
-                await unarchiveKnowledgeSource(source.id);
-                router.refresh();
+                setIsBusy(true);
+                setStatusMsg(null);
+                try {
+                  const res = await fetch(
+                    `/api/admin/knowledge-library/sources/${encodeURIComponent(source.id)}/status`,
+                    {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "UNARCHIVE" }),
+                    }
+                  );
+                  const data = await res.json();
+                  if (!res.ok || !data?.success) {
+                    setStatusMsg({
+                      type: "error",
+                      text: data?.error || "Failed to unarchive knowledge source.",
+                    });
+                    return;
+                  }
+                  setSource((prev: any) => ({ ...prev, status: data.status }));
+                  setStatusMsg({
+                    type: "success",
+                    text: `Knowledge source unarchived (${data.status}). You can now upload documents.`,
+                  });
+                  router.refresh();
+                } catch (err: any) {
+                  setStatusMsg({
+                    type: "error",
+                    text: err?.message || "Failed to unarchive knowledge source.",
+                  });
+                } finally {
+                  setIsBusy(false);
+                }
               }}
               className="text-xs text-indigo-700 border-indigo-200"
             >

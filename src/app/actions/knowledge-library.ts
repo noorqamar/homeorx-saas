@@ -528,63 +528,123 @@ export async function unpublishKnowledgeSource(sourceId: string) {
 }
 
 export async function archiveKnowledgeSource(sourceId: string) {
-  const session = await requireSuperAdmin();
-  const source = await db.knowledgeSource.findUnique({ where: { id: sourceId } });
-  if (!source) throw new Error("Source not found.");
-
-  await db.$transaction([
-    db.knowledgeSource.update({
-      where: { id: sourceId },
-      data: { status: "ARCHIVED" },
-    }),
-    db.knowledgeAuditLog.create({
-      data: {
-        sourceId,
-        userId: session.doctor.id,
-        action: "ARCHIVE_SOURCE",
-        previousValue: source.status,
-        newValue: "ARCHIVED",
-      },
-    }),
-  ]);
-
-  revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
-  revalidatePath("/super-admin/knowledge-library");
-  revalidatePath("/repertory");
-  return { success: true };
-}
-
-export async function unarchiveKnowledgeSource(sourceId: string) {
-  const session = await requireSuperAdmin();
+  let session: Awaited<ReturnType<typeof requireSuperAdmin>>;
+  try {
+    session = await requireSuperAdmin();
+  } catch (err: any) {
+    throw new Error(`AUTHORIZATION_FAILED: ${err?.message || "Super Admin access required."}`);
+  }
   if (!(await assertSameOriginFromHeaders())) {
-    throw new Error("FORBIDDEN: Cross-origin request rejected.");
+    throw new Error("AUTHORIZATION_FAILED: Cross-origin request rejected.");
   }
 
   const source = await db.knowledgeSource.findUnique({ where: { id: sourceId } });
-  if (!source) throw new Error("Source not found.");
+  if (!source) {
+    throw new Error("SOURCE_NOT_FOUND: Knowledge source not found.");
+  }
 
-  const nextStatus = source.activeVersionId ? "PUBLISHED" : "DRAFT";
+  if (source.status === "ARCHIVED") {
+    return {
+      success: true,
+      code: "SOURCE_ALREADY_ARCHIVED" as const,
+      status: "ARCHIVED" as const,
+      source,
+    };
+  }
 
-  await db.$transaction([
-    db.knowledgeSource.update({
-      where: { id: sourceId },
-      data: { status: nextStatus },
-    }),
-    db.knowledgeAuditLog.create({
-      data: {
-        sourceId,
-        userId: session.doctor.id,
-        action: "UNARCHIVE_SOURCE",
-        previousValue: source.status,
-        newValue: nextStatus,
+  try {
+    const [updated] = await db.$transaction([
+      db.knowledgeSource.update({
+        where: { id: sourceId },
+        data: { status: "ARCHIVED" },
+      }),
+      db.knowledgeAuditLog.create({
+        data: {
+          sourceId,
+          userId: session.doctor.id,
+          action: "ARCHIVE_SOURCE",
+          previousValue: source.status,
+          newValue: "ARCHIVED",
+        },
+      }),
+    ]);
+
+    revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+    revalidatePath("/super-admin/knowledge-library");
+    revalidatePath("/repertory");
+    return { success: true, status: "ARCHIVED" as const, source: updated };
+  } catch (err: any) {
+    console.error("[KnowledgeLibrary] archiveKnowledgeSource DB error:", err?.message || err);
+    throw new Error("DATABASE_UPDATE_FAILED: Unable to archive knowledge source.");
+  }
+}
+
+export async function unarchiveKnowledgeSource(sourceId: string) {
+  let session: Awaited<ReturnType<typeof requireSuperAdmin>>;
+  try {
+    session = await requireSuperAdmin();
+  } catch (err: any) {
+    throw new Error(`AUTHORIZATION_FAILED: ${err?.message || "Super Admin access required."}`);
+  }
+  if (!(await assertSameOriginFromHeaders())) {
+    throw new Error("AUTHORIZATION_FAILED: Cross-origin request rejected.");
+  }
+
+  const source = await db.knowledgeSource.findUnique({
+    where: { id: sourceId },
+    include: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+        select: { status: true },
       },
-    }),
-  ]);
+    },
+  });
+  if (!source) {
+    throw new Error("SOURCE_NOT_FOUND: Knowledge source not found.");
+  }
 
-  revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
-  revalidatePath("/super-admin/knowledge-library");
-  revalidatePath("/repertory");
-  return { success: true, status: nextStatus };
+  if (source.status !== "ARCHIVED") {
+    return {
+      success: true,
+      code: "SOURCE_ALREADY_ACTIVE" as const,
+      status: source.status,
+      source,
+    };
+  }
+
+  const latestVersionStatus = source.versions?.[0]?.status;
+  const nextStatus = source.activeVersionId
+    ? "PUBLISHED"
+    : latestVersionStatus === "REVIEW_REQUIRED"
+      ? "REVIEW_REQUIRED"
+      : "DRAFT";
+
+  try {
+    const [updated] = await db.$transaction([
+      db.knowledgeSource.update({
+        where: { id: sourceId },
+        data: { status: nextStatus },
+      }),
+      db.knowledgeAuditLog.create({
+        data: {
+          sourceId,
+          userId: session.doctor.id,
+          action: "UNARCHIVE_SOURCE",
+          previousValue: source.status,
+          newValue: nextStatus,
+        },
+      }),
+    ]);
+
+    revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
+    revalidatePath("/super-admin/knowledge-library");
+    revalidatePath("/repertory");
+    return { success: true, status: nextStatus, source: updated };
+  } catch (err: any) {
+    console.error("[KnowledgeLibrary] unarchiveKnowledgeSource DB error:", err?.message || err);
+    throw new Error("DATABASE_UPDATE_FAILED: Unable to unarchive knowledge source.");
+  }
 }
 
 export interface KnowledgeSourceDeletePreview {
