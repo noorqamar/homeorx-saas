@@ -58,6 +58,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   serverExternalPackages: ["pdf-parse"],
+  outputFileTracingIncludes: {
+    "/api/admin/knowledge-library/upload": [
+      "./node_modules/pdf-parse/dist/pdf-parse/cjs/pdf.worker.mjs",
+      "./node_modules/pdf-parse/dist/pdf-parse/esm/pdf.worker.mjs",
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "8mb",
