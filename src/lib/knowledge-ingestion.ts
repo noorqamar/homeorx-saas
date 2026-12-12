@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { db } from "./db";
 import { mapSourceCategoryToMasterCategory } from "./complaint-discovery";
 import { slugifyKnowledgeText } from "./knowledge-library-migration";
+import { translateClinicalTermToUrdu } from "./urdu-medical-translator";
 import {
   DEFAULT_MAX_PAGE_COUNT,
   DEFAULT_MAX_UPLOAD_BYTES,
@@ -897,7 +898,7 @@ export function extractClinicalModalities(symptomText: string): ExtractedModalit
 }
 
 const POTENCY_REGEX =
-  /\b((?:CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6)(?:\s+(?:or|\/)\s+(?:CM|DM|MM|LM\d+|10M|50M|1M|200C?|30C?|12X|6X|3X|12C|6C|3C|Q|MT|6))?)\b/i;
+  /\b((?:CM|DM|MM|LM\d+|10M|50M|1M|200[CX]?|30[CX]?|12[CX]|6[CX]|3[CX]|Q|MT|6)(?:\s*(?:or|\/)\s*(?:CM|DM|MM|LM\d+|10M|50M|1M|200[CX]?|30[CX]?|12[CX]|6[CX]|3[CX]|Q|MT|6))?)\b/i;
 
 function parseRemedyToken(
   token: string,
@@ -942,10 +943,13 @@ function parseRemedyToken(
     sequence,
     administrationNotes: combinedNote,
     frequency:
-      combinedNote &&
-      /(hourly|daily|twice|thrice|morning|noon|evening|night|dose|week|drops)/i.test(combinedNote)
+      explicitDoseNote?.trim() ||
+      (combinedNote &&
+      /(hourly|hours?|daily|twice|thrice|morning|noon|evening|night|dose|week|min\.?|drops)/i.test(
+        combinedNote
+      )
         ? combinedNote
-        : null,
+        : null),
     duration: combinedNote && /(days?|weeks?|months?)/i.test(combinedNote) ? combinedNote : null,
     needsManualReview: !potency,
     reviewNotes: !potency ? "Potency not explicitly detected during extraction" : null,
@@ -974,6 +978,8 @@ function stripLeadingOcrBullet(symptomCol: string): string {
 
 export interface StructuredEntryReviewMetadata {
   chiefComplaint: string;
+  urduCategory?: string;
+  urduSymptom?: string;
   aggravatingFactors: string[];
   relievingFactors: string[];
   timeModalities: string[];
@@ -1066,8 +1072,21 @@ export function parseKnowledgePageEntries(
         warnings.push("Potency not explicitly detected on one or more remedies.");
       }
 
+      const urduSym = translateClinicalTermToUrdu({
+        englishName: symptomClean,
+        rawCategory: row.category,
+        pageNumber,
+      });
+      const urduCat = translateClinicalTermToUrdu({
+        englishName: row.category,
+        rawCategory: row.category,
+        pageNumber,
+      });
+
       const meta: StructuredEntryReviewMetadata = {
         chiefComplaint: row.category,
+        urduCategory: urduCat.urduName,
+        urduSymptom: urduSym.urduName,
         aggravatingFactors: modalities.aggravatingFactors,
         relievingFactors: modalities.relievingFactors,
         timeModalities: modalities.timeModalities,
@@ -1740,10 +1759,14 @@ export async function reprocessKnowledgeDocumentStaging(params: {
 
   const preExtracted = await extractDocumentPages(buffer, doc.mimeType, maxPages);
 
-  // Clean up ONLY unapproved staging rows for this version (never touch APPROVED/PUBLISHED)
+  // Clean up unapproved staging rows and any legacy pre-X/Y broken rows (subcategory: null) for this version
   await db.$transaction([
     db.knowledgeEntry.deleteMany({
-      where: { sourceId, versionId, verificationStatus: "REVIEW_REQUIRED" },
+      where: {
+        sourceId,
+        versionId,
+        OR: [{ verificationStatus: "REVIEW_REQUIRED" }, { subcategory: null }],
+      },
     }),
     db.symptomDiscoveryCandidate.deleteMany({
       where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING" },

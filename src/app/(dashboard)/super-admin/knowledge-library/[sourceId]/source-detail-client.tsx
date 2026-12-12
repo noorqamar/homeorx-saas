@@ -565,11 +565,20 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
           </div>
 
           <div className="space-y-3">
-            {(source.entries || []).map((entry: any) => (
+            {(source.entries || []).map((entry: any) => {
+              let parsedMeta: any = null;
+              if (entry.reviewNotes && entry.reviewNotes.startsWith("{")) {
+                try {
+                  parsedMeta = JSON.parse(entry.reviewNotes);
+                } catch {
+                  parsedMeta = null;
+                }
+              }
+              return (
               <Card key={entry.id} className="border-slate-200">
                 <CardContent className="p-4 space-y-2.5 text-xs">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
+                    <div className="space-y-1.5 flex-1 min-w-[240px]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge
                           variant={entry.verificationStatus === "APPROVED" ? "primary" : "default"}
@@ -577,102 +586,30 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                         >
                           {entry.verificationStatus}
                         </Badge>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                          {entry.categoryName} • Page {entry.sourcePage}
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-800">
+                          {entry.categoryName}
+                          {entry.subcategory && entry.subcategory !== entry.categoryName
+                            ? ` (${entry.subcategory})`
+                            : ""}
+                          {parsedMeta?.urduCategory ? (
+                            <span className="urdu-inline mr-1 text-emerald-700">
+                              {" "}• {parsedMeta.urduCategory}
+                            </span>
+                          ) : null}
+                          {" "}• Page {entry.sourcePage}
                         </span>
-                        {entry.needsManualReview && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1">
-                            <AlertTriangle className="h-3 w-3" />
-                            Manual Review Required
-                          </span>
-                        )}
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900">{entry.symptom}</h3>
-                      <p className="text-slate-500 flex items-start gap-1">
-                        <FileText className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                        <span>{entry.originalText}</span>
-                      </p>
-                      {entry.reviewNotes && (() => {
-                        let parsedMeta: any = null;
-                        if (entry.reviewNotes.startsWith("{")) {
-                          try {
-                            parsedMeta = JSON.parse(entry.reviewNotes);
-                          } catch {
-                            parsedMeta = null;
-                          }
-                        }
-                        if (!parsedMeta) {
-                          return <p className="text-amber-700 font-medium">{entry.reviewNotes}</p>;
-                        }
-                        return (
-                          <div className="mt-1.5 space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/80 p-2 text-[11px]">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {parsedMeta.existingMatchClassification && (
-                                <span
-                                  className={`px-2 py-0.5 rounded font-semibold ${
-                                    parsedMeta.existingMatchClassification === "EXACT_EXISTING_MATCH"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : parsedMeta.existingMatchClassification === "POSSIBLE_VARIANT"
-                                        ? "bg-amber-100 text-amber-800"
-                                        : "bg-indigo-100 text-indigo-800"
-                                  }`}
-                                >
-                                  {parsedMeta.existingMatchClassification}
-                                  {parsedMeta.matchedRecordName ? `: ${parsedMeta.matchedRecordName}` : ""}
-                                </span>
-                              )}
-                              {typeof parsedMeta.confidence === "number" && (
-                                <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">
-                                  Confidence: {Math.round(parsedMeta.confidence * 100)}%
-                                </span>
-                              )}
-                              {parsedMeta.frequencyDose && (
-                                <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800">
-                                  Dose/Freq: {parsedMeta.frequencyDose}
-                                </span>
-                              )}
-                            </div>
-                            {Array.isArray(parsedMeta.aggravatingFactors) &&
-                              parsedMeta.aggravatingFactors.length > 0 && (
-                                <div className="flex flex-wrap gap-1 items-center">
-                                  <span className="font-bold text-rose-700">Aggravating:</span>
-                                  {parsedMeta.aggravatingFactors.map((a: string, i: number) => (
-                                    <span key={i} className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
-                                      {a}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            {Array.isArray(parsedMeta.relievingFactors) &&
-                              parsedMeta.relievingFactors.length > 0 && (
-                                <div className="flex flex-wrap gap-1 items-center">
-                                  <span className="font-bold text-emerald-700">Relieving:</span>
-                                  {parsedMeta.relievingFactors.map((r: string, i: number) => (
-                                    <span key={i} className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                      {r}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            {Array.isArray(parsedMeta.timeModalities) &&
-                              parsedMeta.timeModalities.length > 0 && (
-                                <div className="flex flex-wrap gap-1 items-center">
-                                  <span className="font-bold text-violet-700">Time:</span>
-                                  {parsedMeta.timeModalities.map((t: string, i: number) => (
-                                    <span key={i} className="px-1.5 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200">
-                                      {t}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            {Array.isArray(parsedMeta.warnings) && parsedMeta.warnings.length > 0 && (
-                              <p className="text-amber-700 font-medium">
-                                {parsedMeta.warnings.join(" ")}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })()}
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                        {entry.symptom}
+                      </h3>
+                      {parsedMeta?.urduSymptom && (
+                        <p
+                          className="urdu-text text-[15px] text-emerald-800 leading-relaxed"
+                          dir="rtl"
+                        >
+                          {parsedMeta.urduSymptom}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -730,21 +667,32 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {(entry.remedies || []).map((rem: any) => (
-                      <span
-                        key={rem.id}
-                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[11px]"
-                      >
-                        {rem.remedy?.originalName}
-                        {rem.potency ? ` ${rem.potency}` : ""} • {rem.relationshipType}
-                        {rem.administrationNotes ? ` (${rem.administrationNotes})` : ""}
-                      </span>
-                    ))}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(entry.remedies || []).map((rem: any) => {
+                      const doseText =
+                        rem.frequency || rem.administrationNotes || parsedMeta?.frequencyDose || null;
+                      return (
+                        <span
+                          key={rem.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 text-[11px]"
+                        >
+                          <span className="font-bold">{rem.remedy?.originalName}</span>
+                          {rem.potency && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white font-semibold text-[10px]">
+                              {rem.potency}
+                            </span>
+                          )}
+                          {doseText && (
+                            <span className="text-slate-700 font-medium">• {doseText}</span>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
