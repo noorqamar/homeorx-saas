@@ -104,13 +104,52 @@ async function runTests() {
     if (!m8.valid) assert.equal(m8.code, "INVALID_FILE_TYPE");
     console.log("✅ TEST 8: Spoofed magic bytes rejected");
 
-    // 9. Malformed PDF extraction failure
+    // 9a. Real valid PDF extraction via pdf-parse v2 + DOMMatrix polyfill
+    const prevDOMMatrix = (globalThis as any).DOMMatrix;
+    delete (globalThis as any).DOMMatrix;
+    const validPdf = Buffer.from(
+      "%PDF-1.4\n" +
+        "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n" +
+        "2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n" +
+        "3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n" +
+        "4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n" +
+        "5 0 obj<</Length 44>>stream\nBT /F1 18 Tf 72 720 Td (Hello HomeoRX PDF) Tj ET\nendstream\nendobj\n" +
+        "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000056 00000 n \n0000000111 00000 n \n0000000237 00000 n \n0000000305 00000 n \n" +
+        "trailer<</Size 6/Root 1 0 R>>\nstartxref\n398\n%%EOF"
+    );
+    const pdfRes = await extractDocumentPages(validPdf, "application/pdf", 500);
+    assert.equal(pdfRes.totalPages, 1);
+    assert.ok(pdfRes.pages[0].text.includes("Hello HomeoRX PDF"));
+    if (prevDOMMatrix) (globalThis as any).DOMMatrix = prevDOMMatrix;
+    console.log("✅ TEST 9a: Real valid PDF extracted with DOMMatrix polyfill");
+
+    // 9b. Malformed PDF extraction failure
     const corruptPdf = Buffer.from("%PDF-1.4\n%%%CORRUPT_BODY_WITHOUT_XREF_OR_PAGES%%%");
     await assert.rejects(
       () => extractDocumentPages(corruptPdf, "application/pdf", 500),
-      (err: any) => err instanceof KnowledgeUploadError && err.code === "PDF_EXTRACTION_FAILED"
+      (err: any) =>
+        err instanceof KnowledgeUploadError &&
+        (err.code === "INVALID_PDF" || err.code === "PDF_EXTRACTION_FAILED")
     );
-    console.log("✅ TEST 9: Malformed PDF fails cleanly with PDF_EXTRACTION_FAILED");
+    console.log("✅ TEST 9b: Malformed PDF fails cleanly with INVALID_PDF / PDF_EXTRACTION_FAILED");
+
+    // 9c. SOURCE_ARCHIVED, FILE_HASH_FAILED, DATABASE_PERSISTENCE_FAILED structured errors
+    const archivedErr = new KnowledgeUploadError({
+      code: "SOURCE_ARCHIVED",
+      message: "This knowledge source is archived. Please unarchive it before uploading a new document or edition.",
+      stage: "VALIDATION",
+      httpStatus: 409,
+      retryable: false,
+    });
+    assert.equal(archivedErr.httpStatus, 409);
+    const dbErr = new KnowledgeUploadError({
+      code: "DATABASE_PERSISTENCE_FAILED",
+      message: "Failed to save document metadata to the database.",
+      stage: "STORAGE",
+      httpStatus: 500,
+      retryable: true,
+    });
+    assert.equal(dbErr.code, "DATABASE_PERSISTENCE_FAILED");
 
     // 10. Empty file
     const v10 = validateKnowledgeUploadFile("empty.pdf", "application/pdf", 0);

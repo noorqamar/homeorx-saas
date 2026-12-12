@@ -572,6 +572,12 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {source.status === "ARCHIVED" && (
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                This knowledge source is currently <strong>ARCHIVED</strong>. Please click{" "}
+                <strong>Unarchive</strong> above before uploading a new document or edition.
+              </div>
+            )}
             <form onSubmit={handleUploadSubmit} className="space-y-4 text-xs max-w-xl">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
@@ -579,9 +585,10 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                 </label>
                 <input
                   type="file"
+                  disabled={source.status === "ARCHIVED" || isBusy}
                   accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:cursor-not-allowed"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -647,7 +654,7 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                 type="submit"
                 variant="primary"
                 size="sm"
-                disabled={isBusy}
+                disabled={isBusy || source.status === "ARCHIVED"}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               >
                 {isBusy ? uploadStage || "Processing Document..." : "Upload & Extract Document"}

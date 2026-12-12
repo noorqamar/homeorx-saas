@@ -203,6 +203,82 @@ async function withBoundedTimeout<T>(
   }
 }
 
+function ensurePdfJsPolyfills() {
+  const g = globalThis as any;
+  if (typeof g.DOMMatrix === "undefined") {
+    g.DOMMatrix = class DOMMatrixPolyfill {
+      a = 1;
+      b = 0;
+      c = 0;
+      d = 1;
+      e = 0;
+      f = 0;
+      is2D = true;
+      isIdentity = true;
+      constructor(init?: number[] | string) {
+        if (Array.isArray(init) && init.length >= 6) {
+          [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+          this.isIdentity =
+            this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0;
+        }
+      }
+      multiply(other: any) {
+        const m = other || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+        return new DOMMatrixPolyfill([
+          this.a * m.a + this.c * m.b,
+          this.b * m.a + this.d * m.b,
+          this.a * m.c + this.c * m.d,
+          this.b * m.c + this.d * m.d,
+          this.a * m.e + this.c * m.f + this.e,
+          this.b * m.e + this.d * m.f + this.f,
+        ]);
+      }
+      translate(tx = 0, ty = 0) {
+        return new DOMMatrixPolyfill([this.a, this.b, this.c, this.d, this.e + tx, this.f + ty]);
+      }
+      scale(sx = 1, sy = sx) {
+        return new DOMMatrixPolyfill([this.a * sx, this.b * sx, this.c * sy, this.d * sy, this.e, this.f]);
+      }
+      invertSelf() {
+        const det = this.a * this.d - this.b * this.c;
+        if (!det) return this;
+        const a = this.d / det;
+        const b = -this.b / det;
+        const c = -this.c / det;
+        const d = this.a / det;
+        const e = (this.c * this.f - this.d * this.e) / det;
+        const f = (this.b * this.e - this.a * this.f) / det;
+        this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f;
+        return this;
+      }
+    };
+  }
+  if (typeof g.ImageData === "undefined") {
+    g.ImageData = class ImageDataPolyfill {
+      data: Uint8ClampedArray;
+      width: number;
+      height: number;
+      constructor(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+        this.data = new Uint8ClampedArray(width * height * 4);
+      }
+    };
+  }
+  if (typeof g.Path2D === "undefined") {
+    g.Path2D = class Path2DPolyfill {
+      addPath() {}
+      closePath() {}
+      moveTo() {}
+      lineTo() {}
+      bezierCurveTo() {}
+      quadraticCurveTo() {}
+      arc() {}
+      rect() {}
+    };
+  }
+}
+
 export async function extractDocumentPages(
   buffer: Buffer,
   mimeType: string,
@@ -212,41 +288,81 @@ export async function extractDocumentPages(
   const timeoutMs = options?.timeoutMs ?? PDF_EXTRACTION_TIMEOUT_MS;
 
   if (mimeType === "application/pdf") {
-    const pdfParseMod = await import("pdf-parse");
-    const pdfParse = (pdfParseMod as any).default || pdfParseMod;
-    const pageTexts: string[] = [];
-
-    let data: any;
+    let parser: any = null;
+    let res: any = null;
     try {
-      data = await withBoundedTimeout(
-        pdfParse(buffer, {
-          max: maxPages,
-          pagerender: async (pageData: any) => {
-            const textContent = await pageData.getTextContent();
-            const strings = (textContent.items || []).map((item: any) => item.str || "");
-            const joined = strings.join(" ").replace(/\s+/g, " ").trim();
-            pageTexts.push(joined);
-            return joined;
-          },
-        }),
-        timeoutMs
-      );
+      ensurePdfJsPolyfills();
+      const pdfParseMod = await import("pdf-parse");
+      const PDFParseCtor = (pdfParseMod as any).PDFParse || (pdfParseMod as any).default?.PDFParse;
+
+      if (typeof PDFParseCtor === "function") {
+        parser = new PDFParseCtor({ data: new Uint8Array(buffer) });
+        res = await withBoundedTimeout(
+          parser.getText({ first: 1, last: maxPages }),
+          timeoutMs
+        );
+      } else {
+        const legacyPdfParse = (pdfParseMod as any).default || pdfParseMod;
+        if (typeof legacyPdfParse !== "function") {
+          throw new Error("PDF parser module did not export PDFParse or a parser function.");
+        }
+        const pageTexts: string[] = [];
+        const data: any = await withBoundedTimeout(
+          legacyPdfParse(buffer, {
+            max: maxPages,
+            pagerender: async (pageData: any) => {
+              const textContent = await pageData.getTextContent();
+              const strings = (textContent.items || []).map((item: any) => item.str || "");
+              const joined = strings.join(" ").replace(/\s+/g, " ").trim();
+              pageTexts.push(joined);
+              return joined;
+            },
+          }),
+          timeoutMs
+        );
+        res = {
+          total: Number(data?.numpages || pageTexts.length),
+          pages: pageTexts.map((text, idx) => ({ num: idx + 1, text })),
+        };
+      }
     } catch (err: any) {
       if (err instanceof KnowledgeUploadError) throw err;
+      const errName = String(err?.name || "");
+      const errMsg = String(err?.message || "");
+      console.error("[KnowledgeIngestion] PDF extraction failed:", errName, errMsg);
+      const isInvalidPdf =
+        errName === "InvalidPDFException" ||
+        errName === "FormatError" ||
+        errName === "PasswordException" ||
+        /invalid pdf|password|encrypted|corrupt/i.test(errMsg);
       throw new KnowledgeUploadError({
-        code: "PDF_EXTRACTION_FAILED",
-        message: "The PDF could not be processed. Please verify the document.",
+        code: isInvalidPdf ? "INVALID_PDF" : "PDF_EXTRACTION_FAILED",
+        message: isInvalidPdf
+          ? "The PDF file is invalid, corrupted, or password-protected."
+          : "The PDF could not be processed. Please verify the document.",
         stage: "EXTRACTION",
         httpStatus: 422,
         retryable: false,
       });
+    } finally {
+      if (parser && typeof parser.destroy === "function") {
+        await parser.destroy().catch(() => {});
+      }
     }
 
-    const totalPages = Math.max(pageTexts.length, Number(data?.numpages || 0));
+    const rawPages: Array<{ num?: number; text?: string }> = Array.isArray(res?.pages)
+      ? res.pages
+      : [];
+    const sortedPages = [...rawPages].sort((a, b) => Number(a.num || 0) - Number(b.num || 0));
+    const totalPages = Math.min(
+      maxPages,
+      Math.max(sortedPages.length, Number(res?.total || 0))
+    );
     const pages: ExtractedPageContent[] = [];
 
     for (let i = 0; i < totalPages; i++) {
-      const text = (pageTexts[i] || "").trim();
+      const pageObj = sortedPages[i];
+      const text = String(pageObj?.text || "").replace(/\s+/g, " ").trim();
       const isScanned = text.length < 15;
       pages.push({
         pageNumber: i + 1,
@@ -535,7 +651,9 @@ export async function runKnowledgeDocumentIngestionJob(params: {
     select: { status: true, activeVersionId: true },
   });
   const preservePublishedSource =
-    existingSource?.status === "PUBLISHED" || Boolean(existingSource?.activeVersionId);
+    existingSource?.status === "PUBLISHED" ||
+    existingSource?.status === "ARCHIVED" ||
+    Boolean(existingSource?.activeVersionId);
 
   const job = await db.knowledgeImportJob.create({
     data: {

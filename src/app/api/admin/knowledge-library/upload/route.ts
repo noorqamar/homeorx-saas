@@ -132,6 +132,17 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      if (source.status === "ARCHIVED") {
+        throw new KnowledgeUploadError({
+          code: "SOURCE_ARCHIVED",
+          message:
+            "This knowledge source is archived. Please unarchive it before uploading a new document or edition.",
+          stage: "VALIDATION",
+          httpStatus: 409,
+          retryable: false,
+        });
+      }
+
       if (!file || typeof file === "string") {
         throw new KnowledgeUploadError({
           code: "VALIDATION_ERROR",
@@ -189,7 +200,19 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const fileHash = computeFileSha256(buffer);
+      let fileHash: string;
+      try {
+        fileHash = computeFileSha256(buffer);
+      } catch (hashErr: any) {
+        console.error("[API /admin/knowledge-library/upload] Hashing failed:", hashErr?.message || hashErr);
+        throw new KnowledgeUploadError({
+          code: "FILE_HASH_FAILED",
+          message: "Unable to verify document integrity hash.",
+          stage: "VALIDATION",
+          httpStatus: 500,
+          retryable: true,
+        });
+      }
       tempFilePath = await stageKnowledgeTempFile(buffer, postCheck.extension);
 
       // Extract & validate document readability before creating persistent records
@@ -227,59 +250,86 @@ export async function POST(request: NextRequest) {
       tempFilePath = null;
       promotedStoragePath = relativeStoragePath;
 
-      const version = await db.knowledgeSourceVersion.create({
-        data: {
-          sourceId,
-          versionNumber: nextVersionNumber,
-          edition: edition || source.edition,
-          fileHash,
-          changeSummary:
-            changeSummary || `Uploaded ${safeFileName} (v${nextVersionNumber})`,
-          status: "UPLOADED",
-          uploadedBy: session.doctor.id,
-        },
-      });
-      createdVersionId = version.id;
+      let version: { id: string };
+      let document: { id: string };
+      try {
+        version = await db.knowledgeSourceVersion.create({
+          data: {
+            sourceId,
+            versionNumber: nextVersionNumber,
+            edition: edition || source.edition,
+            fileHash,
+            changeSummary:
+              changeSummary || `Uploaded ${safeFileName} (v${nextVersionNumber})`,
+            status: "UPLOADED",
+            uploadedBy: session.doctor.id,
+          },
+        });
+        createdVersionId = version.id;
 
-      const document = await db.knowledgeDocument.create({
-        data: {
+        document = await db.knowledgeDocument.create({
+          data: {
+            sourceId,
+            versionId: version.id,
+            originalFileName: file.name,
+            storagePath: relativeStoragePath,
+            fileDataBase64: null,
+            mimeType: postCheck.normalizedMime,
+            fileSize: buffer.byteLength,
+            fileHash,
+            extractionStatus: "UPLOADED",
+          },
+        });
+
+        await db.knowledgeAuditLog.create({
+          data: {
+            sourceId,
+            userId: session.doctor.id,
+            action: "UPLOAD_DOCUMENT",
+            newValue: JSON.stringify({
+              versionNumber: nextVersionNumber,
+              fileName: file.name,
+              fileHash,
+              fileSize: buffer.byteLength,
+              duplicateOfSource: duplicateDoc?.source?.name || null,
+            }),
+          },
+        });
+      } catch (dbErr: any) {
+        if (dbErr instanceof KnowledgeUploadError) throw dbErr;
+        console.error("[API /admin/knowledge-library/upload] DB persistence error:", dbErr?.message || dbErr);
+        throw new KnowledgeUploadError({
+          code: "DATABASE_PERSISTENCE_FAILED",
+          message: "Failed to save document metadata to the database.",
+          stage: "STORAGE",
+          httpStatus: 500,
+          retryable: true,
+        });
+      }
+
+      let job: any;
+      try {
+        job = await runKnowledgeDocumentIngestionJob({
           sourceId,
           versionId: version.id,
-          originalFileName: file.name,
-          storagePath: relativeStoragePath,
-          fileDataBase64: null,
+          documentId: document.id,
+          buffer,
           mimeType: postCheck.normalizedMime,
-          fileSize: buffer.byteLength,
-          fileHash,
-          extractionStatus: "UPLOADED",
-        },
-      });
-
-      await db.knowledgeAuditLog.create({
-        data: {
-          sourceId,
-          userId: session.doctor.id,
-          action: "UPLOAD_DOCUMENT",
-          newValue: JSON.stringify({
-            versionNumber: nextVersionNumber,
-            fileName: file.name,
-            fileHash,
-            fileSize: buffer.byteLength,
-            duplicateOfSource: duplicateDoc?.source?.name || null,
-          }),
-        },
-      });
-
-      const job = await runKnowledgeDocumentIngestionJob({
-        sourceId,
-        versionId: version.id,
-        documentId: document.id,
-        buffer,
-        mimeType: postCheck.normalizedMime,
-        maxPages,
-        actorUserId: session.doctor.id,
-        preExtracted,
-      });
+          maxPages,
+          actorUserId: session.doctor.id,
+          preExtracted,
+        });
+      } catch (ingestErr: any) {
+        if (ingestErr instanceof KnowledgeUploadError) throw ingestErr;
+        console.error("[API /admin/knowledge-library/upload] Ingestion persistence error:", ingestErr?.message || ingestErr);
+        throw new KnowledgeUploadError({
+          code: "DATABASE_PERSISTENCE_FAILED",
+          message: "Failed to persist extracted document pages to the database.",
+          stage: "PROCESSING",
+          httpStatus: 500,
+          retryable: true,
+        });
+      }
 
       promotedStoragePath = null; // Persisted successfully
       createdVersionId = null;
