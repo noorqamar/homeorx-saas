@@ -853,26 +853,28 @@ export function PrescriptionFormClient({
   }, [activeRowIndex]);
 
   const parsedComplaints = parseChiefComplaintLines(chiefComplaint);
+  const effectiveSuggestionQueries =
+    parsedComplaints.length > 0
+      ? parsedComplaints
+      : selectedClinicalSymptoms.map((s) => s.englishName).filter(Boolean);
 
-  // Live debounced synchronization of Chief Complaints with Quick Prescriber suggestions
+  // Live debounced synchronization of Chief Complaints (or selected Clinical Symptoms) with Quick Prescriber suggestions
   useEffect(() => {
     const seq = ++complaintSuggestSeqRef.current;
     const activeComplaints = parseChiefComplaintLines(chiefComplaint);
+    const queries =
+      activeComplaints.length > 0
+        ? activeComplaints
+        : selectedClinicalSymptoms.map((s) => s.englishName).filter(Boolean);
 
-    if (activeComplaints.length === 0) {
-      setComplaintSuggestions(null);
-      setIsLoadingComplaintSuggestions(false);
-      setComplaintSuggestionsError(null);
-      return;
-    }
-
-    setComplaintSuggestions(null);
     setComplaintSuggestionsError(null);
-    setIsLoadingComplaintSuggestions(true);
+    if (queries.length > 0) {
+      setIsLoadingComplaintSuggestions(true);
+    }
 
     const timer = setTimeout(async () => {
       try {
-        const res = await suggestQuickPrescriberForComplaints(activeComplaints);
+        const res = await suggestQuickPrescriberForComplaints(queries);
         if (complaintSuggestSeqRef.current === seq) {
           setComplaintSuggestions(res);
           setIsLoadingComplaintSuggestions(false);
@@ -888,7 +890,7 @@ export function PrescriptionFormClient({
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [chiefComplaint]);
+  }, [chiefComplaint, selectedClinicalSymptoms]);
 
   // Handle URL params for new prescriptions
   useEffect(() => {
@@ -2823,7 +2825,7 @@ export function PrescriptionFormClient({
       <QuickPrescriberSuggestionsDrawer
         isOpen={showComplaintSuggestions}
         onClose={() => setShowComplaintSuggestions(false)}
-        complaints={parsedComplaints}
+        complaints={effectiveSuggestionQueries}
         suggestions={complaintSuggestions}
         isLoading={isLoadingComplaintSuggestions}
         error={complaintSuggestionsError}

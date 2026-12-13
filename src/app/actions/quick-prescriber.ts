@@ -95,18 +95,6 @@ export async function suggestQuickPrescriberForComplaints(
 > {
   await requireApprovedDoctor();
 
-  const cleaned = complaints.map((c) => c.trim()).filter((c) => c.length >= 2);
-  if (cleaned.length === 0) {
-    return {
-      perComplaint: [],
-      sharedRemedies: [],
-      combinedEntries: [],
-      hasDirectCombinedEntry: false,
-      totalMatches: 0,
-      availableSources: [],
-    };
-  }
-
   await ensureQuickPrescriberSeeded();
   await ensureKnowledgeLibraryBaseline();
 
@@ -116,6 +104,18 @@ export async function suggestQuickPrescriberForComplaints(
     select: { id: true, slug: true, name: true, sourceType: true, activeVersionId: true },
     orderBy: { name: "asc" },
   });
+
+  const cleaned = complaints.map((c) => c.trim()).filter((c) => c.length >= 2);
+  if (cleaned.length === 0) {
+    return {
+      perComplaint: [],
+      sharedRemedies: [],
+      combinedEntries: [],
+      hasDirectCombinedEntry: false,
+      totalMatches: 0,
+      availableSources: publishedSources.map((s) => ({ slug: s.slug, name: s.name })),
+    };
+  }
 
   const activeVersionIds = publishedSources
     .filter((s) =>
