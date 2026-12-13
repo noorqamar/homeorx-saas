@@ -321,28 +321,77 @@ export async function reviewKnowledgeEntry(
 export async function bulkApproveCleanEntries(sourceId: string, versionId: string) {
   const session = await requireSuperAdmin();
 
-  // Never auto-approve uncertain entries (needsManualReview === true)
-  const result = await db.knowledgeEntry.updateMany({
+  // Approve REVIEW_REQUIRED entries that are either clean (needsManualReview: false)
+  // or have a valid symptom + at least one remedy with potency or dose/frequency.
+  const candidates = await db.knowledgeEntry.findMany({
     where: {
       sourceId,
       versionId,
       verificationStatus: "REVIEW_REQUIRED",
-      needsManualReview: false,
     },
-    data: { verificationStatus: "APPROVED" },
+    select: {
+      id: true,
+      symptom: true,
+      needsManualReview: true,
+      remedies: {
+        select: {
+          potency: true,
+          frequency: true,
+          administrationNotes: true,
+          remedy: { select: { originalName: true } },
+        },
+      },
+    },
   });
+
+  const approvableIds = candidates
+    .filter((entry) => {
+      if (!entry.needsManualReview) return true;
+      if (!entry.symptom || entry.symptom.trim().length < 5) return false;
+      return entry.remedies.some(
+        (r) =>
+          Boolean(r.remedy?.originalName?.trim()) &&
+          (Boolean(r.potency?.trim()) ||
+            Boolean(r.frequency?.trim()) ||
+            Boolean(r.administrationNotes?.trim()))
+      );
+    })
+    .map((e) => e.id);
+
+  let approvedCount = 0;
+  if (approvableIds.length > 0) {
+    const result = await db.knowledgeEntry.updateMany({
+      where: { id: { in: approvableIds } },
+      data: { verificationStatus: "APPROVED" },
+    });
+    approvedCount = result.count;
+  }
+
+  const [alreadyApprovedCount, pendingReviewCount] = await Promise.all([
+    db.knowledgeEntry.count({
+      where: { sourceId, versionId, verificationStatus: "APPROVED" },
+    }),
+    db.knowledgeEntry.count({
+      where: { sourceId, versionId, verificationStatus: "REVIEW_REQUIRED" },
+    }),
+  ]);
 
   await db.knowledgeAuditLog.create({
     data: {
       sourceId,
       userId: session.doctor.id,
       action: "BULK_APPROVE_VERIFIED_ENTRIES",
-      newValue: JSON.stringify({ versionId, approvedCount: result.count }),
+      newValue: JSON.stringify({
+        versionId,
+        approvedCount,
+        alreadyApprovedCount,
+        pendingReviewCount,
+      }),
     },
   });
 
   revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
-  return { approvedCount: result.count };
+  return { approvedCount, alreadyApprovedCount, pendingReviewCount };
 }
 
 export async function reprocessKnowledgePage(pageId: string, overrideText?: string) {

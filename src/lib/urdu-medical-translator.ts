@@ -1736,6 +1736,47 @@ const CLINICAL_WORD_LEXICON: Record<string, string> = {
   and: "اور",
   general: "عمومی",
   symptoms: "علامات",
+  over: "زیادہ",
+  overeating: "زیادہ کھانا",
+  eating: "کھانا",
+  food: "کھانا",
+  due: "وجہ سے",
+  sedentary: "سست / بیٹھے رہنے کی",
+  habits: "عادات",
+  stools: "پاخانہ",
+  stool: "پاخانہ",
+  hard: "سخت",
+  constipated: "قبض",
+  desire: "خواہش",
+  lie: "لیٹنا",
+  quietly: "خاموشی سے",
+  lies: "پڑا رہنا",
+  heavy: "بھاری",
+  heaviness: "بھاری پن",
+  pressure: "دباؤ",
+  shooting: "تیز ٹیس والا",
+  radiating: "پھیلنے والا",
+  violent: "شدید",
+  spasmodic: "اینٹھن والا",
+  hysterical: "ہسٹریائی",
+  colicky: "مروڑ جیسا",
+  soreness: "دکھن / سوجن",
+  clean: "صاف",
+  coated: "تہہ دار",
+  tongue: "زبان",
+  flatus: "ریاح / گیس",
+  discharging: "خارج ہونا",
+  fatty: "چکنائی والی",
+  rich: "ثقیل",
+  warm: "گرم",
+  cold: "ٹھنڈا",
+  motion: "حرکت",
+  rest: "آرام",
+  region: "حصہ",
+  umbilical: "ناف کے گرد",
+  pelvis: "ناف کے نچلے حصے",
+  portion: "حصہ",
+  front: "اگلا",
 };
 
 function formatUrduAnatomyCondition(part: BodyPartInfo, cond: ConditionPattern): string {
@@ -1830,15 +1871,15 @@ function composeClinicalUrdu(normEng: string): {
     }
   }
 
-  // 2c. Semicolon-separated clinical clauses ("<clause1>; <clause2>")
-  if (normEng.includes(";")) {
-    const clauses = normEng.split(";").map((c) => c.trim()).filter(Boolean);
+  // 2c. Semicolon or colon-separated clinical clauses ("<clause1>; <clause2>" or "<clause1>: <clause2>")
+  if (normEng.includes(";") || normEng.includes(":")) {
+    const clauses = normEng.split(/[;:]/).map((c) => c.trim()).filter(Boolean);
     if (clauses.length >= 2) {
       const translatedClauses = clauses.map((c) => {
         const direct = VERIFIED_URDU_MAP[c]?.urdu || composeClinicalUrdu(c)?.urdu;
         if (direct) return direct;
         const fallback = buildDescriptiveUrduFallback(c);
-        return fallback.confidence >= 0.75 ? fallback.urdu : null;
+        return fallback.urdu && !fallback.urdu.includes("تصدیق درکار") ? fallback.urdu : null;
       });
       if (translatedClauses.every(Boolean)) {
         return {

@@ -222,7 +222,7 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
       const res = await bulkApproveCleanEntries(source.id, latestVersionId);
       setStatusMsg({
         type: "success",
-        text: `Approved ${res.approvedCount} verified entries (entries flagged for manual review were preserved for inspection).`,
+        text: `Approved ${res.approvedCount} new entries (${res.alreadyApprovedCount} total approved, ${res.pendingReviewCount} remaining for manual review).`,
       });
       router.refresh();
     } catch (err: any) {

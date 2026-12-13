@@ -935,6 +935,15 @@ function parseRemedyToken(
     return null;
   }
 
+  const resolvedFrequency =
+    explicitDoseNote?.trim() ||
+    (combinedNote &&
+    /(hourly|hours?|daily|twice|thrice|morning|noon|evening|night|dose|week|min\.?|drops)/i.test(
+      combinedNote
+    )
+      ? combinedNote
+      : null);
+
   return {
     remedyName,
     potency,
@@ -942,17 +951,10 @@ function parseRemedyToken(
     relationshipType,
     sequence,
     administrationNotes: combinedNote,
-    frequency:
-      explicitDoseNote?.trim() ||
-      (combinedNote &&
-      /(hourly|hours?|daily|twice|thrice|morning|noon|evening|night|dose|week|min\.?|drops)/i.test(
-        combinedNote
-      )
-        ? combinedNote
-        : null),
+    frequency: resolvedFrequency,
     duration: combinedNote && /(days?|weeks?|months?)/i.test(combinedNote) ? combinedNote : null,
-    needsManualReview: !potency,
-    reviewNotes: !potency ? "Potency not explicitly detected during extraction" : null,
+    needsManualReview: !potency && !resolvedFrequency,
+    reviewNotes: !potency && !resolvedFrequency ? "Potency not explicitly detected during extraction" : null,
   };
 }
 
@@ -1886,9 +1888,9 @@ export async function reprocessKnowledgeDocumentStaging(params: {
     preExtracted,
   });
 
-  // Backfill Urdu translations onto any surviving APPROVED entries that lack them
+  // Refresh Urdu translations onto all surviving APPROVED entries
   const survivingEntries = await db.knowledgeEntry.findMany({
-    where: { sourceId, versionId },
+    where: { sourceId, versionId, verificationStatus: "APPROVED" },
     select: { id: true, categoryName: true, symptom: true, reviewNotes: true },
   });
   for (const se of survivingEntries) {
@@ -1900,26 +1902,24 @@ export async function reprocessKnowledgeDocumentStaging(params: {
     } catch {
       parsedMeta = null;
     }
-    if (!parsedMeta || !parsedMeta.urduSymptom || !parsedMeta.urduCategory) {
-      const urduCat = translateClinicalTermToUrdu({
-        englishName: se.categoryName || "General Reference",
-        rawCategory: se.categoryName,
-      }).urduName;
-      const urduSym = translateClinicalTermToUrdu({
-        englishName: se.symptom,
-        rawCategory: se.categoryName,
-      }).urduName;
-      const nextMeta = {
-        ...(parsedMeta || {}),
-        chiefComplaint: parsedMeta?.chiefComplaint || se.categoryName || "General Reference",
-        urduCategory: urduCat,
-        urduSymptom: urduSym,
-      };
-      await db.knowledgeEntry.update({
-        where: { id: se.id },
-        data: { reviewNotes: JSON.stringify(nextMeta) },
-      });
-    }
+    const urduCat = translateClinicalTermToUrdu({
+      englishName: se.categoryName || "General Reference",
+      rawCategory: se.categoryName,
+    }).urduName;
+    const urduSym = translateClinicalTermToUrdu({
+      englishName: se.symptom,
+      rawCategory: se.categoryName,
+    }).urduName;
+    const nextMeta = {
+      ...(parsedMeta || {}),
+      chiefComplaint: parsedMeta?.chiefComplaint || se.categoryName || "General Reference",
+      urduCategory: urduCat,
+      urduSymptom: urduSym,
+    };
+    await db.knowledgeEntry.update({
+      where: { id: se.id },
+      data: { reviewNotes: JSON.stringify(nextMeta) },
+    });
   }
 
   return { success: true, documentId: doc.id, versionId, job };
