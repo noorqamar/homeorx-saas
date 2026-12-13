@@ -1717,7 +1717,25 @@ const CLINICAL_WORD_LEXICON: Record<string, string> = {
   prostration: "شدید نقاہت",
   trembling: "کپکپاہٹ",
   tremor: "لرزش / کپکپاہٹ",
-  palpitation: "دل کی دھڑکن",
+  palpitation: "دل کی دھڑکن تیز ہونا",
+  breathlessness: "سانس پھولنا",
+  anemia: "خون کی کمی",
+  tension: "تناؤ / دباؤ",
+  prolonged: "طویل",
+  progressive: "بتدریج بڑھنے والی",
+  pernicious: "شدید / مہلک",
+  excitement: "ہیجان",
+  sexual: "جنسی",
+  brain: "دماغی / ذہنی",
+  fag: "تھکاوٹ",
+  after: "کے بعد",
+  before: "سے پہلے",
+  during: "کے دوران",
+  with: "کے ساتھ",
+  without: "بغیر",
+  and: "اور",
+  general: "عمومی",
+  symptoms: "علامات",
 };
 
 function formatUrduAnatomyCondition(part: BodyPartInfo, cond: ConditionPattern): string {
@@ -1757,19 +1775,77 @@ function composeClinicalUrdu(normEng: string): {
     }
   }
 
-  // 2. "<condition> with <feature>"
+  // 2. "<condition> with <feature>" (supports compound features like "palpitation and breathlessness")
   const withMatch = normEng.match(/^(.+?)\s+with\s+(.+)$/);
   if (withMatch) {
     const left = withMatch[1].trim();
     const right = withMatch[2].trim();
-    const leftUrdu = VERIFIED_URDU_MAP[left]?.urdu || CLINICAL_WORD_LEXICON[left];
-    const rightUrdu = VERIFIED_URDU_MAP[right]?.urdu || CLINICAL_WORD_LEXICON[right];
+    const leftUrdu =
+      VERIFIED_URDU_MAP[left]?.urdu ||
+      CLINICAL_WORD_LEXICON[left] ||
+      composeClinicalUrdu(left)?.urdu;
+    const translateRightPart = (part: string): string | undefined =>
+      VERIFIED_URDU_MAP[part]?.urdu ||
+      CLINICAL_WORD_LEXICON[part] ||
+      composeClinicalUrdu(part)?.urdu;
+    let rightUrdu = translateRightPart(right);
+    if (!rightUrdu && /\s+and\s+/.test(right)) {
+      const subParts = right.split(/\s+and\s+/).map((p) => p.trim()).filter(Boolean);
+      const translatedSubs = subParts.map(translateRightPart);
+      if (translatedSubs.every(Boolean)) {
+        rightUrdu = translatedSubs.join(" اور ");
+      }
+    }
     if (leftUrdu && rightUrdu) {
       return {
-        urdu: `${leftUrdu} مع ${rightUrdu}`,
+        urdu: `${leftUrdu}، ${rightUrdu} کے ساتھ`,
         category: VERIFIED_URDU_MAP[left]?.category,
         confidence: 0.89,
       };
+    }
+  }
+
+  // 2b. "<condition> after <trigger>"
+  const afterMatch = normEng.match(/^(.+?)\s+after\s+(.+)$/);
+  if (afterMatch) {
+    const left = afterMatch[1].trim();
+    const right = afterMatch[2].trim();
+    const leftUrdu =
+      VERIFIED_URDU_MAP[left]?.urdu ||
+      CLINICAL_WORD_LEXICON[left] ||
+      composeClinicalUrdu(left)?.urdu;
+    const rightTokens = right.split(/\s+/).filter(Boolean);
+    const rightPhrase =
+      VERIFIED_URDU_MAP[right]?.urdu ||
+      CAUSE_URDU_MAP[right] ||
+      (rightTokens.length > 0 && rightTokens.every((t) => CLINICAL_WORD_LEXICON[t])
+        ? rightTokens.map((t) => CLINICAL_WORD_LEXICON[t]).join(" ")
+        : undefined);
+    if (leftUrdu && rightPhrase) {
+      return {
+        urdu: `${rightPhrase} کے بعد ${leftUrdu}`,
+        category: VERIFIED_URDU_MAP[left]?.category,
+        confidence: 0.88,
+      };
+    }
+  }
+
+  // 2c. Semicolon-separated clinical clauses ("<clause1>; <clause2>")
+  if (normEng.includes(";")) {
+    const clauses = normEng.split(";").map((c) => c.trim()).filter(Boolean);
+    if (clauses.length >= 2) {
+      const translatedClauses = clauses.map((c) => {
+        const direct = VERIFIED_URDU_MAP[c]?.urdu || composeClinicalUrdu(c)?.urdu;
+        if (direct) return direct;
+        const fallback = buildDescriptiveUrduFallback(c);
+        return fallback.confidence >= 0.75 ? fallback.urdu : null;
+      });
+      if (translatedClauses.every(Boolean)) {
+        return {
+          urdu: translatedClauses.join("؛ "),
+          confidence: 0.85,
+        };
+      }
     }
   }
 
@@ -1853,15 +1929,15 @@ function buildDescriptiveUrduFallback(englishName: string): {
 
   if (mappedTokens.length > 0 && matchedCount === tokens.length) {
     return {
-      urdu: mappedTokens.join(" — "),
-      confidence: 0.82,
+      urdu: mappedTokens.join(" "),
+      confidence: 0.84,
     };
   }
 
   if (mappedTokens.length > 0) {
     return {
-      urdu: `${mappedTokens.join(" ")} سے متعلق طبی علامت`,
-      confidence: 0.7,
+      urdu: mappedTokens.join(" — "),
+      confidence: 0.72,
     };
   }
 

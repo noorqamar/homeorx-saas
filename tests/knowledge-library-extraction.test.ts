@@ -124,6 +124,45 @@ async function run() {
   assert.ok(!ingSrc.includes("db.quickPrescriberEntry.create("));
   console.log("✅ TEST 9: Staging isolation & existing repository protection verified");
 
+  // 10. Hyphenated continuation with empty middle column + X-shifted remedy prefix + Urdu translation
+  const page24Sample = [
+    "ANAEMIA (GENERAL SYMPTOMS)",
+    "Symptoms\tRemedy\tFrequency And Doses",
+    "Anaemia with palpitation and breath-\tStrophanthus",
+    "lessness\t\t5-10 drops",
+    "Phosphorus 200 Anaemia after prolonged nervous tension\t3 hourly",
+    "Progressive and pernicious anaemia; brain - fag and sexual excitement\tPicric acid 30\t4 hourly",
+  ].join("\n");
+
+  const parsedP24 = parseKnowledgePageEntries(page24Sample, 24, "General Reference", {
+    skipPageClassification: true,
+  });
+  assert.equal(parsedP24.entries.length, 3, "Should merge hyphenated continuation into 3 rows");
+  assert.equal(parsedP24.entries[0].symptom, "Anaemia with palpitation and breathlessness");
+  assert.equal(parsedP24.entries[0].remedies[0].remedyName, "Strophanthus");
+  assert.equal(parsedP24.entries[0].remedies[0].frequency, "5-10 drops");
+
+  assert.equal(parsedP24.entries[1].symptom, "Anaemia after prolonged nervous tension");
+  assert.equal(parsedP24.entries[1].remedies[0].remedyName, "Phosphorus");
+  assert.equal(parsedP24.entries[1].remedies[0].potency, "200");
+  assert.equal(parsedP24.entries[1].remedies[0].frequency, "3 hourly");
+
+  assert.equal(
+    parsedP24.entries[2].symptom,
+    "Progressive and pernicious anaemia; brain - fag and sexual excitement"
+  );
+  assert.equal(parsedP24.entries[2].remedies[0].remedyName, "Picric acid");
+  assert.equal(parsedP24.entries[2].remedies[0].potency, "30");
+  assert.equal(parsedP24.entries[2].remedies[0].frequency, "4 hourly");
+
+  const p24Meta0 = JSON.parse(parsedP24.entries[0].reviewNotes || "{}");
+  assert.ok(p24Meta0.urduSymptom && p24Meta0.urduSymptom.includes("سانس پھولنا"), `Expected Urdu breathlessness, got: ${p24Meta0.urduSymptom}`);
+  assert.ok(!p24Meta0.urduSymptom.includes("سے متعلق طبی علامت"), `Should not use generic fallback: ${p24Meta0.urduSymptom}`);
+  const p24Meta1 = JSON.parse(parsedP24.entries[1].reviewNotes || "{}");
+  assert.ok(p24Meta1.urduSymptom && p24Meta1.urduSymptom.includes("خون کی کمی"), `Expected Urdu anaemia, got: ${p24Meta1.urduSymptom}`);
+  assert.ok(!p24Meta1.urduSymptom.includes("سے متعلق طبی علامت"), `Should not use generic fallback: ${p24Meta1.urduSymptom}`);
+  console.log("✅ TEST 10: Hyphenated continuation, X-shifted remedy rescue & multi-clause Urdu verified");
+
   console.log("\n🎉 All Knowledge Library extraction quality & staging tests passed!");
 }
 

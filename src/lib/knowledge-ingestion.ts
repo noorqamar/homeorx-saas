@@ -462,8 +462,8 @@ export async function extractDocumentPages(
                 const freqIt = row.find((i) => /^Frequency$/i.test(i.s));
                 if (symIt && remIt) {
                   lastCols = {
-                    xRem: remIt.x - 12,
-                    xFreq: freqIt ? freqIt.x - 12 : remIt.x + 120,
+                    xRem: Math.max(185, remIt.x - 24),
+                    xFreq: freqIt ? freqIt.x - 14 : remIt.x + 120,
                   };
                   yHeader = y;
                   break;
@@ -600,7 +600,7 @@ export async function extractDocumentPages(
       const text = String(pageObj?.text || "")
         .replace(/\r\n/g, "\n")
         .split("\n")
-        .map((line) => line.replace(/[^\S\t\n]+/g, " ").replace(/\t+/g, "\t").trim())
+        .map((line) => line.replace(/[^\S\t\n]+/g, " ").trim())
         .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0))
         .join("\n")
         .trim();
@@ -976,6 +976,29 @@ function stripLeadingOcrBullet(symptomCol: string): string {
     .trim();
 }
 
+function isLikelyDoseOrFrequencyText(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return false;
+  if (/^\d+(?:\s*-\s*\d+)?\s*(?:drops?|pills?|tabs?|tablets?|globules?|hourly|hours?|min\.?|times?|doses?)\b/i.test(clean)) {
+    return true;
+  }
+  if (/^(?:once|twice|thrice|daily|every\s+\d+|bd|tds|qid|od|hs|sos)\b/i.test(clean)) {
+    return true;
+  }
+  if (/\b(?:hourly|hours?|min\.?|drops?)\b/i.test(clean) && !/\b[A-Z][a-z]{2,}\b/.test(clean)) {
+    return true;
+  }
+  return false;
+}
+
+function extractLeadingRemedyPrefix(symptom: string): { remedy: string; symptom: string } | null {
+  const m = symptom.match(
+    /^([A-Z][a-z]{2,}(?:\s+[a-z]{2,})?\s+(?:200[CX]?|30[CX]?|12[CX]|6[CX]|3[CX]|10M|1M|CM|Q|MT)(?:\s+or\s+(?:200[CX]?|30[CX]?|12[CX]|6[CX]|3[CX]|10M|1M|CM|Q|MT))?)\s+([A-Z].+)$/
+  );
+  if (!m) return null;
+  return { remedy: m[1].trim(), symptom: m[2].trim() };
+}
+
 export interface StructuredEntryReviewMetadata {
   chiefComplaint: string;
   urduCategory?: string;
@@ -1038,9 +1061,22 @@ export function parseKnowledgePageEntries(
         .replace(/(\w)-\s+(\w)/g, "$1$2")
         .replace(/\s+/g, " ")
         .trim();
-      const symptomClean = stripLeadingOcrBullet(symptomJoined);
-      const remedyJoined = row.remedyParts.join(" ").replace(/\s+/g, " ").trim();
-      const doseJoined = row.doseParts.join(" ").replace(/\s+/g, " ").trim() || null;
+      let symptomClean = stripLeadingOcrBullet(symptomJoined);
+      let remedyJoined = row.remedyParts.join(" ").replace(/\s+/g, " ").trim();
+      let doseJoined = row.doseParts.join(" ").replace(/\s+/g, " ").trim() || null;
+
+      if (remedyJoined && isLikelyDoseOrFrequencyText(remedyJoined)) {
+        doseJoined = doseJoined ? `${remedyJoined} ${doseJoined}` : remedyJoined;
+        remedyJoined = "";
+      }
+
+      if (!remedyJoined) {
+        const rescued = extractLeadingRemedyPrefix(symptomClean);
+        if (rescued) {
+          remedyJoined = rescued.remedy;
+          symptomClean = rescued.symptom;
+        }
+      }
 
       if (!symptomClean || symptomClean.length < 4 || !remedyJoined) return;
       if (/^(?:Symptoms|Remedy|Frequency|And Doses)$/i.test(remedyJoined)) return;
@@ -1055,7 +1091,9 @@ export function parseKnowledgePageEntries(
       const remedies: ParsedKnowledgeRemedy[] = [];
       remedyTokens.forEach((tok, idx) => {
         const parsed = parseRemedyToken(
-          doseJoined && !POTENCY_REGEX.test(tok) ? `${tok} ${doseJoined}` : tok,
+          doseJoined && !POTENCY_REGEX.test(tok) && POTENCY_REGEX.test(doseJoined)
+            ? `${tok} ${doseJoined}`
+            : tok,
           1,
           idx + 1,
           remedyTokens.length > 1 ? "alternative_choice" : "single",
@@ -1112,12 +1150,13 @@ export function parseKnowledgePageEntries(
     };
 
     for (const line of rawLines) {
-      const cols = line.split("\t").map((c) => c.trim()).filter(Boolean);
-      const firstCol = cols[0] || "";
+      const rawCols = line.split("\t").map((c) => c.trim());
+      const nonEmptyCols = rawCols.filter(Boolean);
+      const firstCol = rawCols[0] || "";
 
       // Detect ALL-CAPS Chief Complaint heading (no tabs or single column uppercase)
       if (
-        cols.length === 1 &&
+        nonEmptyCols.length === 1 &&
         firstCol.length >= 3 &&
         firstCol.length <= 65 &&
         /^[A-Z][A-Z0-9\s/&,'()-]+$/.test(firstCol) &&
@@ -1134,10 +1173,48 @@ export function parseKnowledgePageEntries(
         continue;
       }
 
-      const startsWithBullet = /^(?:[Q%wx@zxtx•■□◆◇]|(?:oo|00))\s+[A-Z]/i.test(firstCol);
-      const hasRemedyColumn = cols.length >= 2;
+      let c1 = "";
+      let c2 = "";
+      let c3 = "";
+      if (rawCols.length >= 3) {
+        c1 = rawCols[0];
+        c2 = rawCols[1];
+        c3 = rawCols.slice(2).join(" ").trim();
+      } else if (rawCols.length === 2) {
+        c1 = rawCols[0];
+        c2 = rawCols[1];
+      } else {
+        c1 = rawCols[0] || "";
+      }
 
-      if (hasRemedyColumn || startsWithBullet) {
+      if (c2 && isLikelyDoseOrFrequencyText(c2) && !c3) {
+        c3 = c2;
+        c2 = "";
+      }
+
+      if (!c2) {
+        const rescued = extractLeadingRemedyPrefix(stripLeadingOcrBullet(c1));
+        if (rescued) {
+          c1 = rescued.symptom;
+          c2 = rescued.remedy;
+        }
+      }
+
+      const startsWithBullet = /^(?:[Q%wx@zxtx•■□◆◇]|(?:oo|00))\s+[A-Z]/i.test(c1);
+      const hasRemedyColumn = Boolean(c2);
+      const isLowercaseContinuation = /^[a-z]/.test(c1) || !c1;
+      const hasDoseOnlyContinuation = Boolean(
+        !c2 &&
+          c3 &&
+          activeRow &&
+          (activeRow.doseParts.length === 0 || isLowercaseContinuation)
+      );
+
+      if (hasDoseOnlyContinuation && activeRow) {
+        activeRow.rawLines.push(line);
+        if (c1) activeRow.symptomParts.push(c1);
+        activeRow.doseParts.push(c3);
+      } else if (hasRemedyColumn || startsWithBullet) {
         // If activeRow already has a remedy and this line ALSO has a remedy or bullet, flush activeRow
         if (activeRow && (activeRow.remedyParts.length > 0 || startsWithBullet)) {
           flushRow(activeRow);
@@ -1153,25 +1230,13 @@ export function parseKnowledgePageEntries(
           };
         }
         activeRow.rawLines.push(line);
-        if (cols.length >= 3) {
-          activeRow.symptomParts.push(cols[0]);
-          activeRow.remedyParts.push(cols[1]);
-          activeRow.doseParts.push(cols.slice(2).join(" "));
-        } else if (cols.length === 2) {
-          // Could be [symptom, remedy+dose] OR [remedy, dose]
-          if (activeRow.symptomParts.length === 0) {
-            activeRow.symptomParts.push(cols[0]);
-            activeRow.remedyParts.push(cols[1]);
-          } else {
-            activeRow.symptomParts.push(cols[0]);
-            activeRow.remedyParts.push(cols[1]);
-          }
-        } else {
-          activeRow.symptomParts.push(firstCol);
-        }
+        if (c1) activeRow.symptomParts.push(c1);
+        if (c2) activeRow.remedyParts.push(c2);
+        if (c3) activeRow.doseParts.push(c3);
       } else if (activeRow) {
         activeRow.rawLines.push(line);
-        activeRow.symptomParts.push(firstCol);
+        if (c1) activeRow.symptomParts.push(c1);
+        if (c3) activeRow.doseParts.push(c3);
       }
     }
     flushRow(activeRow);
@@ -1464,42 +1529,68 @@ export async function runKnowledgeDocumentIngestionJob(params: {
             const entryKey = `kl-${sourceId.slice(-6)}-${versionId.slice(-6)}-p${item.sourcePage}-i${idx}-${slugifyKnowledgeText(item.symptom).slice(0, 32)}`;
 
             const masterCategory = mapSourceCategoryToMasterCategory(item.categoryName);
-            const createdEntry = await db.knowledgeEntry.upsert({
-              where: { entryKey },
-              update: {
-                categoryId,
-                categoryName: item.categoryName,
-                subcategory: masterCategory,
-                symptom: item.symptom,
-                title: item.symptom,
-                originalText: item.originalText,
-                sourcePage: item.sourcePage,
-                needsManualReview: item.needsManualReview || Boolean(dupMatch),
-                duplicateOfEntryId: dupMatch?.id ?? null,
-                reviewNotes: dupMatch
-                  ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
-                  : item.reviewNotes,
-              },
-              create: {
-                entryKey,
-                sourceId,
-                versionId,
-                categoryId,
-                categoryName: item.categoryName,
-                subcategory: masterCategory,
-                entryType: "SYMPTOM_REMEDY",
-                title: item.symptom,
-                symptom: item.symptom,
-                originalText: item.originalText,
-                sourcePage: item.sourcePage,
-                verificationStatus: "REVIEW_REQUIRED",
-                needsManualReview: item.needsManualReview || Boolean(dupMatch),
-                duplicateOfEntryId: dupMatch?.id ?? null,
-                reviewNotes: dupMatch
-                  ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
-                  : item.reviewNotes,
-              },
-            });
+            const existingSamePage = dupMatch
+              ? await db.knowledgeEntry.findFirst({
+                  where: {
+                    sourceId,
+                    versionId,
+                    sourcePage: item.sourcePage,
+                    symptom: dupMatch.symptom,
+                  },
+                  select: { id: true, verificationStatus: true },
+                })
+              : null;
+
+            const createdEntry = existingSamePage
+              ? await db.knowledgeEntry.update({
+                  where: { id: existingSamePage.id },
+                  data: {
+                    categoryId,
+                    categoryName: item.categoryName,
+                    subcategory: masterCategory,
+                    symptom: item.symptom,
+                    title: item.symptom,
+                    originalText: item.originalText,
+                    sourcePage: item.sourcePage,
+                    reviewNotes: item.reviewNotes,
+                  },
+                })
+              : await db.knowledgeEntry.upsert({
+                  where: { entryKey },
+                  update: {
+                    categoryId,
+                    categoryName: item.categoryName,
+                    subcategory: masterCategory,
+                    symptom: item.symptom,
+                    title: item.symptom,
+                    originalText: item.originalText,
+                    sourcePage: item.sourcePage,
+                    needsManualReview: item.needsManualReview || Boolean(dupMatch),
+                    duplicateOfEntryId: dupMatch?.id ?? null,
+                    reviewNotes: dupMatch
+                      ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
+                      : item.reviewNotes,
+                  },
+                  create: {
+                    entryKey,
+                    sourceId,
+                    versionId,
+                    categoryId,
+                    categoryName: item.categoryName,
+                    subcategory: masterCategory,
+                    entryType: "SYMPTOM_REMEDY",
+                    title: item.symptom,
+                    symptom: item.symptom,
+                    originalText: item.originalText,
+                    sourcePage: item.sourcePage,
+                    verificationStatus: "REVIEW_REQUIRED",
+                    needsManualReview: item.needsManualReview || Boolean(dupMatch),
+                    duplicateOfEntryId: dupMatch?.id ?? null,
+                    reviewNotes: dupMatch
+                      ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
+                      : item.reviewNotes,
+                  },
+                });
 
             // Replace remedies for this draft/review entry idempotently
             await db.knowledgeEntryRemedy.deleteMany({
@@ -1794,6 +1885,42 @@ export async function reprocessKnowledgeDocumentStaging(params: {
     actorUserId,
     preExtracted,
   });
+
+  // Backfill Urdu translations onto any surviving APPROVED entries that lack them
+  const survivingEntries = await db.knowledgeEntry.findMany({
+    where: { sourceId, versionId },
+    select: { id: true, categoryName: true, symptom: true, reviewNotes: true },
+  });
+  for (const se of survivingEntries) {
+    let parsedMeta: Record<string, unknown> | null = null;
+    try {
+      if (se.reviewNotes?.trim().startsWith("{")) {
+        parsedMeta = JSON.parse(se.reviewNotes);
+      }
+    } catch {
+      parsedMeta = null;
+    }
+    if (!parsedMeta || !parsedMeta.urduSymptom || !parsedMeta.urduCategory) {
+      const urduCat = translateClinicalTermToUrdu({
+        englishName: se.categoryName || "General Reference",
+        rawCategory: se.categoryName,
+      }).urduName;
+      const urduSym = translateClinicalTermToUrdu({
+        englishName: se.symptom,
+        rawCategory: se.categoryName,
+      }).urduName;
+      const nextMeta = {
+        ...(parsedMeta || {}),
+        chiefComplaint: parsedMeta?.chiefComplaint || se.categoryName || "General Reference",
+        urduCategory: urduCat,
+        urduSymptom: urduSym,
+      };
+      await db.knowledgeEntry.update({
+        where: { id: se.id },
+        data: { reviewNotes: JSON.stringify(nextMeta) },
+      });
+    }
+  }
 
   return { success: true, documentId: doc.id, versionId, job };
 }
