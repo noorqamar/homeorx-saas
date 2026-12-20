@@ -600,10 +600,10 @@ export async function extractDocumentPages(
       const text = String(pageObj?.text || "")
         .replace(/\r\n/g, "\n")
         .split("\n")
-        .map((line) => line.replace(/[^\S\t\n]+/g, " ").trim())
+        .map((line) => line.replace(/[^\S\t\n]+/g, " ").replace(/^ +| +$/g, ""))
         .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0))
         .join("\n")
-        .trim();
+        .replace(/^\n+|\n+$/g, "");
       const isScanned = text.length < 15;
       pages.push({
         pageNumber: i + 1,
@@ -800,7 +800,8 @@ export function classifyKnowledgePage(
     };
   }
 
-  if (pageNumber === 1 && (trimmed.length < 120 || !/Symptoms\s+Remedy/i.test(trimmed))) {
+  const explicitLayout = /^(?:Remedy:\s*\S|[^\t\n]+\t[^\t\n]+\t|[A-Z][A-Z ]+\s+[—–]\s+.+:\s+\S)/m.test(trimmed);
+  if (!explicitLayout && pageNumber === 1 && (trimmed.length < 120 || !/Symptoms\s+Remedy/i.test(trimmed))) {
     return {
       category: "COVER_OR_NOISE",
       reason: "Title/cover page with OCR noise; excluded from clinical extraction.",
@@ -809,7 +810,7 @@ export function classifyKnowledgePage(
     };
   }
 
-  if (trimmed.length < 50) {
+  if (!explicitLayout && trimmed.length < 50) {
     return {
       category: "LOW_QUALITY_EXTRACTION",
       reason: "Extracted text too short for reliable clinical structuring.",
@@ -852,25 +853,16 @@ export function extractClinicalModalities(symptomText: string): ExtractedModalit
   const timeSet = new Set<string>();
   const concSet = new Set<string>();
 
-  const aggMatches = symptomText.matchAll(
-    /\b(?:worse|aggravated|agg\.?)\s+(?:by|from|in|during|after|on|at|when)?\s*([^.;]+)/gi
-  );
-  for (const m of aggMatches) {
-    const raw = m[1].trim();
-    for (const part of raw.split(/\s*,\s*|\s+\band\b\s+/i)) {
-      const cleaned = part.replace(/^(?:in|on|at|by|from|during|after|the)\s+/i, "").trim();
-      if (cleaned.length >= 3 && cleaned.length <= 60) aggSet.add(cleaned);
-    }
-  }
-
-  const relMatches = symptomText.matchAll(
-    /\b(?:better|relieved|ameliorated|amel\.?)\s+(?:by|from|in|during|after|on|at|when)?\s*([^.;]+)/gi
-  );
-  for (const m of relMatches) {
-    const raw = m[1].trim();
-    for (const part of raw.split(/\s*,\s*|\s+\band\b\s+/i)) {
-      const cleaned = part.replace(/^(?:in|on|at|by|from|during|after|the)\s+/i, "").trim();
-      if (cleaned.length >= 3 && cleaned.length <= 60) relSet.add(cleaned);
+  // A new direction starts a new clause even when OCR loses punctuation.
+  const clauses = symptomText.split(/(?=\b(?:worse|aggravated|agg\b|better|relieved|ameliorated|amel\b|associated with|accompanied by)\b)|(?=[<>])/i);
+  for (const clause of clauses) {
+    const direction = clause.match(/^(worse|aggravated|agg\.?|better|relieved|ameliorated|amel\.?|[<>])\s*/i);
+    if (!direction) continue;
+    const factors = /^(?:worse|aggravated|agg|<)/i.test(direction[1]) ? aggSet : relSet;
+    const body = clause.slice(direction[0].length).split(/[.;]/, 1)[0].replace(/[,\s]+$/, "");
+    for (const part of body.split(/\s+and\s+/i)) {
+      const factor = part.trim().replace(/^(?:by|from)\s+/i, "");
+      if (factor) factors.add(factor);
     }
   }
 
@@ -1010,7 +1002,7 @@ export interface StructuredEntryReviewMetadata {
   timeModalities: string[];
   concomitants: string[];
   frequencyDose: string | null;
-  extractionMethod: "TABLE_3COL" | "LINE_SEPARATOR";
+  extractionMethod: "TABLE_3COL" | "LINE_SEPARATOR" | "MATERIA_MEDICA_PROSE" | "REPERTORY_RUBRIC";
   confidence: number;
   existingMatchClassification: CandidateMatchClassification;
   matchedRecordName: string | null;
@@ -1037,11 +1029,58 @@ export function parseKnowledgePageEntries(
   const rawLines = pageText
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((l) => l.trim())
     .filter((l) => l.length > 0 && !isRunningHeaderOrFooter(l));
 
   let currentCategory = initialCategory;
   const entries: ParsedKnowledgeEntry[] = [];
+
+  // Explicit remedy headings and rubric paths delimit sections inside mixed pages.
+  const remedyHeading = /^Remedy:\s*([A-Za-z][A-Za-z .'-]*)$/i;
+  const rubricPath = /^([A-Z][A-Z ]+)\s+[—–]\s+([^:\t]+):\s+([^:\t]+)$/;
+  if (rawLines.some(line => remedyHeading.test(line) || rubricPath.test(line))) {
+    let pending: string[] = [];
+    let heading = "";
+    const flush = () => {
+      if (!pending.length) return;
+      const section = parseKnowledgePageEntries(pending.join("\n"), pageNumber, currentCategory, { skipPageClassification: true });
+      entries.push(...section.entries);
+      currentCategory = section.lastCategory;
+      pending = [];
+    };
+    for (const line of rawLines) {
+      const remedy = line.match(remedyHeading);
+      if (remedy) {
+        flush();
+        heading = line;
+        continue;
+      }
+      const rubric = line.match(rubricPath);
+      const prose = heading && line.match(/^([A-Z][a-z ]{1,30})[.—:]\s*[—–]?\s+([^\t]+)$/);
+      if (!rubric && !prose) {
+        if (line.includes("\t") || /^[A-Z][A-Z ]+$/.test(line)) heading = "";
+        pending.push(line);
+        continue;
+      }
+      flush();
+      if (rubric) heading = "";
+      const category = (rubric || prose)![1].trim();
+      const symptom = (rubric || prose)![2].trim();
+      const remedyText = rubric ? rubric[3] : heading.match(remedyHeading)![1];
+      const parsed = parseKnowledgePageEntries(symptom + "\t" + remedyText, pageNumber, category, { skipPageClassification: true });
+      for (const entry of parsed.entries) {
+        const metadata: StructuredEntryReviewMetadata = JSON.parse(entry.reviewNotes!);
+        metadata.extractionMethod = rubric ? "REPERTORY_RUBRIC" : "MATERIA_MEDICA_PROSE";
+        metadata.warnings.push("Verify section scope and source wording.");
+        entry.originalText = rubric ? line : heading + "\n" + line;
+        entry.needsManualReview = true;
+        entry.reviewNotes = JSON.stringify(metadata);
+        entries.push(entry);
+      }
+      currentCategory = category;
+    }
+    flush();
+    return { entries, lastCategory: currentCategory, pageCategory: classification.category };
+  }
 
   // Reconstruct multi-line 3-column table rows when tabs are present
   const hasTabs = rawLines.some((l) => l.includes("\t"));
@@ -1123,6 +1162,9 @@ export function parseKnowledgePageEntries(
         pageNumber,
       });
 
+      if (urduSym.needsUrduReview || urduCat.needsUrduReview) {
+        warnings.push("Urdu translation requires review.");
+      }
       const meta: StructuredEntryReviewMetadata = {
         chiefComplaint: row.category,
         urduCategory: urduCat.urduName,
@@ -1145,7 +1187,7 @@ export function parseKnowledgePageEntries(
         symptom: symptomClean,
         originalText: row.rawLines.join("\n"),
         sourcePage: pageNumber,
-        needsManualReview: remedies.some((r) => r.needsManualReview),
+        needsManualReview: warnings.length > 0,
         reviewNotes: JSON.stringify(meta),
         remedies,
       });
@@ -1269,7 +1311,7 @@ export function parseKnowledgePageEntries(
     const rhs = sepMatch[2].trim();
     if (!symptom || !rhs || symptom.length < 2) continue;
 
-    const optionChunks = rhs.split(/\s+\bor\b\s+|\s*\/\s*/i);
+    const optionChunks = rhs.split(/(?:\s+or\s+|\s*\/\s*)(?=[A-Za-z])(?!Q\b|CM\b|MT\b|LM\d)/i);
     const remedies: ParsedKnowledgeRemedy[] = [];
 
     optionChunks.forEach((chunk, optIdx) => {
@@ -1301,9 +1343,16 @@ export function parseKnowledgePageEntries(
     if (remedies.length === 0) continue;
 
     const modalities = extractClinicalModalities(symptom);
-    const anyReview = remedies.some((r) => r.needsManualReview);
+    const warnings: string[] = [];
+    if (remedies.some((r) => r.needsManualReview)) warnings.push("Potency requires review.");
+    const urduCategory = translateClinicalTermToUrdu({ englishName: currentCategory, pageNumber });
+    const urduSymptom = translateClinicalTermToUrdu({ englishName: symptom, rawCategory: currentCategory, pageNumber });
+    if (urduCategory.needsUrduReview || urduSymptom.needsUrduReview) warnings.push("Urdu translation requires review.");
+    const anyReview = warnings.length > 0;
     const meta: StructuredEntryReviewMetadata = {
       chiefComplaint: currentCategory,
+      urduCategory: urduCategory.urduName,
+      urduSymptom: urduSymptom.urduName,
       aggravatingFactors: modalities.aggravatingFactors,
       relievingFactors: modalities.relievingFactors,
       timeModalities: modalities.timeModalities,
@@ -1313,7 +1362,7 @@ export function parseKnowledgePageEntries(
       confidence: anyReview ? 0.78 : 0.9,
       existingMatchClassification: "NEW_CANDIDATE",
       matchedRecordName: null,
-      warnings: anyReview ? ["Potency not explicitly detected during extraction."] : [],
+      warnings,
     };
     entries.push({
       categoryName: currentCategory,

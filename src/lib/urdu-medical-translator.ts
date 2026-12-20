@@ -2086,7 +2086,6 @@ export function translateClinicalTermToUrdu(params: {
 
   // Step 4: Descriptive Clinical Urdu Fallback (always valid Urdu script, never empty)
   const fallback = buildDescriptiveUrduFallback(params.englishName);
-  const lowConfidence = fallback.confidence < 0.75;
   return {
     urduName: fallback.urdu,
     urduAliases: null,
@@ -2094,11 +2093,9 @@ export function translateClinicalTermToUrdu(params: {
     translationSource: "DESCRIPTIVE_FALLBACK",
     translationMethod: "composer",
     translationConfidence: fallback.confidence,
-    translationStatus: lowConfidence ? "NEEDS_REVIEW" : "AUTO_GENERATED",
-    needsUrduReview: lowConfidence,
-    reviewReason: lowConfidence
-      ? `Provisional Urdu generated for "${params.englishName}". Verify clinical nuance if needed.`
-      : null,
+    translationStatus: "NEEDS_REVIEW",
+    needsUrduReview: true,
+    reviewReason: "Verify the full provisional translation against the source.",
   };
 }
 

@@ -111,6 +111,36 @@ async function run() {
   assert.ok(mods.concomitants.some((c) => /dry cough/i.test(c)));
   console.log("✅ TEST 8: Symptom-modality-concomitant relationships preserved");
 
+  const directional = extractClinicalModalities("Pain worse after eating, better with pressure");
+  assert.deepEqual(directional.aggravatingFactors, ["after eating"]);
+  assert.deepEqual(directional.relievingFactors, ["with pressure"]);
+  for (const potency of ["Q", "3X", "6X", "30", "200", "1M", "10M", "CM"]) {
+    const source = `Pain in left temple\tBryonia ${potency}\n\t\t4 hourly`;
+    const [entry] = parseKnowledgePageEntries(source, 17, "Head", { skipPageClassification: true }).entries;
+    assert.equal(entry.symptom, "Pain in left temple");
+    assert.equal(entry.remedies[0].potency, potency);
+    assert.equal(entry.remedies[0].frequency, "4 hourly");
+    assert.equal(entry.originalText, source);
+    assert.equal(entry.sourcePage, 17);
+  }
+  const [guide] = parseKnowledgePageEntries("Pain in temple - Bryonia 30 or 200", 3, "Head", { skipPageClassification: true }).entries;
+  assert.equal(guide.remedies.length, 1);
+  assert.equal(guide.remedies[0].potency, "30 OR 200");
+  assert.ok(JSON.parse(guide.reviewNotes!).urduSymptom);
+
+  const mixed = [
+    "Pain on motion\tBryonia 30\t4 hourly",
+    "Remedy: Pulsatilla",
+    "Head.— Pain above left eye, better with pressure.",
+    "HEAD — Pain on waking: Nux vomica 30",
+  ].join("\n");
+  const sectionEntries = parseKnowledgePageEntries(mixed, 1).entries;
+  assert.deepEqual(sectionEntries.map(entry => entry.remedies[0].remedyName), ["Bryonia", "Pulsatilla", "Nux vomica"]);
+  assert.equal(sectionEntries[1].categoryName, "Head");
+  assert.equal(sectionEntries[1].remedies[0].potency, null);
+  assert.ok(sectionEntries[1].originalText.startsWith("Remedy: Pulsatilla\n"));
+  assert.equal(sectionEntries[2].symptom, "Pain on waking");
+
   // 9. Staging isolation & idempotency contract verification
   const ingSrc = fs.readFileSync(
     path.join(process.cwd(), "src/lib/knowledge-ingestion.ts"),
