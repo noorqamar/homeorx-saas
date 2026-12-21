@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireApprovedDoctor } from "@/lib/rbac";
 import { ensureQuickPrescriberSeeded } from "@/lib/quick-prescriber-import";
@@ -170,9 +171,10 @@ async function queryPublishedSourcesAndEntries(params: {
   }
 
   const clean = params.query.trim();
-  const where: any = {
+  const where: Prisma.KnowledgeEntryWhereInput = {
     versionId: { in: versionIds },
-    status: "PUBLISHED",
+    verificationStatus: "APPROVED",
+    source: { status: "PUBLISHED" },
   };
 
   if (params.section && params.section !== "ALL") {
