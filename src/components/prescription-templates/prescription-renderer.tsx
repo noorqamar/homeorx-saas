@@ -70,6 +70,7 @@ import {
   resolveHeaderFontFamily,
 } from "@/lib/header-typography";
 import { resolveLetterheadBackgroundColor } from "@/lib/letterhead-colors";
+import { resolveBackgroundThemePalette } from "./theme-tokens";
 import {
   User,
   Calendar,
@@ -330,14 +331,22 @@ export function PrescriptionRenderer({
     ? clinicTheme.subClinicNameFontSize
     : clampSubClinicFontSize(Math.round(clinicTheme.clinicNameFontSize * 0.68));
 
+  const bgTheme = resolveBackgroundThemePalette(clinicTheme.accentColor);
+
   // Reusable Clinic Header Component
   const renderClinicHeader = (pageNumber: number, totalPages: number) => (
-    <div className={fixedA4 ? "border-b-2 border-slate-800 pb-3" : "border-b-2 border-slate-800 pb-2.5 sm:pb-3"}>
+    <div
+      style={bgTheme ? { borderColor: bgTheme.primary } : undefined}
+      className={fixedA4 ? "border-b-2 border-slate-800 pb-3" : "border-b-2 border-slate-800 pb-2.5 sm:pb-3"}
+    >
       <div className={fixedA4 ? "grid grid-cols-[1fr_auto_1fr] items-start gap-3" : "grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-2.5 sm:gap-3 print:grid-cols-[1fr_auto_1fr]"}>
         {/* Left: Clinic Title (Top-Aligned, 2-Line Hierarchy), Tagline & Timings */}
         <div className={fixedA4 ? "min-w-0 text-left pt-2.5" : "w-full sm:w-auto min-w-0 text-center sm:text-left pt-2.5 print:text-left"}>
           <div className="space-y-0.5 min-w-0">
-            <h1 className="font-black text-emerald-950 tracking-tight">
+            <h1
+              style={bgTheme ? { color: bgTheme.primary } : undefined}
+              className="font-black text-emerald-950 tracking-tight"
+            >
               <span
                 dir="auto"
                 className={`block ${isClinicUrdu ? "leading-[1.85]" : "uppercase leading-tight"}`}
@@ -357,6 +366,7 @@ export function PrescriptionRenderer({
                   style={{
                     fontFamily: subClinicFontFamily,
                     fontSize: `${clinicSecondaryFontSize}px`,
+                    color: bgTheme?.secondary,
                   }}
                 >
                   {clinicTitleLines.secondary}

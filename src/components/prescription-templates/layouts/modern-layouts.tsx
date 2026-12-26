@@ -17,7 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { MedicineBottle } from "../medicine-bottle";
-import { getPrescriptionThemeTokens } from "../theme-tokens";
+import { getPrescriptionThemeTokens, resolveBackgroundThemePalette } from "../theme-tokens";
 import { PrescriptionVerificationBadge } from "../qr-code";
 import {
   BilingualTextLine,
@@ -52,6 +52,7 @@ export function ElegantGreenLayout({
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 88);
   const tokens = getPrescriptionThemeTokens("elegant-green");
+  const bgTheme = resolveBackgroundThemePalette(clinicTheme.accentColor);
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -62,7 +63,10 @@ export function ElegantGreenLayout({
         return (
           <div
             key={pageIdx}
-            style={{ backgroundColor: clinicTheme.accentColor }}
+            style={{
+              backgroundColor: clinicTheme.accentColor,
+              borderColor: bgTheme?.border,
+            }}
             className={getPageContainerClass(
               fixedA4,
               "bg-white border border-emerald-200 text-slate-900 font-sans"
@@ -72,7 +76,16 @@ export function ElegantGreenLayout({
 
             <div className="space-y-3 flex-1 flex flex-col justify-between relative z-20">
               {/* Botanical Header Banner */}
-              <div className="rounded-xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 text-white px-5 py-3.5 relative overflow-hidden">
+              <div
+                style={
+                  bgTheme
+                    ? {
+                        background: `linear-gradient(to right, ${bgTheme.primary}, ${bgTheme.secondary})`,
+                      }
+                    : undefined
+                }
+                className="rounded-xl bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 text-white px-5 py-3.5 relative overflow-hidden"
+              >
                 <Leaf className="h-20 w-20 text-emerald-400/10 absolute -right-3 -bottom-4 rotate-12 pointer-events-none" />
                 <div className="flex items-center justify-between gap-4 relative z-10">
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -136,7 +149,7 @@ export function ElegantGreenLayout({
 
                   <div className="text-right shrink-0 bg-white/10 backdrop-blur-xs border border-emerald-400/30 rounded-lg px-3 py-2">
                     <p className="text-[8px] uppercase tracking-widest text-emerald-200 font-bold">
-                      Homeopathic Physician
+                      Homeopathic Doctor
                     </p>
                     <p
                       className="text-base font-bold text-white leading-tight"
@@ -501,6 +514,7 @@ export function ModernPurpleLayout({
   const { clinicTheme, pages, allItems } = data;
   const logoSize = Math.min(clinicTheme.monogramSize, 82);
   const tokens = getPrescriptionThemeTokens("modern-purple");
+  const bgTheme = resolveBackgroundThemePalette(clinicTheme.accentColor);
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -511,7 +525,10 @@ export function ModernPurpleLayout({
         return (
           <div
             key={pageIdx}
-            style={{ backgroundColor: clinicTheme.accentColor }}
+            style={{
+              backgroundColor: clinicTheme.accentColor,
+              borderColor: bgTheme?.border,
+            }}
             className={getPageContainerClass(
               fixedA4,
               "bg-white border border-violet-200 text-slate-900 font-sans"
@@ -521,8 +538,14 @@ export function ModernPurpleLayout({
 
             <div className="space-y-3 flex-1 flex flex-col justify-between relative z-20">
               {/* Asymmetric Split Header */}
-              <div className="flex items-stretch justify-between gap-3 pb-3 border-b-2 border-violet-200">
-                <div className="flex items-center gap-3 border-l-4 border-violet-700 pl-3 min-w-0 flex-1">
+              <div
+                style={{ borderColor: bgTheme?.border }}
+                className="flex items-stretch justify-between gap-3 pb-3 border-b-2 border-violet-200"
+              >
+                <div
+                  style={{ borderColor: bgTheme?.primary }}
+                  className="flex items-center gap-3 border-l-4 border-violet-700 pl-3 min-w-0 flex-1"
+                >
                   {clinicTheme.logoUrl && (
                     <div className={tokens.logoContainerClass}>
                       <img
@@ -540,12 +563,16 @@ export function ModernPurpleLayout({
                       style={{
                         fontFamily: clinicTheme.clinicFontFamily,
                         fontSize: `${Math.min(clinicTheme.clinicNameFontSize, 25)}px`,
+                        color: bgTheme?.primary,
                       }}
                     >
                       {clinicTheme.clinicTitleLines.primary}
                     </h1>
                     {clinicTheme.clinicTitleLines.secondary && (
-                      <p className="text-[11px] font-bold text-violet-700 uppercase tracking-wider">
+                      <p
+                        className="text-[11px] font-bold text-violet-700 uppercase tracking-wider"
+                        style={{ color: bgTheme?.secondary }}
+                      >
                         {clinicTheme.clinicTitleLines.secondary}
                       </p>
                     )}
@@ -559,20 +586,29 @@ export function ModernPurpleLayout({
                     {(clinicTheme.timings || clinicTheme.email || clinicTheme.address) && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[8.5px] text-slate-600 mt-0.5">
                         {clinicTheme.timings && (
-                          <span className="inline-flex items-center gap-1 text-violet-700 font-semibold min-w-0">
+                          <span
+                            className="inline-flex items-center gap-1 text-violet-700 font-semibold min-w-0"
+                            style={{ color: bgTheme?.secondary }}
+                          >
                             <Clock className="h-2.5 w-2.5 shrink-0" />
                             <span className="break-words">{clinicTheme.timings}</span>
                           </span>
                         )}
                         {clinicTheme.email && (
                           <span className="inline-flex items-center gap-1 min-w-0">
-                            <Mail className="h-2.5 w-2.5 text-violet-600 shrink-0" />
+                            <Mail
+                              className="h-2.5 w-2.5 text-violet-600 shrink-0"
+                              style={{ color: bgTheme?.secondary }}
+                            />
                             <span className="break-all">{clinicTheme.email}</span>
                           </span>
                         )}
                         {clinicTheme.address && (
                           <span className="inline-flex items-center gap-1 min-w-0">
-                            <MapPin className="h-2.5 w-2.5 text-violet-600 shrink-0" />
+                            <MapPin
+                              className="h-2.5 w-2.5 text-violet-600 shrink-0"
+                              style={{ color: bgTheme?.secondary }}
+                            />
                             <span className="break-words">{clinicTheme.address}</span>
                           </span>
                         )}
@@ -581,9 +617,15 @@ export function ModernPurpleLayout({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-violet-900 text-white px-4 py-2.5 flex flex-col justify-center text-right shrink-0 shadow-xs">
-                  <span className="text-[8px] uppercase tracking-widest text-violet-200 font-bold">
-                    Consultant Homeopath
+                <div
+                  style={bgTheme ? { backgroundColor: bgTheme.primary } : undefined}
+                  className="rounded-xl bg-violet-900 text-white px-4 py-2.5 flex flex-col justify-center text-right shrink-0 shadow-xs"
+                >
+                  <span
+                    style={bgTheme ? { color: bgTheme.lightText } : undefined}
+                    className="text-[8px] uppercase tracking-widest text-violet-200 font-bold"
+                  >
+                    Homeopathic Doctor
                   </span>
                   <span
                     className="text-base font-bold leading-tight"
@@ -611,24 +653,42 @@ export function ModernPurpleLayout({
 
               {/* 3-Tile Patient Bento Grid */}
               <div className="grid grid-cols-3 gap-2 text-[10px]">
-                <div className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2">
-                  <span className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1">
+                <div
+                  style={bgTheme ? { backgroundColor: bgTheme.softBg, borderColor: bgTheme.border } : undefined}
+                  className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2"
+                >
+                  <span
+                    style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                    className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1"
+                  >
                     <User className="h-2.5 w-2.5" /> Patient
                   </span>
                   <p className="font-bold text-slate-900 text-xs break-words mt-0.5">
                     {data.patientName}
                   </p>
                 </div>
-                <div className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2">
-                  <span className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1">
+                <div
+                  style={bgTheme ? { backgroundColor: bgTheme.softBg, borderColor: bgTheme.border } : undefined}
+                  className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2"
+                >
+                  <span
+                    style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                    className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1"
+                  >
                     <Phone className="h-2.5 w-2.5" /> Demographics &amp; Contact
                   </span>
                   <p className="font-bold text-slate-900 mt-0.5">
                     {data.patientAgeGender} • <span className="font-mono">{data.patientPhone}</span>
                   </p>
                 </div>
-                <div className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2">
-                  <span className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1">
+                <div
+                  style={bgTheme ? { backgroundColor: bgTheme.softBg, borderColor: bgTheme.border } : undefined}
+                  className="rounded-xl bg-violet-50/80 border border-violet-200 px-3 py-2"
+                >
+                  <span
+                    style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                    className="text-[8px] uppercase tracking-wider font-bold text-violet-700 flex items-center gap-1"
+                  >
                     <Calendar className="h-2.5 w-2.5" /> Date &amp; MR No.
                   </span>
                   <p className="font-bold text-slate-900 mt-0.5">
@@ -640,9 +700,18 @@ export function ModernPurpleLayout({
 
               {/* Clinical Assessment Card */}
               {isFirstPage && (
-                <div className="rounded-xl border border-violet-200 bg-white p-3 space-y-2 text-[10px]">
-                  <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-violet-900">
-                    <Stethoscope className="h-3.5 w-3.5 text-violet-600" />
+                <div
+                  style={bgTheme ? { borderColor: bgTheme.border } : undefined}
+                  className="rounded-xl border border-violet-200 bg-white p-3 space-y-2 text-[10px]"
+                >
+                  <div
+                    style={bgTheme ? { color: bgTheme.primary } : undefined}
+                    className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-violet-900"
+                  >
+                    <Stethoscope
+                      style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                      className="h-3.5 w-3.5 text-violet-600"
+                    />
                     <span>Clinical Assessment</span>
                   </div>
                   <div className="grid grid-cols-12 gap-3">
@@ -710,14 +779,23 @@ export function ModernPurpleLayout({
               {/* Modern Medicine Cards */}
               <div className="space-y-2 flex-1">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-violet-900 flex items-center gap-1.5">
-                    <span className="h-5 w-5 rounded-md bg-violet-700 text-white inline-flex items-center justify-center font-serif text-sm">
+                  <span
+                    style={bgTheme ? { color: bgTheme.primary } : undefined}
+                    className="text-xs font-extrabold uppercase tracking-wider text-violet-900 flex items-center gap-1.5"
+                  >
+                    <span
+                      style={bgTheme ? { backgroundColor: bgTheme.primary } : undefined}
+                      className="h-5 w-5 rounded-md bg-violet-700 text-white inline-flex items-center justify-center font-serif text-sm"
+                    >
                       ℞
                     </span>
                     Prescribed Remedies
                   </span>
                   {!data.isBlankPreview && (
-                    <span className="text-[9.5px] font-semibold text-violet-700">
+                    <span
+                      style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                      className="text-[9.5px] font-semibold text-violet-700"
+                    >
                       {allItems.length} {allItems.length === 1 ? "Medicine" : "Medicines"}
                     </span>
                   )}
@@ -730,11 +808,17 @@ export function ModernPurpleLayout({
                       return (
                         <div
                           key={idx}
+                          style={bgTheme ? { borderColor: bgTheme.border } : undefined}
                           className="rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-3 break-inside-avoid"
                         >
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-extrabold text-violet-700">#{num}</span>
+                              <span
+                                style={bgTheme ? { color: bgTheme.secondary } : undefined}
+                                className="text-[10px] font-extrabold text-violet-700"
+                              >
+                                #{num}
+                              </span>
                               <span className="inline-block border-b border-dashed border-slate-300 w-44 h-4" />
                               <span className="inline-block border-b border-dashed border-slate-300 w-14 h-4" />
                             </div>
@@ -1402,7 +1486,7 @@ export function MinimalBwLayout({
 
                 <div className="text-right shrink-0 space-y-0.5">
                   <p className="text-[8px] uppercase tracking-widest font-bold text-slate-600">
-                    Homeopathic Physician
+                    Homeopathic Doctor
                   </p>
                   <p
                     className="text-base font-bold text-black leading-tight"

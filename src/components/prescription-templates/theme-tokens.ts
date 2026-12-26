@@ -135,3 +135,90 @@ export function getPrescriptionThemeTokens(
   const normalized = normalizePrescriptionLayout(layoutId);
   return PRESCRIPTION_THEME_TOKENS[normalized];
 }
+
+export interface BackgroundThemePalette {
+  primary: string;
+  secondary: string;
+  border: string;
+  softBg: string;
+  lightText: string;
+}
+
+const BACKGROUND_THEME_PALETTES: Record<string, BackgroundThemePalette> = {
+  "#EAF3FF": {
+    primary: "#0f2d59",
+    secondary: "#1d4ed8",
+    border: "#bfdbfe",
+    softBg: "#eff6ff",
+    lightText: "#dbeafe",
+  },
+  "#EAF7EF": {
+    primary: "#065f46",
+    secondary: "#047857",
+    border: "#a7f3d0",
+    softBg: "#ecfdf5",
+    lightText: "#d1fae5",
+  },
+  "#FCEEF2": {
+    primary: "#831843",
+    secondary: "#be185d",
+    border: "#fbcfe8",
+    softBg: "#fdf2f8",
+    lightText: "#fce7f3",
+  },
+  "#FFF7E8": {
+    primary: "#92400e",
+    secondary: "#b45309",
+    border: "#fde68a",
+    softBg: "#fffbeb",
+    lightText: "#fef3c7",
+  },
+  "#F2EEFF": {
+    primary: "#4c1d95",
+    secondary: "#6d28d9",
+    border: "#ddd6fe",
+    softBg: "#f5f3ff",
+    lightText: "#ede9fe",
+  },
+  "#E8F7F7": {
+    primary: "#115e59",
+    secondary: "#0f766e",
+    border: "#99f6e4",
+    softBg: "#f0fdfa",
+    lightText: "#ccfbf1",
+  },
+  "#FFF0E6": {
+    primary: "#9a3412",
+    secondary: "#c2410c",
+    border: "#fed7aa",
+    softBg: "#fff7ed",
+    lightText: "#ffedd5",
+  },
+  "#F2F4F7": {
+    primary: "#1f2937",
+    secondary: "#374151",
+    border: "#cbd5e1",
+    softBg: "#f8fafc",
+    lightText: "#e2e8f0",
+  },
+  "#EDFAF3": {
+    primary: "#065f46",
+    secondary: "#059669",
+    border: "#a7f3d0",
+    softBg: "#ecfdf5",
+    lightText: "#d1fae5",
+  },
+};
+
+/**
+ * Returns a harmonious header/accent palette matching the chosen letterhead
+ * background color, or null for White (#FFFFFF) so the layout keeps its default theme.
+ */
+export function resolveBackgroundThemePalette(
+  bgHex?: string | null
+): BackgroundThemePalette | null {
+  if (!bgHex) return null;
+  const upper = bgHex.trim().toUpperCase();
+  if (upper === "#FFFFFF") return null;
+  return BACKGROUND_THEME_PALETTES[upper] || null;
+}
