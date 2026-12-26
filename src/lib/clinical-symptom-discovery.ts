@@ -573,7 +573,7 @@ export async function discoverClinicalSymptomsFromQuickPrescriber(
     });
     if (
       existing &&
-      (existing.reviewStatus === "APPROVED" ||
+      (existing.translationStatus === "EDITED" || existing.translationStatus === "APPROVED" || existing.reviewStatus === "APPROVED" ||
         existing.reviewStatus === "REJECTED" ||
         existing.workflowStatus === "ADDED" ||
         existing.workflowStatus === "ARCHIVED_REJECTED")
@@ -779,7 +779,7 @@ export async function discoverClinicalSymptomsFromKnowledgeSource(params: {
     });
     if (
       existing &&
-      (existing.reviewStatus === "APPROVED" ||
+      (existing.translationStatus === "EDITED" || existing.translationStatus === "APPROVED" || existing.reviewStatus === "APPROVED" ||
         existing.reviewStatus === "REJECTED" ||
         existing.workflowStatus === "ADDED" ||
         existing.workflowStatus === "ARCHIVED_REJECTED")

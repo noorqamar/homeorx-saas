@@ -27,6 +27,7 @@ import {
   bulkApproveCleanEntries,
   compareKnowledgeVersionsAction,
   publishKnowledgeSource,
+  syncApprovedClinicalEntries,
   reprocessKnowledgeDocumentStagingAction,
   reprocessKnowledgePage,
   reviewKnowledgeEntry,
@@ -79,6 +80,7 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
   const [compareB, setCompareB] = useState(source.versions?.[0]?.id || "");
   const [diffResult, setDiffResult] = useState<any | null>(null);
 
+  const [syncBusy, setSyncBusy] = useState(false);
   const latestVersionId = source.activeVersionId || source.versions?.[0]?.id || "";
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
@@ -926,6 +928,20 @@ export function SourceDetailClient({ initialSource }: { initialSource: any }) {
                     <Badge variant={v.status === "PUBLISHED" ? "primary" : "default"}>
                       {v.status}
                     </Badge>
+                    <Button size="sm" variant="outline" disabled={syncBusy} onClick={async () => {
+                      setSyncBusy(true);
+                      try {
+                        const preview = await syncApprovedClinicalEntries(source.id, v.id);
+                        const describe = (s: typeof preview) => `${s.complaints} new complaints, ${s.symptoms} new symptoms, ${s.matched} existing matches, ${s.references} source references, ${s.skipped} entries requiring review.`;
+                        if (window.confirm(`Sync version ${v.versionNumber}?\n${describe(preview)}`)) {
+                          const result = await syncApprovedClinicalEntries(source.id, v.id, true);
+                          setStatusMsg({ type: "success", text: describe(result) });
+                          router.refresh();
+                        }
+                      } catch (error) {
+                        setStatusMsg({ type: "error", text: error instanceof Error ? error.message : "Sync failed. Please retry." });
+                      } finally { setSyncBusy(false); }
+                    }}>Sync Approved Entries to Clinical Repositories</Button>
                     {source.activeVersionId !== v.id && (
                       <Button
                         type="button"

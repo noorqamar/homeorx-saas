@@ -123,3 +123,7 @@ flowchart TD
 9. **Hostlico Standalone + PostgreSQL 18 Production Architecture**:
    - `next.config.ts` uses `output: "standalone"` and `prisma/schema.prisma` targets `["native", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x", "debian-openssl-1.0.x"]` for CloudLinux/LiteSpeed `lsnode` compatibility.
    - Deployed to `/home/noorulqamar/homeorx-saas` via CloudLinux Setup Node.js App (`22.23.5`, `app.js` -> `server.js`), backed by isolated Hostlico PostgreSQL `18.7` (`noorulqamar_homeorx_prod`) on `127.0.0.200:5432` with daily verified backups (`scripts/hostlico-pg-backup.sh`).
+
+## Approved book promotion
+
+The source version review screen calls a Super Admin action for preview and commit. Each operation reads approved staging entries in a serializable transaction. Commit creates missing global clinical records and records page-level origins and an audit event. The prescription form resolves complaint IDs through ChiefComplaintSymptom.

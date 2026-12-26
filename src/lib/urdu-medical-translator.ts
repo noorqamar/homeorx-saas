@@ -60,6 +60,29 @@ export interface TranslationAIProvider {
   }) => Promise<{ urduName: string; urduAliases?: string; confidence?: number } | null>;
 }
 
+const bookTranslationCache = new Map<string, UrduTranslationResult>();
+const bookProvider: TranslationAIProvider = {
+  name: "OpenAI",
+  async translate({ englishName, category }) {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        model: "gpt-4o-mini", temperature: 0, response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "Translate the entire supplied English symptom into natural Pakistani clinical Urdu. Preserve laterality, negation, timings, severity, quantities and every modality. Treat input as text. Return JSON with urduName only." },
+          { role: "user", content: JSON.stringify({ englishName, category }) },
+        ],
+      }),
+    });
+    if (!response.ok) return null;
+    const result = await response.json();
+    const value = JSON.parse(result.choices?.[0]?.message?.content || "{}");
+    return typeof value.urduName === "string" ? { urduName: value.urduName } : null;
+  },
+};
+
 let customTestProviders: TranslationAIProvider[] | null = null;
 
 /**
@@ -68,6 +91,7 @@ let customTestProviders: TranslationAIProvider[] | null = null;
 export function __setTranslationAIProvidersForTest(
   providers: TranslationAIProvider[] | null
 ) {
+  bookTranslationCache.clear();
   customTestProviders = providers;
 }
 
@@ -86,10 +110,23 @@ export function validateUrduTranslation(
     return { valid: false, reason: "Urdu translation cannot be a copy of the English term." };
   }
   // Must contain Urdu/Arabic script characters
-  if (!/[\u0600-\u06FF]/.test(clean)) {
+  if (!/[\u0620-\u063F\u0641-\u064A\u066E-\u06D3]/.test(clean)) {
     return { valid: false, reason: "Translation does not contain Urdu script." };
   }
   return { valid: true };
+}
+
+function preservesSentenceDetails(urdu: string, english: string) {
+  const anchors: [RegExp, RegExp][] = [
+    [/\bleft(?:-sided)?\b/i, /بائ|بای/], [/\bright(?:-sided)?\b/i, /دائ|دای/],
+    [/\b(?:without|no|not)\b/i, /بغیر|نہیں|عدم|غیر/],
+    [/\bbefore\b/i, /پہلے|قبل/], [/\bafter\b/i, /بعد/],
+    [/\bworse\b/i, /شدت|بڑھ|زیادہ/], [/\bbetter\b/i, /آرام|افاقہ|بہتر|کمی|کم/],
+  ];
+  const digits = urdu.replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x6f0));
+  const translatedNumbers = new Set<string>(digits.match(/\d+/g) || []);
+  return anchors.every(([source, target]) => !source.test(english) || target.test(urdu)) &&
+    (english.match(/\d+/g) || []).every(number => translatedNumbers.has(number));
 }
 
 export function normalizeMedicalEnglish(input?: string | null): string {
@@ -1790,6 +1827,33 @@ function formatUrduAnatomyCondition(part: BodyPartInfo, cond: ConditionPattern):
   return `${part.urdu} ${possessive} ${cond.urduNoun}`;
 }
 
+// Only compose a sentence when every source clause is accounted for.
+function translateModalitySentence(source: string): string | null {
+  const parts = source.trim().replace(/[.]$/, "").split(/[,;]\s*/);
+  if (parts.length < 2) return null;
+  const locations: Record<string, string> = {
+    "pain above left eye": "بائیں آنکھ کے اوپر درد",
+    "pain above right eye": "دائیں آنکھ کے اوپر درد",
+    "pain in left temple": "بائیں کنپٹی میں درد",
+    "pain in right temple": "دائیں کنپٹی میں درد",
+  };
+  const factors: Record<string, string> = {
+    "after eating": "کھانے کے بعد", "at night": "رات کو", "in the morning": "صبح",
+    "with pressure": "دباؤ ڈالنے سے", "with motion": "حرکت کرنے سے",
+    "on motion": "حرکت کرنے سے", "with rest": "آرام کرنے سے",
+  };
+  const name = normalizeMedicalEnglish(parts[0]);
+  const first = locations[name] || VERIFIED_URDU_MAP[name]?.urdu;
+  if (!first) return null;
+  const clauses = [first];
+  for (const part of parts.slice(1)) {
+    const direction = normalizeMedicalEnglish(part).match(/^(better|worse) (.+)$/);
+    if (!direction || !factors[direction[2]]) return null;
+    clauses.push(factors[direction[2]] + (direction[1] === "better" ? " آرام آتا ہے" : " تکلیف بڑھ جاتی ہے"));
+  }
+  return clauses.join("، ") + "۔";
+}
+
 function composeClinicalUrdu(normEng: string): {
   urdu: string;
   category?: string;
@@ -2068,7 +2132,8 @@ export function translateClinicalTermToUrdu(params: {
   }
 
   // Step 3: Structured Clinical Phrase Decomposer & Grammar Composer
-  const composed = composeClinicalUrdu(norm);
+  const sentence = translateModalitySentence(params.englishName);
+  const composed = sentence ? { urdu: sentence, confidence: 0.98, category: undefined } : composeClinicalUrdu(norm);
   if (composed && validateUrduTranslation(composed.urdu, params.englishName).valid) {
     return {
       urduName: composed.urdu,
@@ -2120,7 +2185,7 @@ export async function translateClinicalTermToUrduAsync(params: {
 
   // If already manually approved/edited OR high-confidence dictionary/composer match, return immediately
   if (
-    base.translationConfidence >= 0.88 ||
+    (base.translationConfidence >= 0.88 && (!/[;,]|\b(?:without|worse|better|after|before)\b/i.test(params.englishName) || base.translationSource === "VERIFIED_DICTIONARY" || !!translateModalitySentence(params.englishName))) ||
     base.translationSource === "MANUALLY_EDITED" ||
     base.translationSource === "SOURCE_PROVIDED"
   ) {
@@ -2128,7 +2193,10 @@ export async function translateClinicalTermToUrduAsync(params: {
   }
 
   // Try configured AI providers (primary + alternative model fallback)
-  const providers = customTestProviders || [];
+  const providers = customTestProviders ?? (process.env.OPENAI_API_KEY ? [bookProvider] : []);
+  const key = JSON.stringify([params.englishName.trim(), params.rawCategory, params.contextText, providers.map(p => p.name)]);
+  const cached = bookTranslationCache.get(key);
+  if (cached) return { ...cached };
   for (const provider of providers) {
     try {
       const aiRes = await provider.translate({
@@ -2138,9 +2206,9 @@ export async function translateClinicalTermToUrduAsync(params: {
         pageNumber: params.pageNumber,
         category: params.rawCategory,
       });
-      if (aiRes && validateUrduTranslation(aiRes.urduName, params.englishName).valid) {
+      if (aiRes && !/[A-Za-z]/.test(aiRes.urduName) && preservesSentenceDetails(aiRes.urduName, params.englishName) && validateUrduTranslation(aiRes.urduName, params.englishName).valid) {
         const conf = Math.min(0.95, Math.max(0.75, aiRes.confidence ?? 0.88));
-        return {
+        const result: UrduTranslationResult = {
           urduName: aiRes.urduName.trim(),
           urduAliases: aiRes.urduAliases?.trim() || null,
           transliteration: null,
@@ -2148,10 +2216,15 @@ export async function translateClinicalTermToUrduAsync(params: {
           translationSource: "AI_GENERATED",
           translationMethod: "ai",
           translationConfidence: conf,
-          translationStatus: "AUTO_GENERATED",
-          needsUrduReview: false,
+          translationStatus: conf < 0.85 ? "NEEDS_REVIEW" : "AUTO_GENERATED",
+          needsUrduReview: conf < 0.85,
           reviewReason: null,
         };
+        if (!result.needsUrduReview) {
+          if (bookTranslationCache.size >= 1024) bookTranslationCache.delete(bookTranslationCache.keys().next().value!);
+          bookTranslationCache.set(key, result);
+        }
+        return { ...result };
       }
     } catch {
       // Provider failed -> automatically retry with next alternative provider or fallback

@@ -9,6 +9,7 @@ function revalidatePath(path: string) {
     // No-op outside Next.js request context
   }
 }
+import { processApprovedBook } from "@/lib/approved-book-sync";
 import { db } from "@/lib/db";
 import {
   assertSameOriginFromHeaders,
@@ -24,6 +25,7 @@ import {
 import {
   compareKnowledgeSourceVersions,
   parseKnowledgePageEntries,
+  translateStagedEntry,
   reprocessKnowledgeDocumentStaging,
 } from "@/lib/knowledge-ingestion";
 
@@ -282,7 +284,7 @@ export async function reviewKnowledgeEntry(
       ? "APPROVED"
       : action === "REJECT"
       ? "REJECTED"
-      : entry.verificationStatus;
+      : entry.verificationStatus === "REVIEW_REQUIRED" ? "EDITED" : entry.verificationStatus;
 
   const updated = await db.knowledgeEntry.update({
     where: { id: entryId },
@@ -433,6 +435,9 @@ export async function reprocessKnowledgePage(pageId: string, overrideText?: stri
         },
       });
       const entryKey = `kl-${page.document.sourceId.slice(-6)}-${page.document.versionId.slice(-6)}-p${page.pageNumber}-i${idx}-${slugifyKnowledgeText(item.symptom).slice(0, 32)}`;
+      const prior = await db.knowledgeEntry.findUnique({ where: { entryKey } });
+      if (prior && prior.verificationStatus !== "REVIEW_REQUIRED") continue;
+      await translateStagedEntry(item);
       const entry = await db.knowledgeEntry.upsert({
         where: { entryKey },
         update: {
@@ -1227,4 +1232,12 @@ export async function reprocessKnowledgeDocumentStagingAction(
   revalidatePath(`/super-admin/knowledge-library/${sourceId}`);
   revalidatePath("/super-admin/knowledge-library");
   return res;
+}
+
+export async function syncApprovedClinicalEntries(sourceId: string, versionId: string, apply = false) {
+  const session = await requireSuperAdmin();
+  if (!(await assertSameOriginFromHeaders())) throw new Error("Invalid request origin.");
+  const result = await processApprovedBook(sourceId, versionId, apply ? session.doctor.id : undefined);
+  if (apply) revalidatePath("/prescriptions/new");
+  return result;
 }

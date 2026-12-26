@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { db } from "./db";
 import { mapSourceCategoryToMasterCategory } from "./complaint-discovery";
 import { slugifyKnowledgeText } from "./knowledge-library-migration";
-import { translateClinicalTermToUrdu } from "./urdu-medical-translator";
+import { translateClinicalTermToUrdu, translateClinicalTermToUrduAsync } from "./urdu-medical-translator";
 import {
   DEFAULT_MAX_PAGE_COUNT,
   DEFAULT_MAX_UPLOAD_BYTES,
@@ -800,7 +800,8 @@ export function classifyKnowledgePage(
     };
   }
 
-  const explicitLayout = /^(?:Remedy:\s*\S|[^\t\n]+\t[^\t\n]+\t|[A-Z][A-Z ]+\s+[—–]\s+.+:\s+\S)/m.test(trimmed);
+  const explicitGuide = /^[^\n\t]{2,90}\s+[-–]\s+[A-Z][a-z].*?\b(?:200|30|3X|6X|Q|CM|1M|10M)\b/m.test(trimmed);
+  const explicitLayout = explicitGuide || /^(?:Remedy:\s*\S|[^\t\n]+\t[^\t\n]+\t|[A-Z][A-Z ]+\s+[—–]\s+.+:\s+\S)/m.test(trimmed);
   if (!explicitLayout && pageNumber === 1 && (trimmed.length < 120 || !/Symptoms\s+Remedy/i.test(trimmed))) {
     return {
       category: "COVER_OR_NOISE",
@@ -1379,6 +1380,19 @@ export function parseKnowledgePageEntries(
   return { entries, lastCategory: currentCategory, pageCategory: classification.category };
 }
 
+export async function translateStagedEntry(item: ParsedKnowledgeEntry) {
+  const meta = JSON.parse(item.reviewNotes || "{}") as StructuredEntryReviewMetadata;
+  const [category, symptom] = await Promise.all([item.categoryName, item.symptom].map(englishName =>
+    translateClinicalTermToUrduAsync({ englishName, rawCategory: item.categoryName, pageNumber: item.sourcePage })
+  ));
+  meta.urduCategory = category.urduName;
+  meta.urduSymptom = symptom.urduName;
+  meta.warnings = (meta.warnings || []).filter(w => w !== "Urdu translation requires review.");
+  if (category.needsUrduReview || symptom.needsUrduReview) meta.warnings.push("Urdu translation requires review.");
+  item.needsManualReview ||= meta.warnings.length > 0;
+  item.reviewNotes = JSON.stringify(meta);
+}
+
 export async function runKnowledgeDocumentIngestionJob(params: {
   sourceId: string;
   versionId: string;
@@ -1530,6 +1544,7 @@ export async function runKnowledgeDocumentIngestionJob(params: {
 
         for (let idx = 0; idx < parsed.entries.length; idx++) {
           const item = parsed.entries[idx];
+          await translateStagedEntry(item);
           // Annotate read-only repository match classification in reviewNotes JSON
           if (item.reviewNotes && item.reviewNotes.startsWith("{")) {
             try {
@@ -1575,7 +1590,12 @@ export async function runKnowledgeDocumentIngestionJob(params: {
                 pe.symptom.trim().toLowerCase() === item.symptom.trim().toLowerCase() &&
                 pe.sourcePage === item.sourcePage
             );
-            if (dupMatch) duplicateEntries++;
+            if (dupMatch) {
+              duplicateEntries++;
+              const metadata = JSON.parse(item.reviewNotes || "{}") as StructuredEntryReviewMetadata;
+              metadata.warnings.push(`Potential duplicate on page ${dupMatch.sourcePage}.`);
+              item.reviewNotes = JSON.stringify(metadata);
+            }
 
             const entryKey = `kl-${sourceId.slice(-6)}-${versionId.slice(-6)}-p${item.sourcePage}-i${idx}-${slugifyKnowledgeText(item.symptom).slice(0, 32)}`;
 
@@ -1592,6 +1612,8 @@ export async function runKnowledgeDocumentIngestionJob(params: {
                 })
               : null;
 
+            const prior = existingSamePage || await db.knowledgeEntry.findUnique({ where: { entryKey }, select: { id: true, verificationStatus: true } });
+            if (prior && prior.verificationStatus !== "REVIEW_REQUIRED") continue;
             const createdEntry = existingSamePage
               ? await db.knowledgeEntry.update({
                   where: { id: existingSamePage.id },
@@ -1618,9 +1640,7 @@ export async function runKnowledgeDocumentIngestionJob(params: {
                     sourcePage: item.sourcePage,
                     needsManualReview: item.needsManualReview || Boolean(dupMatch),
                     duplicateOfEntryId: dupMatch?.id ?? null,
-                    reviewNotes: dupMatch
-                      ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
-                      : item.reviewNotes,
+                    reviewNotes: item.reviewNotes,
                   },
                   create: {
                     entryKey,
@@ -1637,9 +1657,7 @@ export async function runKnowledgeDocumentIngestionJob(params: {
                     verificationStatus: "REVIEW_REQUIRED",
                     needsManualReview: item.needsManualReview || Boolean(dupMatch),
                     duplicateOfEntryId: dupMatch?.id ?? null,
-                    reviewNotes: dupMatch
-                      ? `Potential duplicate of existing entry (${dupMatch.symptom}, p.${dupMatch.sourcePage}). ${item.reviewNotes || ""}`.trim()
-                      : item.reviewNotes,
+                    reviewNotes: item.reviewNotes,
                   },
                 });
 
@@ -1907,14 +1925,14 @@ export async function reprocessKnowledgeDocumentStaging(params: {
       where: {
         sourceId,
         versionId,
-        OR: [{ verificationStatus: "REVIEW_REQUIRED" }, { subcategory: null }],
+        verificationStatus: "REVIEW_REQUIRED",
       },
     }),
     db.symptomDiscoveryCandidate.deleteMany({
-      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING" },
+      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING", translationStatus: { notIn: ["EDITED", "APPROVED"] } },
     }),
     db.chiefComplaintCandidate.deleteMany({
-      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING" },
+      where: { sourceId, sourceVersionId: versionId, reviewStatus: "PENDING", isManuallyEdited: false, isManuallyVerified: false, translationStatus: { notIn: ["EDITED", "APPROVED"] } },
     }),
     db.knowledgeAuditLog.create({
       data: {
@@ -1936,40 +1954,6 @@ export async function reprocessKnowledgeDocumentStaging(params: {
     actorUserId,
     preExtracted,
   });
-
-  // Refresh Urdu translations onto all surviving APPROVED entries
-  const survivingEntries = await db.knowledgeEntry.findMany({
-    where: { sourceId, versionId, verificationStatus: "APPROVED" },
-    select: { id: true, categoryName: true, symptom: true, reviewNotes: true },
-  });
-  for (const se of survivingEntries) {
-    let parsedMeta: Record<string, unknown> | null = null;
-    try {
-      if (se.reviewNotes?.trim().startsWith("{")) {
-        parsedMeta = JSON.parse(se.reviewNotes);
-      }
-    } catch {
-      parsedMeta = null;
-    }
-    const urduCat = translateClinicalTermToUrdu({
-      englishName: se.categoryName || "General Reference",
-      rawCategory: se.categoryName,
-    }).urduName;
-    const urduSym = translateClinicalTermToUrdu({
-      englishName: se.symptom,
-      rawCategory: se.categoryName,
-    }).urduName;
-    const nextMeta = {
-      ...(parsedMeta || {}),
-      chiefComplaint: parsedMeta?.chiefComplaint || se.categoryName || "General Reference",
-      urduCategory: urduCat,
-      urduSymptom: urduSym,
-    };
-    await db.knowledgeEntry.update({
-      where: { id: se.id },
-      data: { reviewNotes: JSON.stringify(nextMeta) },
-    });
-  }
 
   return { success: true, documentId: doc.id, versionId, job };
 }
