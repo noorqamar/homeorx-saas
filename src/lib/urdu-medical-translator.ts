@@ -61,6 +61,45 @@ export interface TranslationAIProvider {
 }
 
 const bookTranslationCache = new Map<string, UrduTranslationResult>();
+const geminiBookProvider: TranslationAIProvider = {
+  name: "Gemini",
+  async translate({ englishName, category }) {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) return null;
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [
+              {
+                text: "Translate the entire supplied English homeopathic symptom into natural Pakistani clinical Urdu (Nastaliq script only, no English letters). Preserve laterality, negation, timings, severity, quantities and every modality. Return JSON with urduName only.",
+              },
+            ],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: JSON.stringify({ englishName, category }) }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+          },
+        }),
+      }
+    );
+    if (!response.ok) return null;
+    const result = await response.json();
+    const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const value = JSON.parse(rawText);
+    return typeof value.urduName === "string" ? { urduName: value.urduName } : null;
+  },
+};
 const bookProvider: TranslationAIProvider = {
   name: "OpenAI",
   async translate({ englishName, category }) {
@@ -2192,8 +2231,11 @@ export async function translateClinicalTermToUrduAsync(params: {
     return base;
   }
 
-  // Try configured AI providers (primary + alternative model fallback)
-  const providers = customTestProviders ?? (process.env.OPENAI_API_KEY ? [bookProvider] : []);
+  // Try configured AI providers (Gemini / OpenAI fallback)
+  const configuredProviders: TranslationAIProvider[] = [];
+  if (process.env.GEMINI_API_KEY?.trim()) configuredProviders.push(geminiBookProvider);
+  if (process.env.OPENAI_API_KEY?.trim()) configuredProviders.push(bookProvider);
+  const providers = customTestProviders ?? configuredProviders;
   const key = JSON.stringify([params.englishName.trim(), params.rawCategory, params.contextText, providers.map(p => p.name)]);
   const cached = bookTranslationCache.get(key);
   if (cached) return { ...cached };
