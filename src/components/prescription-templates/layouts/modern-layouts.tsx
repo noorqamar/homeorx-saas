@@ -148,7 +148,7 @@ export function ElegantGreenLayout({
                   </div>
 
                   <div className="text-right shrink-0 bg-white/10 backdrop-blur-xs border border-emerald-400/30 rounded-lg px-3 py-2">
-                    <p className="text-[8px] uppercase tracking-widest text-emerald-200 font-bold">
+                    <p className="text-[8px] uppercase tracking-widest text-emerald-200 font-bold text-left">
                       Homeopathic Doctor
                     </p>
                     <p
@@ -623,7 +623,7 @@ export function ModernPurpleLayout({
                 >
                   <span
                     style={bgTheme ? { color: bgTheme.lightText } : undefined}
-                    className="text-[8px] uppercase tracking-widest text-violet-200 font-bold"
+                    className="text-[8px] uppercase tracking-widest text-violet-200 font-bold text-left"
                   >
                     Homeopathic Doctor
                   </span>
@@ -1485,7 +1485,7 @@ export function MinimalBwLayout({
                 </div>
 
                 <div className="text-right shrink-0 space-y-0.5">
-                  <p className="text-[8px] uppercase tracking-widest font-bold text-slate-600">
+                  <p className="text-[8px] uppercase tracking-widest font-bold text-slate-600 text-left">
                     Homeopathic Doctor
                   </p>
                   <p

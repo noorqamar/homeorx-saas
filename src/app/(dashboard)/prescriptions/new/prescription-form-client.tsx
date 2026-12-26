@@ -48,7 +48,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PrescriptionRenderer } from "@/components/prescription-templates/prescription-renderer";
 import { A4PreviewStage } from "@/components/prescription-templates/a4-preview-stage";
-import { PreviewLayoutSwitcher } from "@/components/prescription-templates/preview-layout-switcher";
 import {
   normalizePrescriptionLayout,
   type PrescriptionLayoutId,
@@ -2778,17 +2777,6 @@ export function PrescriptionFormClient({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
-
-            {/* Layout Switcher Bar (Hidden on Print) */}
-            <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 no-print">
-              <PreviewLayoutSwitcher
-                activeLayout={selectedLayout}
-                onChangeLayout={setSelectedLayout}
-                savedDefaultLayout={savedDefaultLayout}
-                onSavedAsDefault={setSavedDefaultLayout}
-                compact={true}
-              />
             </div>
 
             {/* True A4 Zoomed Preview Stage with Vertical Scrolling */}
